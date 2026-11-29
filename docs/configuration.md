@@ -47,7 +47,7 @@ The `config` object is mainly focused around user interaction with the devtools 
 { panelLocation: 'top' | 'bottom' }
 ```
 
-- `openHotkey` - The hotkey that opens and closes the devtools, written in [TanStack Hotkeys](https://tanstack.com/hotkeys) syntax. `Mod` is Command on macOS and Control on other platforms. The hotkey does not fire while you type in a text field. The default is `'Control+~'`.
+- `openHotkey` - The hotkey that opens and closes the devtools, written in [TanStack Hotkeys](https://tanstack.com/hotkeys) syntax. `Mod` is Command on macOS and Control on other platforms. The hotkey does not fire while you type in a text field. The default is `'Control+~'`. The older array form, such as `['Control', '~']`, is deprecated and converts to a string.
 
 ```ts
 import type { Hotkey } from '@tanstack/hotkeys'
@@ -55,7 +55,7 @@ import type { Hotkey } from '@tanstack/hotkeys'
 { openHotkey: Hotkey }
 ```
 
-- `inspectHotkey` - The modifier keys to hold for the [source inspector](./source-inspector). The inspector is active while you hold exactly these keys. The default is `['Shift', 'Alt', 'Mod']`.
+- `inspectHotkey` - The modifier keys to hold for the [source inspector](./source-inspector). The inspector is active while you hold exactly these keys. The default is `['Shift', 'Alt', 'Mod']`. The older `CtrlOrMeta` is deprecated and converts to `Mod`.
 
 ```ts
 type ResolvableModifier = 'Control' | 'Shift' | 'Alt' | 'Meta' | 'Mod'

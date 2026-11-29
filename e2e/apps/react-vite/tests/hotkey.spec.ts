@@ -26,3 +26,21 @@ test.describe('open hotkey', () => {
     await expect(dt.panel()).toHaveAttribute('data-open', 'false')
   })
 })
+
+test('a shortcut saved by an older version still opens the panel', async ({
+  page,
+}) => {
+  // Before TanStack Hotkeys, the settings saved an array of keys.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'tanstack_devtools_settings',
+      JSON.stringify({ openHotkey: ['Alt', 'Shift', 'Y'] }),
+    )
+  })
+  const dt = new DevtoolsPage(page)
+  await dt.goto()
+  // The hotkey registers when the devtools mount.
+  await dt.trigger().waitFor()
+  await page.keyboard.press('Alt+Shift+KeyY')
+  await expect(dt.panel()).toHaveAttribute('data-open', 'true')
+})
