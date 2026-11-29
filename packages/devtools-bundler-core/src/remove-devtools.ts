@@ -163,11 +163,13 @@ export function removeDevtools(code: string, id: string) {
       const retainedNames = new Set<string>()
       walk(result.program, (node) => {
         if (node.type === 'ImportDeclaration') return false
-        if (node.type === 'JSXElement' && removedElements.has(node)) return false
+        if (node.type === 'JSXElement' && removedElements.has(node))
+          return false
         // Keep the import whenever the name might still refer to its binding.
         if (node.type === 'Identifier' || node.type === 'JSXIdentifier') {
           retainedNames.add(node.name)
         }
+        return undefined
       })
 
       walk(result.program, (node) => {
