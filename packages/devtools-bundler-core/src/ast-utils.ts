@@ -49,13 +49,13 @@ export function forEachChild(node: Node, callback: (child: Node) => void) {
 }
 
 /**
- * Recursively walk AST nodes, calling `visitor` for each node with a `type`.
+ * Recursively walk AST nodes. Return false from the visitor to skip children.
  */
 export function walk(
   node: Node,
-  visitor: (node: Node, parentNode?: Node) => void,
+  visitor: (node: Node, parentNode?: Node) => void | false,
   parentNode?: Node,
 ) {
-  visitor(node, parentNode)
+  if (visitor(node, parentNode) === false) return
   forEachChild(node, (child) => walk(child, visitor, node))
 }

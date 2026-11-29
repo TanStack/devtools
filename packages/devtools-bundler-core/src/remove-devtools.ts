@@ -2,7 +2,7 @@ import MagicString from 'magic-string'
 import { parseSync } from 'oxc-parser'
 import { walk } from './ast-utils'
 import { isTanStackDevtoolsImport } from './devtools-packages'
-import type { JSXOpeningElement } from 'oxc-parser'
+import type { JSXElement, JSXOpeningElement } from 'oxc-parser'
 
 /**
  * Extract component names referenced in the `plugins` prop of a devtools element.
@@ -98,6 +98,7 @@ export function removeDevtools(code: string, id: string) {
     const s = new MagicString(code)
     const devtoolsNames = new Set<string>()
     const pluginRefs: Array<string> = []
+    const removedElements = new Set<JSXElement>()
 
     // Pass 1: Collect devtools import names and mark for removal
     walk(result.program, (node) => {
@@ -116,7 +117,7 @@ export function removeDevtools(code: string, id: string) {
 
     if (devtoolsNames.size === 0) return
 
-    // Pass 2: Find and remove devtools JSX elements, collect plugin references
+    // Pass 2: Find and remove devtools JSX elements, collect plugin references.
     walk(result.program, (node, parentNode) => {
       if (node.type !== 'JSXElement') return
 
@@ -138,6 +139,7 @@ export function removeDevtools(code: string, id: string) {
 
       if (!matches) return
 
+      removedElements.add(node)
       pluginRefs.push(...getPluginReferences(opening))
 
       let end = node.end
@@ -158,6 +160,16 @@ export function removeDevtools(code: string, id: string) {
 
     // Pass 3: Remove plugin imports that are no longer referenced
     if (pluginRefs.length > 0) {
+      const retainedNames = new Set<string>()
+      walk(result.program, (node) => {
+        if (node.type === 'ImportDeclaration') return false
+        if (node.type === 'JSXElement' && removedElements.has(node)) return false
+        // Keep the import whenever the name might still refer to its binding.
+        if (node.type === 'Identifier' || node.type === 'JSXIdentifier') {
+          retainedNames.add(node.name)
+        }
+      })
+
       walk(result.program, (node) => {
         if (node.type !== 'ImportDeclaration') return
         if (isTanStackDevtoolsImport(node.source.value)) return
@@ -165,7 +177,8 @@ export function removeDevtools(code: string, id: string) {
         const toRemove = node.specifiers.filter(
           (spec) =>
             spec.type === 'ImportSpecifier' &&
-            pluginRefs.includes(spec.local.name),
+            pluginRefs.includes(spec.local.name) &&
+            !retainedNames.has(spec.local.name),
         )
 
         if (toRemove.length === 0) return
@@ -179,15 +192,22 @@ export function removeDevtools(code: string, id: string) {
           if (code[end] === '\n') end++
           s.remove(node.start, end)
         } else {
-          // Rebuild import with remaining specifiers
-          const specTexts = remaining.map((spec) =>
-            code.slice(spec.start, spec.end),
-          )
-          const sourceText = code.slice(node.source.start, node.source.end)
+          const specTexts: Array<string> = []
+          const named: Array<string> = []
+          for (const spec of remaining) {
+            const specText = code.slice(spec.start, spec.end)
+            if (spec.type === 'ImportSpecifier') {
+              named.push(specText)
+            } else {
+              specTexts.push(specText)
+            }
+          }
+          if (named.length > 0) specTexts.push(`{ ${named.join(', ')} }`)
+          const sourceText = code.slice(node.source.start, node.end)
           s.overwrite(
             node.start,
             node.end,
-            `import { ${specTexts.join(', ')} } from ${sourceText}`,
+            `import ${specTexts.join(', ')} from ${sourceText}`,
           )
         }
       })

@@ -471,6 +471,48 @@ export const App = () => (null)
       )
     })
 
+    test('retains plugin imports referenced by an export or a call outside devtools', () => {
+      const output = removeDevtools(
+        `
+import { TanStackDevtools } from '@tanstack/react-devtools'
+import { exportedPlugin, createPlugin, removedPlugin } from './plugins'
+
+export { exportedPlugin }
+export const standalone = createPlugin()
+export const App = () => (
+  <TanStackDevtools plugins={[exportedPlugin, createPlugin(), removedPlugin]} />
+)
+`,
+        'test.tsx',
+      )
+
+      expect(output?.code).toContain(
+        "import { exportedPlugin, createPlugin } from './plugins'",
+      )
+      expect(output?.code).not.toContain('removedPlugin')
+    })
+
+    test('preserves a default specifier when removing a named plugin', () => {
+      const output = removeDevtools(
+        `
+import { TanStackDevtools } from '@tanstack/react-devtools'
+import Widget, { myPlugin } from './plugins'
+
+export const App = () => (
+  <>
+    <Widget />
+    <TanStackDevtools plugins={[myPlugin]} />
+  </>
+)
+`,
+        'test.tsx',
+      )
+
+      expect(output?.code).toContain("import Widget from './plugins'")
+      expect(output?.code).not.toContain('myPlugin')
+      expect(output?.code).toContain('<Widget />')
+    })
+
     test('it removes the import completely even if used as a function instead of jsx', () => {
       const output = removeEmptySpace(
         removeDevtools(

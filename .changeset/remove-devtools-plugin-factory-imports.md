@@ -2,4 +2,4 @@
 '@tanstack/devtools-bundler-core': patch
 ---
 
-Remove the import of a plugin used directly in the `plugins` array (for example `plugins={[hotkeysDevtoolsPlugin()]}`) when the devtools are stripped from production builds.
+Remove imports of plugins used exclusively in the devtools `plugins` array (for example `plugins={[hotkeysDevtoolsPlugin()]}`) when stripping devtools from production builds. Preserve plugin imports still used by application code and retain the original import kinds in mixed declarations.
