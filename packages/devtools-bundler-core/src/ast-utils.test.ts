@@ -123,9 +123,7 @@ describe('walk', () => {
     const visits: Array<{ node: Node; parent: Node | undefined }> = []
     walk(
       root,
-      (node, parentNode) => {
-        visits.push({ node, parent: parentNode })
-      },
+      (node, parentNode) => visits.push({ node, parent: parentNode }),
       fakeParent,
     )
 

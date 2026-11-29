@@ -53,7 +53,7 @@ export function forEachChild(node: Node, callback: (child: Node) => void) {
  */
 export function walk(
   node: Node,
-  visitor: (node: Node, parentNode?: Node) => void | false,
+  visitor: (node: Node, parentNode?: Node) => unknown,
   parentNode?: Node,
 ) {
   if (visitor(node, parentNode) === false) return
