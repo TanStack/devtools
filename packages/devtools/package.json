@@ -67,7 +67,7 @@
     "@neodrag/core": "3.0.0-next.11",
     "@tanstack/devtools-client": "workspace:*",
     "@tanstack/devtools-event-bus": "workspace:*",
-    "@tanstack/hotkeys": "^0.37.0",
+    "@tanstack/hotkeys": "^0.39.0",
     "clsx": "^2.1.1",
     "goober": "^2.1.16"
   },
@@ -80,7 +80,7 @@
     "@solidjs/vite-plugin": "^3.0.0",
     "@solidjs/web": "^2.0.0",
     "@tanstack/devtools-ui": "workspace:*",
-    "@tanstack/solid-hotkeys": "^0.27.0",
+    "@tanstack/solid-hotkeys": "^0.28.1",
     "solid-js": "^2.0.0",
     "tsup": "^8.5.0",
     "tsup-preset-solid": "^2.2.0"

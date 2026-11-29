@@ -5,6 +5,7 @@ import { Select, ThemeContextProvider } from '@tanstack/devtools-ui'
 import { getHotkeyManager } from '@tanstack/hotkeys'
 import { TANSTACK_DEVTOOLS_SETTINGS } from '../utils/storage'
 import { DevtoolsProvider } from '../context/devtools-context'
+import { PiPProvider } from '../context/pip-context'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 import { SettingsTab } from './settings-tab'
 import type { DevtoolsStore } from '../context/devtools-store'
@@ -26,7 +27,9 @@ const renderSettingsTab = (config?: Partial<TanStackDevtoolsConfig>) => {
   const result = render(() => (
     <ThemeContextProvider theme="dark">
       <DevtoolsProvider config={config as TanStackDevtoolsConfig}>
-        <Capture />
+        <PiPProvider>
+          <Capture />
+        </PiPProvider>
       </DevtoolsProvider>
     </ThemeContextProvider>
   ))

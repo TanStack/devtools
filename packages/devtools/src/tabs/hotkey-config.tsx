@@ -6,6 +6,7 @@ import {
 } from '@tanstack/solid-hotkeys'
 import { Button } from '@tanstack/devtools-ui'
 
+import { createPiPWindow } from '../context/pip-context'
 import { createStyles } from '../styles/use-styles'
 import { OPEN_HOTKEY_NAME } from '../utils/constants'
 import type {
@@ -35,7 +36,10 @@ export const OpenHotkeyConfig = (props: {
   const styles = createStyles()
   const formatForDisplay = createFormatForDisplay()
   const [rejection, setRejection] = createSignal<string | null>(null)
-  const recorder = createHotkeyRecorder({
+  const pip = createPiPWindow()
+  const recorder = createHotkeyRecorder(() => ({
+    // Records in the Picture-in-Picture window while the panel is in it.
+    target: pip().pipWindow ?? window,
     onRecord: (hotkey) => {
       setRejection(null)
       props.onHotkeyChange(hotkey)
@@ -48,7 +52,7 @@ export const OpenHotkeyConfig = (props: {
       exclude: (registration) =>
         registration.options.meta?.name === OPEN_HOTKEY_NAME,
     },
-  })
+  }))
 
   return (
     <div class={styles().settingsGroup}>
