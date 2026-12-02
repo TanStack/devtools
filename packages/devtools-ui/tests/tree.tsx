@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createStore, flush } from 'solid-js'
 import { render } from '@solidjs/web'
-import { JsonTree } from '../src/components/tree'
+import { createStore, flush } from 'solid-js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThemeContextProvider } from '../src/components/theme'
-
+import { JsonTree } from '../src/components/tree'
 // types
 import type { CollapsiblePaths } from '../src/utils/deep-keys'
 

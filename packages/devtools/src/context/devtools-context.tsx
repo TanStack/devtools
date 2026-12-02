@@ -15,8 +15,8 @@ import {
   setStorageItem,
 } from '../utils/storage'
 import { initialState } from './devtools-store'
-import type { DevtoolsStore, TanStackDevtoolsTheme } from './devtools-store'
 import type { JSX } from '@solidjs/web'
+import type { DevtoolsStore, TanStackDevtoolsTheme } from './devtools-store'
 
 export interface TanStackDevtoolsPluginProps {
   theme: TanStackDevtoolsTheme

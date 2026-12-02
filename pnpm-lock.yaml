@@ -35,6 +35,9 @@ importers:
       '@tanstack/intent':
         specifier: ^0.0.14
         version: 0.0.14
+      '@tanstack/oxfmt-config':
+        specifier: 0.1.0
+        version: 0.1.0(oxfmt@0.81.0(svelte@5.55.1(@typescript-eslint/types@8.58.0)))
       '@tanstack/typedoc-config':
         specifier: 0.3.3
         version: 0.3.3(typescript@5.9.3)
@@ -5684,6 +5687,12 @@ packages:
     resolution: {integrity: sha512-PjWt6NJzFhnNfxPKJgigyuM1ADWMEMp+11MyA6UTVpc9EtoyGDeM156KMZ68gX2y3Vhmxkb4Gmw/+B6TQpblRQ==}
     peerDependencies:
       '@tanstack/ai': ^1.4.0
+
+  '@tanstack/oxfmt-config@0.1.0':
+    resolution: {integrity: sha512-sQCJszrQDMRBPXIPJA/+P48qkX7lTSqmPrrnHCr+CLHeeJprYzC4aiAa8oRsL77ttyz7aZgsRKlLvrxav35QYg==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    peerDependencies:
+      oxfmt: '>=0.72.0 <1.0.0'
 
   '@tanstack/pacer-lite@0.1.1':
     resolution: {integrity: sha512-y/xtNPNt/YeyoVxE/JCx+T7yjEzpezmbb+toK8DDD1P4m7Kzs5YR956+7OKexG3f8aXgC3rLZl7b1V+yNUSy5w==}
@@ -15133,6 +15142,10 @@ snapshots:
       - undici
       - ws
       - zod
+
+  '@tanstack/oxfmt-config@0.1.0(oxfmt@0.81.0(svelte@5.55.1(@typescript-eslint/types@8.58.0)))':
+    dependencies:
+      oxfmt: 0.81.0(svelte@5.55.1(@typescript-eslint/types@8.58.0))
 
   '@tanstack/pacer-lite@0.1.1': {}
 

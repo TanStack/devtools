@@ -2,10 +2,9 @@ import * as goober from 'goober'
 import { createMemo } from 'solid-js'
 import { createTheme } from '../components/theme'
 import { resolveSemanticTheme } from './semantic-theme'
-import type { tokens } from './tokens'
-
-import type { TanStackDevtoolsTheme } from '../components/theme'
 import type { ButtonVariant } from '../components/button'
+import type { TanStackDevtoolsTheme } from '../components/theme'
+import type { tokens } from './tokens'
 
 export const css = goober.css
 const stylesFactory = (theme: TanStackDevtoolsTheme) => {

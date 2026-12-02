@@ -1,6 +1,5 @@
 import { keyboardModifiers } from '../context/devtools-store'
 import { getAllPermutations } from './sanitize'
-
 import type { KeyboardKey, ModifierKey } from '../context/devtools-store'
 
 /** Expands CtrlOrMeta into separate Control and Meta variants */

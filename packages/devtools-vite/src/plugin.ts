@@ -1,6 +1,3 @@
-import { devtoolsEventClient } from '@tanstack/devtools-client'
-import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
-import chalk from 'chalk'
 import {
   DEFAULT_EDITOR_CONFIG,
   TANSTACK_DEVTOOLS_PACKAGES,
@@ -21,14 +18,17 @@ import {
   stripEnhancedLogPrefix,
   wireRuntimeBridgeChannels,
 } from '@tanstack/devtools-bundler-core'
+import { devtoolsEventClient } from '@tanstack/devtools-client'
+import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
+import chalk from 'chalk'
+import type { ServerResponse } from 'node:http'
 import type {
   ConsoleLevel,
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { ServerResponse } from 'node:http'
-import type { Plugin } from 'vite'
 import type { HttpServerLike } from '@tanstack/devtools-event-bus/server'
+import type { Plugin } from 'vite'
 
 export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
 export type TanStackDevtoolsViteConfig = TanStackDevtoolsConfig

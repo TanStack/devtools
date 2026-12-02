@@ -8,7 +8,6 @@
  */
 
 import { meetsThreshold } from './ally-audit.utils'
-
 import type {
   A11yIssue,
   CustomRulesConfig,

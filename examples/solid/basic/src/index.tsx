@@ -1,12 +1,10 @@
 import { render } from '@solidjs/web'
-// query imports
-import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
-
 // devtool imports
 import { TanStackDevtools } from '@tanstack/solid-devtools'
+// query imports
+import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { SolidQueryDevtoolsPanel } from '@tanstack/solid-query-devtools'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/solid-router-devtools'
-
 // router implementation
 import Router, { router } from './setup'
 

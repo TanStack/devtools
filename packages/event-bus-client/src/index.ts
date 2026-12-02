@@ -1,5 +1,5 @@
-import { EventClient as EventClientImpl } from './plugin'
 import { EventClientNoOp } from './noop'
+import { EventClient as EventClientImpl } from './plugin'
 
 /**
  * The real `EventClient` in development; a no-op everywhere else.

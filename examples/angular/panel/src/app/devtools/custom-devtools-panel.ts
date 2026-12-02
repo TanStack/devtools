@@ -1,8 +1,8 @@
-import { DevtoolsEventClient } from './eventClient'
 import {
   createAngularPanel,
   createAngularPlugin,
 } from '@tanstack/devtools-utils/angular'
+import { DevtoolsEventClient } from './eventClient'
 
 class BasePanel {
   #unsubscribes = [] as Array<() => void>

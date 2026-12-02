@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useStore } from '@tanstack/react-store'
-
 import { store } from '@/feat/demo-store'
 
 export const Route = createFileRoute('/demo/store')({

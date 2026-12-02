@@ -1,12 +1,12 @@
 import { fireEvent, render } from '@solidjs/testing-library'
+import { Select, ThemeContextProvider } from '@tanstack/devtools-ui'
 import { createSignal, flush } from 'solid-js'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Select, ThemeContextProvider } from '@tanstack/devtools-ui'
 import { DevtoolsProvider } from '../context/devtools-context'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 import { SettingsTab } from './settings-tab'
-import type { DevtoolsStore } from '../context/devtools-store'
 import type { TanStackDevtoolsConfig } from '../context/devtools-context'
+import type { DevtoolsStore } from '../context/devtools-store'
 
 /**
  * Renders the SettingsTab inside a DevtoolsProvider and captures the settings

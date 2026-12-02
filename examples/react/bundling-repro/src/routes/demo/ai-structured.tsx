@@ -1,8 +1,7 @@
-import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { ChefHat, Clock, Users, Gauge } from 'lucide-react'
+import { useState } from 'react'
 import { Streamdown } from 'streamdown'
-
 import type { Recipe } from './api.ai.structured'
 
 type Mode = 'structured' | 'oneshot'

@@ -4,7 +4,6 @@ import {
   runCustomRules,
 } from './custom-audit.utils.js'
 import { SEVERITY_ORDER } from './ui.utils.js'
-
 // types
 import type { AxeResults, RuleObject, RunOptions } from 'axe-core'
 import type {

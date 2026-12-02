@@ -1,5 +1,5 @@
-import { createRoot } from 'react-dom/client'
 import { TanStackDevtools } from '@tanstack/react-devtools'
+import { createRoot } from 'react-dom/client'
 import App from './App'
 
 function Root() {

@@ -1,14 +1,11 @@
-import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js'
 import clsx from 'clsx'
 import dayjs from 'dayjs'
-
+import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js'
 // css
 import { createStyles, css } from '../styles/use-styles'
-
 // icons
 import { CopiedCopier, Copier, ErrorCopier } from './icons'
 import { createTheme } from './theme'
-
 // utils
 import type { CollapsiblePaths } from '../utils/deep-keys'
 

@@ -1,5 +1,5 @@
-import { createEffect, createSignal, onCleanup } from 'solid-js'
 import { SORTABLE_KEY_ATTR, SortableList } from '@neodrag/core/sortable'
+import { createEffect, createSignal, onCleanup } from 'solid-js'
 import type { SortableOptions, SortableRow } from '@neodrag/core/sortable'
 
 /**
