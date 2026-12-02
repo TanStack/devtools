@@ -18,7 +18,10 @@ import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
     </div>
 
     @defer (when true) {
-      <tanstack-devtools [plugins]="plugins()" [eventBusConfig]="{ debug: true }" />
+      <tanstack-devtools
+        [plugins]="plugins()"
+        [eventBusConfig]="{ debug: true }"
+      />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

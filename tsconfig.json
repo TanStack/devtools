@@ -25,7 +25,7 @@
     "noErrorTruncation": true
   },
   "include": [
-    "prettier.config.js",
+    "oxfmt.config.ts",
     "scripts",
     "eslint.config.js",
     "vitest.config.ts"

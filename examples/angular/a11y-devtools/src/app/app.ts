@@ -10,8 +10,9 @@ import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/angular'
     <div style="padding: 20px; font-family: system-ui, sans-serif">
       <h1>A11y Devtools Demo</h1>
       <p>
-        This page contains intentional accessibility issues to demonstrate the A11y devtools plugin.
-        Open the devtools panel and click "Run Audit" to see the issues.
+        This page contains intentional accessibility issues to demonstrate the
+        A11y devtools plugin. Open the devtools panel and click "Run Audit" to
+        see the issues.
       </p>
 
       <section style="margin-top: 24px">
@@ -39,7 +40,11 @@ import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/angular'
         <!-- Issue: Form input without label -->
         <div style="margin-bottom: 16px">
           <h3>3. Form input without label</h3>
-          <input type="text" placeholder="Enter your name" style="padding: 8px" />
+          <input
+            type="text"
+            placeholder="Enter your name"
+            style="padding: 8px"
+          />
         </div>
 
         <!-- Issue: Low color contrast -->
@@ -104,14 +109,19 @@ import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/angular'
 
         <div style="margin-bottom: 16px">
           <h3>Proper button with label</h3>
-          <button aria-label="Close dialog" style="width: 40px; height: 40px; font-size: 20px">
+          <button
+            aria-label="Close dialog"
+            style="width: 40px; height: 40px; font-size: 20px"
+          >
             <span aria-hidden="true">×</span>
           </button>
         </div>
 
         <div style="margin-bottom: 16px">
           <h3>Proper input with label</h3>
-          <label for="name-input" style="display: block; margin-bottom: 4px"> Your Name </label>
+          <label for="name-input" style="display: block; margin-bottom: 4px">
+            Your Name
+          </label>
           <input id="name-input" type="text" style="padding: 8px" />
         </div>
       </section>
@@ -138,5 +148,7 @@ import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/angular'
 export class App {
   readonly showModal = signal(false)
 
-  readonly plugins = signal<TanStackDevtoolsAngularPlugin[]>([a11yDevtoolsPlugin()])
+  readonly plugins = signal<TanStackDevtoolsAngularPlugin[]>([
+    a11yDevtoolsPlugin(),
+  ])
 }

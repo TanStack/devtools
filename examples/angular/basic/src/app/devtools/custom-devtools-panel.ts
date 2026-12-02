@@ -27,7 +27,9 @@ export default class CustomDevtoolPanel {
   // Automatically added
   readonly theme = input<string>()
 
-  state = signal<{ count: number; history: Array<number> } | undefined>(undefined)
+  state = signal<{ count: number; history: Array<number> } | undefined>(
+    undefined,
+  )
 
   constructor() {
     afterNextRender(() => {
