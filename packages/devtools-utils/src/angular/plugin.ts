@@ -12,7 +12,9 @@ export type TanStackDevtoolsAngularPluginRenderFn<
   | Type<unknown>
   | null
 
-export type TanStackDevtoolsAngularPluginRender<T extends DevtoolsPluginProps> =
+export type TanStackDevtoolsAngularPluginRender<
+  T extends DevtoolsPluginProps,
+> =
   | Type<any>
   | (() =>
       | TanStackDevtoolsAngularPluginRenderFn<T>

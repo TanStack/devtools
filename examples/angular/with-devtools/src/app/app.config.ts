@@ -1,4 +1,7 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core'
+import {
+  ApplicationConfig,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core'
 import { provideTanStackDevtools } from '@tanstack/angular-devtools/provider'
 
 export const appConfig: ApplicationConfig = {
