@@ -29,6 +29,7 @@ const eslintReactPlugins = [
 
 export default defineConfig({
   extends: [rootConfig],
+  env: rootConfig.env,
   plugins: ['react'],
   jsPlugins: eslintReactPlugins,
   rules: {

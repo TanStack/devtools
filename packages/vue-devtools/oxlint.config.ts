@@ -9,6 +9,7 @@ import rootConfig from '../../oxlint.config.ts'
  */
 export default defineConfig({
   extends: [rootConfig],
+  env: rootConfig.env,
   plugins: ['vue'],
   rules: {
     'vue/component-definition-name-casing': 'warn',
