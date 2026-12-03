@@ -233,12 +233,12 @@ export async function runAudit(
     }
 
     // Determine the context to audit
-    let auditContext: axe.ElementContext = context as axe.ElementContext
+    let auditContext: axe.ElementContext = context
 
     // Add exclusions if specified (always include devtools exclusions)
     if (allExclusions.length > 0) {
       auditContext = {
-        include: [auditContext as Element],
+        include: [auditContext],
         exclude: allExclusions.map((sel) => [sel]),
       } as axe.ElementContext
     }

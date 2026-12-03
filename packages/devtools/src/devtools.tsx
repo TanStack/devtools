@@ -105,7 +105,7 @@ export default function DevTools() {
   onCleanup(
     devtoolsEventClient.on('trigger-toggled', (event) => {
       if (pip().pipWindow) return
-      const payload = event.payload as unknown as { isOpen: boolean }
+      const payload = event.payload
       if (payload.isOpen !== isOpen()) {
         setIsOpen(payload.isOpen)
         setPersistOpen(payload.isOpen)

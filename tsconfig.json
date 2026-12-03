@@ -1,6 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "allowJs": true,
     "allowSyntheticDefaultImports": true,
     "allowUnreachableCode": false,
@@ -27,7 +28,7 @@
   "include": [
     "oxfmt.config.ts",
     "scripts",
-    "eslint.config.js",
+    "oxlint.config.ts",
     "vitest.config.ts"
   ]
 }

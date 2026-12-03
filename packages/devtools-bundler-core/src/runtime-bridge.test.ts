@@ -105,7 +105,7 @@ describe('wireRuntimeBridgeChannels', () => {
       received.push((e as CustomEvent).detail),
     )
 
-    wireRuntimeBridgeChannels(server as any, () => target)
+    wireRuntimeBridgeChannels(server, () => target)
     const evt = { type: 'q:foo', payload: 1 }
     ssr.__handlers['tsd:to-server']!(evt)
 
@@ -117,7 +117,7 @@ describe('wireRuntimeBridgeChannels', () => {
     const ssr = makeEnv()
     const server = { environments: { ssr } }
 
-    wireRuntimeBridgeChannels(server as any, () => target)
+    wireRuntimeBridgeChannels(server, () => target)
     const evt = { type: 'q:bar', payload: 2 }
     target.dispatchEvent(
       new CustomEvent('tanstack-devtools-global', { detail: evt }),
@@ -129,7 +129,7 @@ describe('wireRuntimeBridgeChannels', () => {
   test('skips the client environment', () => {
     const client = makeEnv()
     const server = { environments: { client } }
-    wireRuntimeBridgeChannels(server as any, () => new EventTarget())
+    wireRuntimeBridgeChannels(server, () => new EventTarget())
     expect(client.__handlers['tsd:to-server']).toBeUndefined()
   })
 
@@ -137,7 +137,7 @@ describe('wireRuntimeBridgeChannels', () => {
     const target = new EventTarget()
     const ssr = makeEnv()
     const server = { environments: { ssr } }
-    const teardown = wireRuntimeBridgeChannels(server as any, () => target)
+    const teardown = wireRuntimeBridgeChannels(server, () => target)
     teardown()
     target.dispatchEvent(
       new CustomEvent('tanstack-devtools-global', { detail: { type: 'x' } }),
@@ -149,7 +149,7 @@ describe('wireRuntimeBridgeChannels', () => {
     const target = new EventTarget()
     const ssr = makeEnv()
     const server = { environments: { ssr } }
-    const teardown = wireRuntimeBridgeChannels(server as any, () => target)
+    const teardown = wireRuntimeBridgeChannels(server, () => target)
 
     // Capture the registered handler reference before teardown.
     const registeredHandler = ssr.__handlers['tsd:to-server']
