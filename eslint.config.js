@@ -12,6 +12,7 @@ export default [
       'unused-imports': unusedImports,
     },
     rules: {
+      'import/order': 'off',
       'no-case-declarations': 'off',
       'no-shadow': 'off',
       'unused-imports/no-unused-imports': 'warn',

@@ -81,6 +81,7 @@
     "@solidjs/babel-plugin": "^2.0.0",
     "@tanstack/eslint-config": "0.3.2",
     "@tanstack/intent": "^0.0.14",
+    "@tanstack/oxfmt-config": "0.1.0",
     "@tanstack/typedoc-config": "0.3.3",
     "@tanstack/vite-config": "0.4.3",
     "@testing-library/jest-dom": "^6.8.0",

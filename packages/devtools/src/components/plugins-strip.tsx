@@ -1,4 +1,5 @@
 import { For, createEffect, createMemo } from 'solid-js'
+import { PLUGIN_TITLE_CONTAINER_ID } from '../constants'
 import {
   createCollapsed,
   createDevtoolsState,
@@ -6,7 +7,6 @@ import {
   createStripDrag,
   createTheme,
 } from '../context/use-devtools-context'
-import { PLUGIN_TITLE_CONTAINER_ID } from '../constants'
 import { createStyles } from '../styles/use-styles'
 import {
   WorkbenchSecondaryTab,

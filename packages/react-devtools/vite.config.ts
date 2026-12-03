@@ -1,6 +1,6 @@
-import { defineConfig, mergeConfig } from 'vitest/config'
 import { tanstackViteConfig } from '@tanstack/vite-config'
 import react from '@vitejs/plugin-react'
+import { defineConfig, mergeConfig } from 'vitest/config'
 import packageJson from './package.json'
 import type { Plugin } from 'vitest/config'
 

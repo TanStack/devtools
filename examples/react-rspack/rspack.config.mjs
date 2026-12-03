@@ -1,4 +1,5 @@
 // @ts-check
+
 import { HtmlRspackPlugin } from '@rspack/core'
 import { devtools } from '@tanstack/devtools-rspack'
 

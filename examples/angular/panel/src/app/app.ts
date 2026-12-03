@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core'
+import { TanStackDevtools } from '@tanstack/angular-devtools'
 import { createCounter } from './counter'
-import type {
-  TanStackDevtoolsAngularInit,
-  TanStackDevtoolsAngularPlugin,
-} from '@tanstack/angular-devtools'
 import {
   CustomDevtoolPanel,
   customDevtoolPlugin,
   noOpCustomDevtoolPlugin,
 } from './devtools/custom-devtools-panel'
-import { TanStackDevtools } from '@tanstack/angular-devtools'
+import type {
+  TanStackDevtoolsAngularInit,
+  TanStackDevtoolsAngularPlugin,
+} from '@tanstack/angular-devtools'
 
 @Component({
   selector: 'app-root',

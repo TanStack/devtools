@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, onScopeDispose, ref, shallowRef, watchEffect } from 'vue'
 import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
-import type { DefineComponent } from 'vue'
+import { onMounted, onScopeDispose, ref, shallowRef, watchEffect } from 'vue'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
+import type { DefineComponent } from 'vue'
 import type {
   RenderArray,
   TanStackDevtoolsVueInit,

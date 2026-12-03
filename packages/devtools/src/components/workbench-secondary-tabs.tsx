@@ -1,6 +1,6 @@
 import { ChevronDownIcon } from '@tanstack/devtools-ui'
-import { createStyles } from '../styles/use-styles'
 import { createCollapsed } from '../context/use-devtools-context'
+import { createStyles } from '../styles/use-styles'
 import type { JSX } from '@solidjs/web'
 
 export const WorkbenchSecondaryTabs = (props: {

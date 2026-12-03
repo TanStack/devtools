@@ -1,9 +1,6 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { devtoolsEventClient } from '@tanstack/devtools-client'
-import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
-import chalk from 'chalk'
 import {
   DEFAULT_EDITOR_CONFIG,
   addPluginToDevtools,
@@ -18,12 +15,15 @@ import {
   setDevtoolsConnection,
   stripEnhancedLogPrefix,
 } from '@tanstack/devtools-bundler-core'
+import { devtoolsEventClient } from '@tanstack/devtools-client'
+import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
+import chalk from 'chalk'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import type {
   ConsoleLevel,
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { PackageJson } from '@tanstack/devtools-client'
 
 const require = createRequire(import.meta.url)

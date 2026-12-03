@@ -23,9 +23,9 @@ This package is still under active development and might have breaking changes i
 
 ```tsx
 import { TanStackDevtools } from '@tanstack/preact-devtools'
+import { QueryClient, QueryClientProvider } from '@tanstack/preact-query'
 import { PreactQueryDevtoolsPanel } from '@tanstack/preact-query-devtools'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/preact-router-devtools'
-import { QueryClient, QueryClientProvider } from '@tanstack/preact-query'
 const queryClient = new QueryClient()
 function App() {
   return (

@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { generateTranscription } from '@tanstack/ai'
 import { openaiTranscription } from '@tanstack/ai-openai'
+import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/demo/api/ai/transcription')({
   server: {

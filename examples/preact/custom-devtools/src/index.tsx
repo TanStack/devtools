@@ -1,6 +1,5 @@
-import { render } from 'preact'
 import { TanStackDevtools } from '@tanstack/preact-devtools'
-
+import { render } from 'preact'
 import App from './App'
 import CustomDevtoolPanel from './CustomDevtoolsPanel'
 

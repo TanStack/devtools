@@ -1,9 +1,9 @@
 import { render, createContext } from 'preact'
 import { useContext, useState, useEffect } from 'preact/hooks'
-import Devtools from './setup'
-import { queryPlugin } from './plugin'
 import { Button } from './button'
 import { Feature } from './feature'
+import { queryPlugin } from './plugin'
+import Devtools from './setup'
 
 type Post = {
   id: number

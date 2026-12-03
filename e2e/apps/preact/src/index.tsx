@@ -1,5 +1,5 @@
-import { render } from 'preact'
 import { TanStackDevtools } from '@tanstack/preact-devtools'
+import { render } from 'preact'
 
 function App() {
   return (

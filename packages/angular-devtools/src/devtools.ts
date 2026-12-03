@@ -1,4 +1,3 @@
-import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import {
   ApplicationRef,
   ChangeDetectionStrategy,
@@ -21,6 +20,7 @@ import {
   signal,
   untracked,
 } from '@angular/core'
+import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import type { Signal } from '@angular/core'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
 import type {

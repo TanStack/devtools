@@ -1,6 +1,5 @@
 import { resolveSemanticTheme } from '@tanstack/devtools-ui/internal'
 import { getSeverityStyle } from '../styles/severity-theme'
-
 // types
 import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
 import type {

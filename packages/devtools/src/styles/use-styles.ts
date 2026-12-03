@@ -1,8 +1,8 @@
-import * as goober from 'goober'
 import { resolveSemanticTheme } from '@tanstack/devtools-ui/internal'
+import * as goober from 'goober'
 import { createMemo } from 'solid-js'
-import { createTheme } from '../context/use-devtools-context'
 import { TRIGGER_MARK_GRADIENT } from '../components/tanstack-trigger-mark'
+import { createTheme } from '../context/use-devtools-context'
 import {
   HOT_CORNER_MARK_SIZE,
   PLUGINS_STRIP_HEIGHT,
@@ -12,8 +12,8 @@ import {
   WORKBENCH_GUTTER_NARROW,
   WORKBENCH_HEADER_HEIGHT,
 } from '../utils/constants'
-import type { TanStackDevtoolsConfig } from '../context/devtools-context'
 import type { Accessor } from 'solid-js'
+import type { TanStackDevtoolsConfig } from '../context/devtools-context'
 import type {
   DevtoolsStore,
   TriggerCorner,

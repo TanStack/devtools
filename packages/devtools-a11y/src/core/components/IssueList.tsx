@@ -2,6 +2,8 @@
 
 import { For, Show } from 'solid-js'
 import { createAllyContext } from '../contexts/allyContext'
+import { createStyles } from '../styles/styles'
+import { IMPACTS } from '../utils/ally-audit.utils'
 import {
   SEVERITY_LABELS,
   clearHighlights,
@@ -9,10 +11,7 @@ import {
   highlightElement,
   scrollToElement,
 } from '../utils/ui.utils'
-import { IMPACTS } from '../utils/ally-audit.utils'
-import { createStyles } from '../styles/styles'
 import { A11yIssueCard } from './IssueCard'
-
 // types
 import type { Signal } from 'solid-js'
 

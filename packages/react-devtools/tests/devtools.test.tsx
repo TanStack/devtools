@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom/vitest'
-import React from 'react'
-import { act, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtoolsCore } from '@tanstack/devtools'
+import { act, render } from '@testing-library/react'
+import React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtools } from '../src/devtools'
 import type {
   TanStackDevtoolsPlugin,

@@ -1,5 +1,4 @@
 import { describe, expectTypeOf, it } from 'vitest'
-
 // types
 import type { CollapsiblePaths } from '../src/utils/deep-keys'
 

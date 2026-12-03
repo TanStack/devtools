@@ -1,12 +1,12 @@
 import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, test, vi } from 'vitest'
+import { normalizePath } from './normalize-path'
 import {
   handleDevToolsRequest,
   parseOpenSourceParam,
   stripEnhancedLogPrefix,
 } from './utils'
-import { normalizePath } from './normalize-path'
 
 describe('parseOpenSourceParam', () => {
   test('parses simple file:line:column format', () => {

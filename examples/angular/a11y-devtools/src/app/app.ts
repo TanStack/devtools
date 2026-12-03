@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core'
-import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
 import { TanStackDevtools } from '@tanstack/angular-devtools'
 import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/angular'
+import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
 
 @Component({
   selector: 'app-root',
