@@ -23,7 +23,7 @@ describe('getStateFromLocalStorage', () => {
   })
   it('should return undefined when no data in localStorage', () => {
     const state = getStateFromLocalStorage(undefined)
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
   it('migrates a legacy activePlugins array into a single layout group', () => {
     const mockState = {
@@ -102,7 +102,7 @@ describe('getStateFromLocalStorage', () => {
   it('should handle invalid JSON in localStorage gracefully', () => {
     localStorage.setItem(TANSTACK_DEVTOOLS_STATE, 'invalid json')
     const state = getStateFromLocalStorage(undefined)
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
 
   it('should return undefined when no localStorage state exists (allowing defaultOpen to be applied)', () => {
@@ -130,7 +130,7 @@ describe('getStateFromLocalStorage', () => {
 
     // When undefined is returned, getExistingStateFromStorage will fill activePlugins with defaultOpen plugins
     const state = getStateFromLocalStorage(plugins)
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
 
   it('should preserve existing activePlugins from localStorage (defaultOpen should not override)', () => {
@@ -174,7 +174,7 @@ describe('getStateFromLocalStorage', () => {
 
     const state = getStateFromLocalStorage(plugins)
     // Should return undefined - the single plugin activation happens in getExistingStateFromStorage
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
 })
 

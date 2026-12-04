@@ -53,6 +53,7 @@ export default defineConfig({
         'vitest/prefer-mock-promise-shorthand': 'error',
         'vitest/prefer-mock-return-shorthand': 'error',
         'vitest/prefer-snapshot-hint': 'error',
+        'vitest/prefer-to-be': 'error',
         'vitest/prefer-to-be-object': 'error',
         'vitest/prefer-to-have-been-called-times': 'error',
         'vitest/prefer-todo': 'error',
