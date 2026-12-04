@@ -3,13 +3,6 @@ import { generateConsolePipeCode } from './virtual-console'
 
 const TEST_VITE_URL = 'http://localhost:5173'
 
-afterEach(() => {
-  vi.useRealTimers()
-  vi.unstubAllGlobals()
-  delete (window as any).__TSD_CONSOLE_PIPE_INITIALIZED__
-  delete (globalThis as any).__TSD_SERVER_CONSOLE_PIPE_INITIALIZED__
-})
-
 function setupServerErrorConsolePipe() {
   const originalError = console.error
   const originalErrorMock = vi.fn()
@@ -69,6 +62,13 @@ function getFirstFetchBody(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 describe('virtual-console', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    delete (window as any).__TSD_CONSOLE_PIPE_INITIALIZED__
+    delete (globalThis as any).__TSD_SERVER_CONSOLE_PIPE_INITIALIZED__
+  })
+
   it('generates inline code with specified levels', () => {
     const code = generateConsolePipeCode(['log', 'error'], TEST_VITE_URL)
 
