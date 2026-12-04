@@ -1,4 +1,5 @@
 import { tanstackConfig } from '@tanstack/oxlint-config'
+import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
 import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
@@ -31,6 +32,7 @@ export default defineConfig({
         { name: 'testing-library', specifier: 'eslint-plugin-testing-library' },
       ],
       rules: {
+        ...pluginVitest.configs.recommended.rules,
         ...pluginJestDom.configs['flat/recommended'].rules,
         // `toHaveTextContent` matches substrings, so exact `textContent` checks stay as `toBe`
         'jest-dom/prefer-to-have-text-content': 'off',
