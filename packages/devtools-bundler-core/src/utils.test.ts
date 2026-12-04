@@ -11,12 +11,16 @@ import {
 describe('parseOpenSourceParam', () => {
   it('parses simple file:line:column format', () => {
     const result = parseOpenSourceParam('src/file.tsx:26:13')
-    expect(result).toEqual({ file: 'src/file.tsx', line: '26', column: '13' })
+    expect(result).toStrictEqual({
+      file: 'src/file.tsx',
+      line: '26',
+      column: '13',
+    })
   })
 
   it('parses file path with multiple slashes', () => {
     const result = parseOpenSourceParam('src/components/Header.tsx:100:5')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       file: 'src/components/Header.tsx',
       line: '100',
       column: '5',
@@ -25,7 +29,7 @@ describe('parseOpenSourceParam', () => {
 
   it('parses file path with colons in filename (Windows-style)', () => {
     const result = parseOpenSourceParam('C:/Users/test/file.tsx:10:20')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       file: 'C:/Users/test/file.tsx',
       line: '10',
       column: '20',
@@ -46,13 +50,13 @@ describe('parseOpenSourceParam', () => {
 describe('stripEnhancedLogPrefix', () => {
   it('returns empty array for empty input', () => {
     const result = stripEnhancedLogPrefix([])
-    expect(result).toEqual([])
+    expect(result).toStrictEqual([])
   })
 
   it('returns args unchanged when no enhanced log URL is present', () => {
     const args = ['hello', 'world', 123]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual(args)
+    expect(result).toStrictEqual(args)
   })
 
   it('extracts source location and user args from enhanced log format', () => {
@@ -67,7 +71,7 @@ describe('stripEnhancedLogPrefix', () => {
       'user message',
     ]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual(['src/file.tsx:26:13', 'user message'])
+    expect(result).toStrictEqual(['src/file.tsx:26:13', 'user message'])
   })
 
   it('handles multiple user args after enhanced log prefix', () => {
@@ -82,7 +86,7 @@ describe('stripEnhancedLogPrefix', () => {
       42,
     ]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       'src/components/Header.tsx:100:5',
       'message 1',
       { key: 'value' },
@@ -101,7 +105,7 @@ describe('stripEnhancedLogPrefix', () => {
     ]
     const result = stripEnhancedLogPrefix(args)
     // Leading slash is removed
-    expect(result).toEqual(['app/page.tsx:10:1', 'info log'])
+    expect(result).toStrictEqual(['app/page.tsx:10:1', 'info log'])
   })
 
   it('applies custom formatter to source location', () => {
@@ -115,7 +119,7 @@ describe('stripEnhancedLogPrefix', () => {
     ]
     const customFormatter = (loc: string) => `[${loc}]`
     const result = stripEnhancedLogPrefix(args, customFormatter)
-    expect(result).toEqual(['[src/index.ts:5:2]', 'warning message'])
+    expect(result).toStrictEqual(['[src/index.ts:5:2]', 'warning message'])
   })
 
   it('handles ANSI prefix format (second variant)', () => {
@@ -131,7 +135,7 @@ describe('stripEnhancedLogPrefix', () => {
     ]
     const result = stripEnhancedLogPrefix(args)
     // The source URL is in index 1, so source location should be extracted from there
-    expect(result).toEqual(['src/debug.ts:1:1', 'debug output'])
+    expect(result).toStrictEqual(['src/debug.ts:1:1', 'debug output'])
   })
 
   it('returns original args when source URL decoding fails', () => {
@@ -146,7 +150,7 @@ describe('stripEnhancedLogPrefix', () => {
     // Should gracefully handle decoding error and return user args without source
     const result = stripEnhancedLogPrefix(args)
     // Since decoding fails, sourceLocation will be empty, so result should just have user args
-    expect(result).toEqual(['message'])
+    expect(result).toStrictEqual(['message'])
   })
 
   it('handles enhanced log with no user args after style markers', () => {
@@ -156,7 +160,7 @@ describe('stripEnhancedLogPrefix', () => {
     ]
     const result = stripEnhancedLogPrefix(args)
     // One %c marker means one style arg follows the source arg, leaving no user args
-    expect(result).toEqual(['src/test.ts:1:1'])
+    expect(result).toStrictEqual(['src/test.ts:1:1'])
   })
 
   it('handles enhanced log at non-zero index in args array', () => {
@@ -170,7 +174,7 @@ describe('stripEnhancedLogPrefix', () => {
       'error details',
     ]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual(['src/error.ts:50:10', 'error details'])
+    expect(result).toStrictEqual(['src/error.ts:50:10', 'error details'])
   })
 
   it('handles deeply nested path in source location', () => {
@@ -183,7 +187,7 @@ describe('stripEnhancedLogPrefix', () => {
       'deep path log',
     ]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       'packages/devtools-vite/src/plugin.ts:123:45',
       'deep path log',
     ])

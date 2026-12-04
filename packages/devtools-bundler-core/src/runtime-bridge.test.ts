@@ -109,7 +109,7 @@ describe('wireRuntimeBridgeChannels', () => {
     const evt = { type: 'q:foo', payload: 1 }
     ssr.__handlers['tsd:to-server']!(evt)
 
-    expect(received).toEqual([evt])
+    expect(received).toStrictEqual([evt])
   })
 
   it('target global event -> forwarded to the env via tsd:to-client', () => {
@@ -123,7 +123,7 @@ describe('wireRuntimeBridgeChannels', () => {
       new CustomEvent('tanstack-devtools-global', { detail: evt }),
     )
 
-    expect(ssr.__sent).toEqual([{ event: 'tsd:to-client', data: evt }])
+    expect(ssr.__sent).toStrictEqual([{ event: 'tsd:to-client', data: evt }])
   })
 
   it('skips the client environment', () => {
@@ -142,7 +142,7 @@ describe('wireRuntimeBridgeChannels', () => {
     target.dispatchEvent(
       new CustomEvent('tanstack-devtools-global', { detail: { type: 'x' } }),
     )
-    expect(ssr.__sent).toEqual([])
+    expect(ssr.__sent).toStrictEqual([])
   })
 
   it('teardown removes the tsd:to-server handler via hot.off (I1)', () => {

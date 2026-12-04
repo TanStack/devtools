@@ -24,7 +24,7 @@ describe('createSveltePlugin', () => {
     it('should return the metadata, the real component, and the forwarded props', () => {
       const [Plugin] = createSveltePlugin(pluginConfig)
       const props = { foo: 'bar' }
-      expect(Plugin(props)).toEqual({
+      expect(Plugin(props)).toStrictEqual({
         name: 'My Plugin',
         id: 'my-plugin',
         defaultOpen: true,
@@ -35,7 +35,7 @@ describe('createSveltePlugin', () => {
 
     it('should work when no props are supplied', () => {
       const [Plugin] = createSveltePlugin(pluginConfig)
-      expect(Plugin()).toEqual({
+      expect(Plugin()).toStrictEqual({
         name: 'My Plugin',
         id: 'my-plugin',
         defaultOpen: true,
@@ -54,7 +54,7 @@ describe('createSveltePlugin', () => {
       expect(noop.defaultOpen).toBe(true)
       expect(noop.component).not.toBe(FakeComponent)
       expect(typeof noop.component).toBe('function')
-      expect(noop.props).toEqual({ foo: 'bar' })
+      expect(noop.props).toStrictEqual({ foo: 'bar' })
     })
   })
 })

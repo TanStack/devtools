@@ -11,7 +11,7 @@ describe('hotkey utilities', () => {
     it('should return unchanged array when CtrlOrMeta is not present', () => {
       const hotkey: Array<KeyboardKey> = ['Shift', 'A']
       const result = normalizeHotkey(hotkey)
-      expect(result).toEqual([['Shift', 'A']])
+      expect(result).toStrictEqual([['Shift', 'A']])
     })
 
     it('should expand CtrlOrMeta to Control and Meta variants', () => {
@@ -43,7 +43,7 @@ describe('hotkey utilities', () => {
     it('should handle single key hotkey with no modifiers', () => {
       const hotkey: Array<KeyboardKey> = ['A']
       const result = getHotkeyPermutations(hotkey)
-      expect(result).toEqual([['A']])
+      expect(result).toStrictEqual([['A']])
     })
 
     it('should not have duplicate permutations', () => {

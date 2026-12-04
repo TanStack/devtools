@@ -149,15 +149,21 @@ describe('hot corners', () => {
   })
 
   it('anchors a pinned corner to the padded bounds', () => {
-    expect(cornerCoords('top-left', bounds)).toEqual({ x: 8, y: 8 })
-    expect(cornerCoords('top-right', bounds)).toEqual({ x: 508, y: 8 })
-    expect(cornerCoords('bottom-left', bounds)).toEqual({ x: 8, y: 308 })
-    expect(cornerCoords('bottom-right', bounds)).toEqual({ x: 508, y: 308 })
+    expect(cornerCoords('top-left', bounds)).toStrictEqual({ x: 8, y: 8 })
+    expect(cornerCoords('top-right', bounds)).toStrictEqual({ x: 508, y: 8 })
+    expect(cornerCoords('bottom-left', bounds)).toStrictEqual({ x: 8, y: 308 })
+    expect(cornerCoords('bottom-right', bounds)).toStrictEqual({
+      x: 508,
+      y: 308,
+    })
   })
 
   it('keeps a pin on screen when the window is smaller than the trigger', () => {
     const degenerate = { minX: 8, minY: 8, maxX: -20, maxY: -20 }
-    expect(cornerCoords('bottom-right', degenerate)).toEqual({ x: 8, y: 8 })
+    expect(cornerCoords('bottom-right', degenerate)).toStrictEqual({
+      x: 8,
+      y: 8,
+    })
   })
 })
 
@@ -260,7 +266,7 @@ describe('dragging a floating trigger into a corner', () => {
     drag(button, 'pointerup', 1016, 760)
     expect(mark()).toBeNull()
     expect(storedSettings().triggerCorner).toBe('bottom-right')
-    expect(storedSettings().triggerCoords).toEqual({ x: 100, y: 100 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 100, y: 100 })
   })
 
   it('drops the pin when the trigger is dragged back out of the corner', () => {
@@ -388,11 +394,11 @@ describe('escape during a trigger drag', () => {
 
     escape()
     expect(container.querySelector('[data-tsd-hot-corner]')).toBeNull()
-    expect(storedSettings().triggerCoords).toEqual({ x: 0, y: 0 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 0, y: 0 })
     expect(storedSettings().triggerCorner).toBeUndefined()
 
     drag(button, 'pointerup', 1016, 760)
-    expect(storedSettings().triggerCoords).toEqual({ x: 0, y: 0 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 0, y: 0 })
     expect(storedSettings().triggerCorner).toBeUndefined()
   })
 
@@ -409,7 +415,7 @@ describe('escape during a trigger drag', () => {
     drag(button, 'pointermove', 516, 400)
     escape()
     expect(storedSettings().triggerCorner).toBe('bottom-right')
-    expect(storedSettings().triggerCoords).toEqual({ x: 100, y: 100 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 100, y: 100 })
   })
 
   it('leaves a settled trigger alone', () => {
@@ -421,7 +427,7 @@ describe('escape during a trigger drag', () => {
     drag(button, 'pointerup', 1016, 760)
 
     escape()
-    expect(storedSettings().triggerCoords).toEqual({ x: 100, y: 100 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 100, y: 100 })
     expect(storedSettings().triggerCorner).toBe('bottom-right')
   })
 })

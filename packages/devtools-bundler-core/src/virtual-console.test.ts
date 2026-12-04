@@ -154,7 +154,7 @@ describe('virtual-console', () => {
       await vi.advanceTimersByTimeAsync(100)
 
       expect(originalWarnMock).toHaveBeenCalledWith('gesture warning', button)
-      expect(eventSourceUrls).toEqual(['/__tsd/console-pipe/sse'])
+      expect(eventSourceUrls).toStrictEqual(['/__tsd/console-pipe/sse'])
       expect(fetchMock).toHaveBeenCalledTimes(1)
 
       const body = getFirstFetchBody(fetchMock)
@@ -195,7 +195,7 @@ describe('virtual-console', () => {
 
       const body = getFirstFetchBody(fetchMock)
 
-      expect(body.entries[0].args[1]).toEqual({
+      expect(body.entries[0].args[1]).toStrictEqual({
         name: 'root',
         self: '[Circular]',
       })
