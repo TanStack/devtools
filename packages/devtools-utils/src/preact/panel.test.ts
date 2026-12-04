@@ -18,9 +18,9 @@ describe('createPreactPanel', () => {
     const host = document.createElement('div')
 
     act(() => render(h(Panel, { theme: 'dark', devtoolsOpen: true }), host))
-    expect(mount).toHaveBeenCalledOnce()
+    expect(mount).toHaveBeenCalledTimes(1)
 
     act(() => render(null, host))
-    expect(unmount).toHaveBeenCalledOnce()
+    expect(unmount).toHaveBeenCalledTimes(1)
   })
 })

@@ -43,6 +43,8 @@ export default defineConfig({
         'vitest/no-large-snapshots': 'error',
         'vitest/no-test-prefixes': 'error',
         'vitest/no-test-return-statement': 'error',
+        'vitest/prefer-called-times': 'error',
+        'vitest/prefer-called-with': 'error',
         'vitest/prefer-comparison-matcher': 'error',
         'vitest/prefer-each': 'error',
         'vitest/prefer-equality-matcher': 'error',
