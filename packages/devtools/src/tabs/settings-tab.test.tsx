@@ -55,7 +55,7 @@ describe('SettingsTab', () => {
       'input[type="checkbox"]',
     )
 
-    expect(checkbox).toBeTruthy()
+    expect(checkbox).toBeInstanceOf(HTMLInputElement)
     expect(checkbox!.checked).toBe(false)
   })
 
@@ -142,7 +142,7 @@ describe('SettingsTab', () => {
 
     select.value = '2'
     fireEvent.change(select)
-    expect(getByText('2')).toBeTruthy()
+    expect(getByText('2')).toBeInstanceOf(HTMLElement)
 
     fireEvent.click(getByRole('button', { name: 'Reset' }))
     expect(select.value).toBe('1')

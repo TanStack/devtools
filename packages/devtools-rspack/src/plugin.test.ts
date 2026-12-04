@@ -26,7 +26,7 @@ describe('TanStackDevtoolsRspackPlugin', () => {
     const rule = c.options.module.rules.find(
       (r: any) => r.test instanceof RegExp && r.test.test('foo.jsx'),
     )
-    expect(rule).toBeTruthy()
+    expect(rule).toBeDefined()
     expect(rule.test.test('foo.js')).toBe(true)
     expect(rule.test.test('foo.ts')).toBe(true)
     expect(rule.test.test('foo.tsx')).toBe(true)
