@@ -15,8 +15,6 @@ import {
 } from './devtools-context'
 import type { TanStackDevtoolsPlugin } from './devtools-context'
 
-afterEach(() => vi.restoreAllMocks())
-
 describe('getStateFromLocalStorage', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -374,6 +372,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
 
 describe('provider resilience', () => {
   beforeEach(() => localStorage.clear())
+  afterEach(() => vi.restoreAllMocks())
 
   it('fails loudly for storage reads while tolerating storage quota errors', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(() => {
