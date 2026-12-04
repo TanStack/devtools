@@ -7,6 +7,7 @@ import {
   parseOpenSourceParam,
   stripEnhancedLogPrefix,
 } from './utils'
+import type { Mock } from 'vitest'
 
 describe('parseOpenSourceParam', () => {
   it('parses simple file:line:column format', () => {
@@ -206,26 +207,26 @@ function createMockReq(url?: string) {
 function createMockRes() {
   return {
     statusCode: 200,
-    setHeader: vi.fn(),
-    write: vi.fn(),
-    end: vi.fn(),
+    setHeader: vi.fn<(name: string, value: string) => void>(),
+    write: vi.fn<(chunk: string) => void>(),
+    end: vi.fn<(chunk?: string) => void>(),
   }
 }
 
 describe('handleDevToolsRequest', () => {
-  let next: ReturnType<typeof vi.fn>
-  let cb: ReturnType<typeof vi.fn>
+  let next: Mock<(err?: unknown) => void>
+  let cb: Mock<(data: any) => void>
 
   beforeEach(() => {
-    next = vi.fn()
-    cb = vi.fn()
+    next = vi.fn<(err?: unknown) => void>()
+    cb = vi.fn<(data: any) => void>()
   })
 
   it('calls next() when url does not include __tsd', () => {
     const req = createMockReq('/some/other/path')
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     expect(next).toHaveBeenCalledTimes(1)
     expect(cb).not.toHaveBeenCalled()
@@ -243,7 +244,7 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq(url)
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     // callback payload
     expect(cb).toHaveBeenCalledTimes(1)
@@ -276,7 +277,7 @@ describe('handleDevToolsRequest', () => {
     )
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     expect(cb.mock.calls[0]?.[0].data.source).toBe(file)
   })
@@ -285,7 +286,7 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq('/__tsd/open-source')
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     expect(cb).not.toHaveBeenCalled()
     expect(res.statusCode).toBe(400)
@@ -298,7 +299,7 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq(`/__tsd/open-source?source=${malformed}`)
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     expect(cb).not.toHaveBeenCalled()
     expect(res.statusCode).toBe(400)
@@ -310,7 +311,7 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq('/__tsd/some-endpoint')
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     // simulate streaming body
     const chunks = [Buffer.from('{"foo":'), Buffer.from('1}')]
@@ -332,7 +333,7 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq('/__tsd/another')
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
     req.emit('data', Buffer.from('{ invalid json'))
     req.emit('end')
 

@@ -4,10 +4,16 @@ import { installPackage } from './package-manager'
 
 // Never run a real command: both exec and execFile are fakes.
 vi.mock('node:child_process', () => {
-  const exec = vi.fn((_command: string, callback) => callback(null))
-  const execFile = vi.fn((_file: string, _args: Array<string>, callback) =>
-    callback(null),
-  )
+  const exec = vi.fn<
+    (command: string, callback: (error: Error | null) => void) => void
+  >((_command, callback) => callback(null))
+  const execFile = vi.fn<
+    (
+      file: string,
+      args: Array<string>,
+      callback: (error: Error | null) => void,
+    ) => void
+  >((_file, _args, callback) => callback(null))
   return { default: { exec, execFile }, exec, execFile }
 })
 

@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateConsolePipeCode } from './virtual-console'
+import type { Mock } from 'vitest'
 
 const TEST_VITE_URL = 'http://localhost:5173'
 
+type FetchFn = (url: string, init: { body: string }) => Promise<void>
+
 function setupServerErrorConsolePipe() {
   const originalError = console.error
-  const originalErrorMock = vi.fn()
-  const fetchMock = vi.fn().mockResolvedValue(undefined)
+  const originalErrorMock = vi.fn<typeof console.error>()
+  const fetchMock = vi.fn<FetchFn>().mockResolvedValue(undefined)
 
   console.error = originalErrorMock
   vi.stubGlobal('fetch', fetchMock)
@@ -26,8 +29,8 @@ function setupServerErrorConsolePipe() {
 
 function setupWarnConsolePipe() {
   const originalWarn = console.warn
-  const originalWarnMock = vi.fn()
-  const fetchMock = vi.fn().mockResolvedValue(undefined)
+  const originalWarnMock = vi.fn<typeof console.warn>()
+  const fetchMock = vi.fn<FetchFn>().mockResolvedValue(undefined)
   const eventSourceUrls: Array<string> = []
 
   class MockEventSource {
@@ -56,7 +59,7 @@ function setupWarnConsolePipe() {
   }
 }
 
-function getFirstFetchBody(fetchMock: ReturnType<typeof vi.fn>) {
+function getFirstFetchBody(fetchMock: Mock<FetchFn>) {
   const [, init] = fetchMock.mock.calls[0]!
   return JSON.parse(init.body)
 }
