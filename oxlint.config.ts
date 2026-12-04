@@ -49,6 +49,7 @@ export default defineConfig({
         'vitest/prefer-each': 'error',
         'vitest/prefer-equality-matcher': 'error',
         'vitest/prefer-expect-resolves': 'error',
+        'vitest/prefer-expect-type-of': 'error',
         'vitest/prefer-hooks-in-order': 'error',
         'vitest/prefer-hooks-on-top': 'error',
         'vitest/prefer-import-in-mock': 'error',

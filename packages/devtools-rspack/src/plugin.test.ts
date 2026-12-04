@@ -75,7 +75,7 @@ describe('TanStackDevtoolsRspackPlugin', () => {
   it('wraps devServer.setupMiddlewares in development', () => {
     const c = mockCompiler('development')
     new TanStackDevtoolsRspackPlugin().apply(c as any)
-    expect(typeof c.options.devServer.setupMiddlewares).toBe('function')
+    expect(c.options.devServer.setupMiddlewares).toBeTypeOf('function')
   })
 
   it('does not wrap setupMiddlewares in production', () => {

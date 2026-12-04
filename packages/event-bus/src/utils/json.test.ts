@@ -75,7 +75,7 @@ describe('json utils', () => {
       const json = JSON.stringify({ id: { __type: 'bigint', value: '123' } })
       const result = parseWithBigInt(json)
       expect(result.id).toBe(BigInt(123))
-      expect(typeof result.id).toBe('bigint')
+      expect(result.id).toBeTypeOf('bigint')
     })
 
     it('should handle nested BigInt restoration', () => {

@@ -16,8 +16,8 @@ describe('createSveltePlugin', () => {
     const result = createSveltePlugin(pluginConfig)
     expect(result).toHaveLength(2)
     const [Plugin, NoOpPlugin] = result
-    expect(typeof Plugin).toBe('function')
-    expect(typeof NoOpPlugin).toBe('function')
+    expect(Plugin).toBeTypeOf('function')
+    expect(NoOpPlugin).toBeTypeOf('function')
   })
 
   describe('Plugin()', () => {
@@ -53,7 +53,7 @@ describe('createSveltePlugin', () => {
       expect(noop.id).toBe('my-plugin')
       expect(noop.defaultOpen).toBe(true)
       expect(noop.component).not.toBe(FakeComponent)
-      expect(typeof noop.component).toBe('function')
+      expect(noop.component).toBeTypeOf('function')
       expect(noop.props).toStrictEqual({ foo: 'bar' })
     })
   })

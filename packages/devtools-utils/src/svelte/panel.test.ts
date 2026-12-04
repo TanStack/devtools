@@ -27,8 +27,8 @@ describe('createSveltePanel', () => {
   it('returns a [Panel, NoOpPanel] tuple of component functions', () => {
     const { Core } = makeCoreClass()
     const [Panel, NoOpPanel] = createSveltePanel(Core as any)
-    expect(typeof Panel).toBe('function')
-    expect(typeof NoOpPanel).toBe('function')
+    expect(Panel).toBeTypeOf('function')
+    expect(NoOpPanel).toBeTypeOf('function')
   })
 
   describe('Panel', () => {
