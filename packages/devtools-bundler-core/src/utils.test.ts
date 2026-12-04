@@ -11,7 +11,11 @@ import {
 describe('parseOpenSourceParam', () => {
   it('parses simple file:line:column format', () => {
     const result = parseOpenSourceParam('src/file.tsx:26:13')
-    expect(result).toStrictEqual({ file: 'src/file.tsx', line: '26', column: '13' })
+    expect(result).toStrictEqual({
+      file: 'src/file.tsx',
+      line: '26',
+      column: '13',
+    })
   })
 
   it('parses file path with multiple slashes', () => {

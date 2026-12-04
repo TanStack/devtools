@@ -152,12 +152,18 @@ describe('hot corners', () => {
     expect(cornerCoords('top-left', bounds)).toStrictEqual({ x: 8, y: 8 })
     expect(cornerCoords('top-right', bounds)).toStrictEqual({ x: 508, y: 8 })
     expect(cornerCoords('bottom-left', bounds)).toStrictEqual({ x: 8, y: 308 })
-    expect(cornerCoords('bottom-right', bounds)).toStrictEqual({ x: 508, y: 308 })
+    expect(cornerCoords('bottom-right', bounds)).toStrictEqual({
+      x: 508,
+      y: 308,
+    })
   })
 
   it('keeps a pin on screen when the window is smaller than the trigger', () => {
     const degenerate = { minX: 8, minY: 8, maxX: -20, maxY: -20 }
-    expect(cornerCoords('bottom-right', degenerate)).toStrictEqual({ x: 8, y: 8 })
+    expect(cornerCoords('bottom-right', degenerate)).toStrictEqual({
+      x: 8,
+      y: 8,
+    })
   })
 })
 

@@ -71,7 +71,10 @@ describe('getStateFromLocalStorage', () => {
     ])
     // The tree wins: activePlugins is the superseded key, not a second opinion.
     expect(state?.layout).toStrictEqual(layout)
-    expect(flattenTabs(state?.layout ?? null)).toStrictEqual(['plugin1', 'plugin2'])
+    expect(flattenTabs(state?.layout ?? null)).toStrictEqual([
+      'plugin1',
+      'plugin2',
+    ])
   })
   it('should filter out inactive plugins', () => {
     const mockState = {
@@ -219,7 +222,10 @@ describe('getExistingStateFromStorage - integration tests', () => {
     ]
 
     const state = getExistingStateFromStorage(undefined, plugins)
-    expect(flattenTabs(state.state.layout)).toStrictEqual(['plugin1', 'plugin3'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual([
+      'plugin1',
+      'plugin3',
+    ])
     expect(state.plugins).toHaveLength(3)
   })
 
@@ -308,7 +314,10 @@ describe('getExistingStateFromStorage - integration tests', () => {
 
     const state = getExistingStateFromStorage(undefined, plugins)
     // Should preserve the localStorage state, not use defaultOpen
-    expect(flattenTabs(state.state.layout)).toStrictEqual(['plugin2', 'plugin4'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual([
+      'plugin2',
+      'plugin4',
+    ])
     expect(state.plugins).toHaveLength(4)
   })
 

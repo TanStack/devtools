@@ -127,7 +127,9 @@ describe('closeTab', () => {
     // Removing b leaves the col split with one child, which unwraps to g2, and
     // the row split then holds g0 and g2.
     const next = closeTab(tree, 'b')
-    expect(next).toStrictEqual(split('row', [group('g0', ['a']), group('g2', ['c'])]))
+    expect(next).toStrictEqual(
+      split('row', [group('g0', ['a']), group('g2', ['c'])]),
+    )
     expectWellFormed(next)
   })
 
@@ -222,7 +224,9 @@ describe('moveTab', () => {
   it('is a no-op for an unknown group or tab', () => {
     const tree = group('g0', ['a'])
     expect(moveTab(tree, 'a', 'gX', 0)).toStrictEqual(tree)
-    expect(moveTab(tree, 'zz', 'g0', 0)).toStrictEqual(group('g0', ['zz', 'a'], 0))
+    expect(moveTab(tree, 'zz', 'g0', 0)).toStrictEqual(
+      group('g0', ['zz', 'a'], 0),
+    )
   })
 })
 
@@ -279,7 +283,9 @@ describe('splitAt', () => {
   })
 
   it('seeds a tree from nothing', () => {
-    expect(splitAt(null, 'g0', 'right', 'a')).toStrictEqual(group('g0', ['a'], 0))
+    expect(splitAt(null, 'g0', 'right', 'a')).toStrictEqual(
+      group('g0', ['a'], 0),
+    )
   })
 
   it('gives the new group an unused id', () => {
@@ -351,7 +357,9 @@ describe('resize', () => {
     expect(resize(tree, [9], 0, 0.1)).toStrictEqual(tree)
     expect(resize(tree, [], 5, 0.1)).toStrictEqual(tree)
     expect(resize(tree, [], 0, 0)).toStrictEqual(tree)
-    expect(resize(group('g0', ['a']), [], 0, 0.1)).toStrictEqual(group('g0', ['a']))
+    expect(resize(group('g0', ['a']), [], 0, 0.1)).toStrictEqual(
+      group('g0', ['a']),
+    )
   })
 })
 
@@ -408,7 +416,9 @@ describe('resetSplit', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
     expect(resetSplit(tree, [9], 0)).toStrictEqual(tree)
     expect(resetSplit(tree, [], 5)).toStrictEqual(tree)
-    expect(resetSplit(group('g0', ['a']), [], 0)).toStrictEqual(group('g0', ['a']))
+    expect(resetSplit(group('g0', ['a']), [], 0)).toStrictEqual(
+      group('g0', ['a']),
+    )
     expect(resetSplit(null, [], 0)).toBeNull()
   })
 })
@@ -468,7 +478,12 @@ describe('layoutRects', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
     const rects = layoutRects(tree, BOX, 8)
     expect(rects.g0).toStrictEqual({ left: 0, top: 0, width: 496, height: 400 })
-    expect(rects.g1).toStrictEqual({ left: 504, top: 0, width: 496, height: 400 })
+    expect(rects.g1).toStrictEqual({
+      left: 504,
+      top: 0,
+      width: 496,
+      height: 400,
+    })
     // The two panes plus the gutter account for the whole box.
     expect(rects.g0!.width + 8 + rects.g1!.width).toBe(BOX.w)
   })
