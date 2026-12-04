@@ -7,7 +7,7 @@ import type { __mountComponent } from './class-mount-impl'
 const disposeMock = vi.fn<() => void>()
 const mountComponentMock = vi.fn<typeof __mountComponent>(() => disposeMock)
 
-vi.mock('./class-mount-impl', () => ({
+vi.mock(import('./class-mount-impl'), () => ({
   __mountComponent: mountComponentMock,
 }))
 

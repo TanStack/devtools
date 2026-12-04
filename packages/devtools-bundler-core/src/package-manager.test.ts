@@ -3,18 +3,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { installPackage } from './package-manager'
 
 // Never run a real command: both exec and execFile are fakes.
-vi.mock('node:child_process', () => {
+vi.mock(import('node:child_process'), async (importOriginal) => {
+  const actual = await importOriginal()
   const exec = vi.fn<
     (command: string, callback: (error: Error | null) => void) => void
-  >((_command, callback) => callback(null))
+  >((_command, callback) => callback(null)) as unknown as typeof actual.exec
   const execFile = vi.fn<
     (
       file: string,
       args: Array<string>,
       callback: (error: Error | null) => void,
     ) => void
-  >((_file, _args, callback) => callback(null))
-  return { default: { exec, execFile }, exec, execFile }
+  >((_file, _args, callback) =>
+    callback(null),
+  ) as unknown as typeof actual.execFile
+  return {
+    ...actual,
+    default: { ...actual.default, exec, execFile },
+    exec,
+    execFile,
+  }
 })
 
 describe('installPackage', () => {
