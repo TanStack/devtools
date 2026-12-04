@@ -13,7 +13,7 @@ const TITLE_OVERFLOW_ISSUE =
 
 // Track nodes we inject into <head> so we can remove them after each test.
 const injectedNodes: Array<Node> = []
-let originalTitle = ''
+let originalTitle: string
 
 const addMetaDescription = (content: string) => {
   const meta = document.createElement('meta')
