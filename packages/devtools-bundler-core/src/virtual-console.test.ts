@@ -54,7 +54,7 @@ function setupConsolePipe(
 
   for (const level of levels) {
     originalConsoleMethods[level] = console[level]
-    consoleMocks[level] = vi.fn<typeof console.log>()
+    consoleMocks[level] = vi.spyOn(console, level).mockImplementation(() => {})
     console[level] = consoleMocks[level] as typeof console.log
   }
 
