@@ -3,7 +3,7 @@ import { createSveltePlugin } from './plugin'
 
 // A stand-in for a real Svelte component — createSveltePlugin only stores the
 // reference, it never mounts it, so an opaque function is sufficient here.
-const FakeComponent = vi.fn() as any
+const FakeComponent = vi.fn<() => void>() as any
 const pluginConfig = {
   Component: FakeComponent,
   name: 'My Plugin',

@@ -1,11 +1,13 @@
 import { flushSync, mount as mountComponent, unmount } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSveltePanel } from './panel'
+import type { DevtoolsPanelProps } from './panel'
 
 // Minimal stand-in for a class-based devtools core.
 function makeCoreClass() {
-  const coreMount = vi.fn()
-  const coreUnmount = vi.fn()
+  const coreMount =
+    vi.fn<(el: HTMLElement, props: DevtoolsPanelProps) => void>()
+  const coreUnmount = vi.fn<() => void>()
   const construct = vi.fn<(...args: Array<unknown>) => void>()
   class Core {
     mount = coreMount
@@ -48,7 +50,7 @@ describe('createSveltePanel', () => {
       expect(construct).toHaveBeenCalledWith()
       expect(coreMount).toHaveBeenCalledTimes(1)
       const call = coreMount.mock.calls[0]!
-      const mountedEl = call[0] as HTMLElement
+      const mountedEl = call[0]
       expect(mountedEl).toBeInstanceOf(HTMLElement)
       expect(mountedEl.parentElement).toBe(document.body)
       expect(call[1]).toBe(props)

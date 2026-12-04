@@ -611,7 +611,7 @@ describe('dragging the trigger off screen', () => {
       TANSTACK_DEVTOOLS_SETTINGS,
       JSON.stringify({ triggerMode: 'floating', triggerEdge: 'right' }),
     )
-    const setIsOpen = vi.fn()
+    const setIsOpen = vi.fn<(isOpen: boolean) => void>()
     const { getByLabelText } = render(() => (
       <DevtoolsProvider>
         <Trigger isOpen={() => false} setIsOpen={setIsOpen} />

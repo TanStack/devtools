@@ -77,8 +77,8 @@ describe('SourceInspector', () => {
   })
 
   it('requests the URL that openSourceUrl builds instead', async () => {
-    const openSourceUrl = vi.fn(
-      (source: string) => `/api/open-editor?at=${encodeURIComponent(source)}`,
+    const openSourceUrl = vi.fn<(source: string) => string>(
+      (source) => `/api/open-editor?at=${encodeURIComponent(source)}`,
     )
     renderInspector({ openSourceUrl })
 
@@ -103,8 +103,12 @@ describe('SourceInspector', () => {
   })
 
   it('does not call openSourceUrl when the action is copy-path', async () => {
-    const openSourceUrl = vi.fn(() => '/api/open-editor')
-    const writeText = vi.fn().mockResolvedValue(undefined)
+    const openSourceUrl = vi.fn<(source: string) => string>(
+      () => '/api/open-editor',
+    )
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     renderInspector({ sourceAction: 'copy-path', openSourceUrl })
 

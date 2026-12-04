@@ -2,9 +2,10 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { constructCoreClass } from './class'
+import type { __mountComponent } from './class-mount-impl'
 
-const disposeMock = vi.fn()
-const mountComponentMock = vi.fn(() => disposeMock)
+const disposeMock = vi.fn<() => void>()
+const mountComponentMock = vi.fn<typeof __mountComponent>(() => disposeMock)
 
 vi.mock('./class-mount-impl', () => ({
   __mountComponent: mountComponentMock,

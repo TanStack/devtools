@@ -11,8 +11,10 @@ function mockCompiler(mode: 'development' | 'production') {
       target: 'web',
     },
     hooks: {
-      watchRun: { tapPromise: vi.fn() },
-      done: { tap: vi.fn() },
+      watchRun: {
+        tapPromise: vi.fn<(name: string, fn: () => Promise<void>) => void>(),
+      },
+      done: { tap: vi.fn<(name: string, fn: () => void) => void>() },
     },
   }
 }
