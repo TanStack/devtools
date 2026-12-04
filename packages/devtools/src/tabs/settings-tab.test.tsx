@@ -60,7 +60,7 @@ describe('SettingsTab', () => {
   })
 
   it('reflects a store mutation reactively: toggling requireUrlFlag mounts the URL flag input', () => {
-    const { setSettings, queryByText } = renderSettingsTab({
+    const { setSettings, getByText, queryByText } = renderSettingsTab({
       requireUrlFlag: false,
     })
 
@@ -72,7 +72,7 @@ describe('SettingsTab', () => {
     setSettings({ requireUrlFlag: true })
 
     // The Show block reacts to the store change and mounts the Input.
-    expect(queryByText('URL flag')).toBeInTheDocument()
+    expect(getByText('URL flag')).toBeInTheDocument()
   })
 
   it('reflects controlled `checked` updates: toggling defaultOpen flips the "Default open" checkbox', () => {

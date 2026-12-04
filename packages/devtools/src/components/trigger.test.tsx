@@ -304,17 +304,17 @@ describe('the drag tooltip', () => {
     )
 
   it('stays up when the pointer outruns the button mid-drag', () => {
-    const { getByLabelText, queryByText } = renderTrigger({
+    const { getByLabelText, getByText, queryByText } = renderTrigger({
       triggerMode: 'floating',
     })
     const button = getByLabelText('Open TanStack Devtools')
 
     drag(button, 'pointerdown', 400, 400)
-    expect(queryByText(/magnetic mode/)).toBeInTheDocument()
+    expect(getByText(/magnetic mode/)).toBeInTheDocument()
 
     fireEvent.mouseLeave(button)
     drag(button, 'pointermove', 700, 300)
-    expect(queryByText(/magnetic mode/)).toBeInTheDocument()
+    expect(getByText(/magnetic mode/)).toBeInTheDocument()
 
     drag(button, 'pointerup', 700, 300)
     expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
@@ -323,13 +323,13 @@ describe('the drag tooltip', () => {
   it('gets out of the way while the drag is still going', () => {
     vi.useFakeTimers()
     try {
-      const { getByLabelText, queryByText } = renderTrigger({
+      const { getByLabelText, getByText, queryByText } = renderTrigger({
         triggerMode: 'floating',
       })
       const button = getByLabelText('Open TanStack Devtools')
 
       drag(button, 'pointerdown', 400, 400)
-      expect(queryByText(/magnetic mode/)).toBeInTheDocument()
+      expect(getByText(/magnetic mode/)).toBeInTheDocument()
 
       advanceTimers(1500)
       expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
@@ -342,7 +342,7 @@ describe('the drag tooltip', () => {
   })
 
   it('still hides on hover-out when no drag is in flight', () => {
-    const { getByLabelText, queryByText } = renderTrigger({
+    const { getByLabelText, getByText, queryByText } = renderTrigger({
       triggerMode: 'floating',
     })
     const button = getByLabelText('Open TanStack Devtools')
@@ -350,7 +350,7 @@ describe('the drag tooltip', () => {
     drag(button, 'pointerdown', 400, 400)
     drag(button, 'pointerup', 400, 400)
     drag(button, 'pointerdown', 400, 400)
-    expect(queryByText(/magnetic mode/)).toBeInTheDocument()
+    expect(getByText(/magnetic mode/)).toBeInTheDocument()
 
     drag(button, 'pointercancel', 400, 400)
     fireEvent.mouseLeave(button)
