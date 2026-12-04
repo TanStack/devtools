@@ -8,7 +8,7 @@ import {
 describe('tryParseJson', () => {
   it('should parse a valid JSON string into an object', () => {
     const result = tryParseJson<{ foo: string }>('{"foo":"bar"}')
-    expect(result).toEqual({ foo: 'bar' })
+    expect(result).toStrictEqual({ foo: 'bar' })
   })
 
   it('should return undefined for null', () => {
@@ -25,7 +25,7 @@ describe('tryParseJson', () => {
 
   it('should parse a valid JSON array', () => {
     const result = tryParseJson<Array<number>>('[1,2,3]')
-    expect(result).toEqual([1, 2, 3])
+    expect(result).toStrictEqual([1, 2, 3])
   })
 })
 
@@ -55,7 +55,7 @@ describe('getAllPermutations', () => {
 
   it('should return [["a"]] for a single-element array', () => {
     const result = getAllPermutations(['a'])
-    expect(result).toEqual([['a']])
+    expect(result).toStrictEqual([['a']])
   })
 
   it('should return 6 permutations for a 3-element array', () => {
@@ -71,6 +71,6 @@ describe('getAllPermutations', () => {
 
   it('should return an empty array for an empty input', () => {
     const result = getAllPermutations([])
-    expect(result).toEqual([])
+    expect(result).toStrictEqual([])
   })
 })

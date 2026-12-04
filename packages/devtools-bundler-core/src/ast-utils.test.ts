@@ -26,7 +26,7 @@ describe('forEachChild', () => {
     const visited: Array<Node> = []
     forEachChild(root, (child) => visited.push(child))
 
-    expect(visited).toEqual([childA, childB, nested])
+    expect(visited).toStrictEqual([childA, childB, nested])
     expect(visited).toHaveLength(3)
   })
 
@@ -42,7 +42,7 @@ describe('forEachChild', () => {
     const visited: Array<Node> = []
     forEachChild(root, (child) => visited.push(child))
 
-    expect(visited).toEqual([real])
+    expect(visited).toStrictEqual([real])
   })
 
   it('does not throw when a cached child key holds a primitive in a later node', () => {
@@ -67,7 +67,7 @@ describe('forEachChild', () => {
     expect(() =>
       forEachChild(stringLiteral, (child) => visited.push(child)),
     ).not.toThrow()
-    expect(visited).toEqual([])
+    expect(visited).toStrictEqual([])
   })
 })
 
@@ -94,7 +94,7 @@ describe('walk', () => {
     })
 
     // Depth-first order: root, childA, grandchild, childB
-    expect(visits.map((v) => v.node.type)).toEqual([
+    expect(visits.map((v) => v.node.type)).toStrictEqual([
       'WalkRoot',
       'WalkChildA',
       'WalkGrandchild',

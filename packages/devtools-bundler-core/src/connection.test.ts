@@ -8,7 +8,7 @@ import {
 
 describe('connection singleton', () => {
   it('returns sensible defaults before anything is set', () => {
-    expect(getDevtoolsConnection()).toEqual({
+    expect(getDevtoolsConnection()).toStrictEqual({
       port: 4206,
       host: 'localhost',
       protocol: 'http',
@@ -17,7 +17,7 @@ describe('connection singleton', () => {
   })
   it('round-trips connection and file id', () => {
     setDevtoolsConnection({ port: 5000, host: '0.0.0.0', protocol: 'https' })
-    expect(getDevtoolsConnection()).toEqual({
+    expect(getDevtoolsConnection()).toStrictEqual({
       port: 5000,
       host: '0.0.0.0',
       protocol: 'https',

@@ -55,6 +55,7 @@ export default defineConfig({
         'vitest/prefer-mock-return-shorthand': 'error',
         'vitest/prefer-snapshot-hint': 'error',
         'vitest/prefer-spy-on': 'error',
+        'vitest/prefer-strict-equal': 'error',
         'vitest/prefer-strict-boolean-matchers': 'error',
         'vitest/prefer-to-be': 'error',
         'vitest/prefer-to-be-object': 'error',
