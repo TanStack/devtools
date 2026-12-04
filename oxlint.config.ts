@@ -56,6 +56,7 @@ export default defineConfig({
         'vitest/prefer-snapshot-hint': 'error',
         'vitest/prefer-to-be': 'error',
         'vitest/prefer-to-be-object': 'error',
+        'vitest/prefer-to-contain': 'error',
         'vitest/prefer-to-have-been-called-times': 'error',
         'vitest/prefer-todo': 'error',
         'vitest/require-awaited-expect-poll': 'error',
