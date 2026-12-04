@@ -27,7 +27,6 @@ import type {
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { HttpServerLike } from '@tanstack/devtools-event-bus/server'
 import type { Plugin } from 'vite'
 
 export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
@@ -129,16 +128,14 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             // When HTTPS is enabled, piggyback on Vite's server
             // so WebSocket/SSE connections share the same TLS certificate
             ...(isHttps && server.httpServer
-              ? { httpServer: server.httpServer as HttpServerLike }
+              ? { httpServer: server.httpServer }
               : {}),
           })
           // start() now handles EADDRINUSE and returns the actual port
           devtoolsPort = await bus.start()
           if ((server as any).environments) {
             const teardownBridge = wireRuntimeBridgeChannels(
-              server as unknown as Parameters<
-                typeof wireRuntimeBridgeChannels
-              >[0],
+              server,
               () => globalThis.__TANSTACK_EVENT_TARGET__,
             )
             server.httpServer?.on('close', teardownBridge)
