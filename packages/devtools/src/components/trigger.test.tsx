@@ -225,9 +225,6 @@ describe('off screen edge', () => {
 describe('dragging a floating trigger into a corner', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
   })
 
   const drag = (el: Element, type: string, x: number, y: number) =>
@@ -287,9 +284,6 @@ describe('dragging a floating trigger into a corner', () => {
 describe('the drag tooltip', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
   })
 
   const drag = (el: Element, type: string, x: number, y: number) =>
@@ -361,9 +355,6 @@ describe('the drag tooltip', () => {
 describe('escape during a trigger drag', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
   })
 
   const drag = (el: Element, type: string, x: number, y: number) =>
@@ -438,9 +429,6 @@ describe('escape during a trigger drag', () => {
 describe('holding a drag on a hot corner', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
     vi.useFakeTimers()
   })
 
@@ -560,9 +548,6 @@ describe('holding a drag on a hot corner', () => {
 describe('dragging the trigger off screen', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
   })
 
   const drag = (el: Element, type: string, x: number, y: number) =>
