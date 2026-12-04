@@ -3,10 +3,14 @@ import { defineConfig } from 'oxlint'
 
 export default defineConfig({
   extends: [tanstackConfig],
+  plugins: ['vitest'],
   jsPlugins: [
     { name: 'unused-imports', specifier: 'eslint-plugin-unused-imports' },
   ],
   env: tanstackConfig.env,
+  settings: {
+    vitest: { typecheck: true },
+  },
   ignorePatterns: [
     'examples/**',
     'e2e/**',
@@ -17,4 +21,39 @@ export default defineConfig({
     'no-shadow': 'off',
     'unused-imports/no-unused-imports': 'warn',
   },
+  overrides: [
+    {
+      files: ['**/*.spec.ts*', '**/*.test.ts*', '**/*.test-d.ts*'],
+      rules: {
+        'vitest/consistent-each-for': [
+          'error',
+          { describe: 'each', it: 'each' },
+        ],
+        'vitest/consistent-test-filename': 'error',
+        'vitest/consistent-vitest-vi': 'error',
+        'vitest/hoisted-apis-on-top': 'error',
+        'vitest/max-nested-describe': 'error',
+        'vitest/no-alias-methods': 'error',
+        'vitest/no-conditional-tests': 'error',
+        'vitest/no-duplicate-hooks': 'error',
+        'vitest/no-large-snapshots': 'error',
+        'vitest/no-test-prefixes': 'error',
+        'vitest/no-test-return-statement': 'error',
+        'vitest/prefer-comparison-matcher': 'error',
+        'vitest/prefer-each': 'error',
+        'vitest/prefer-equality-matcher': 'error',
+        'vitest/prefer-expect-resolves': 'error',
+        'vitest/prefer-hooks-in-order': 'error',
+        'vitest/prefer-hooks-on-top': 'error',
+        'vitest/prefer-importing-vitest-globals': 'error',
+        'vitest/prefer-mock-promise-shorthand': 'error',
+        'vitest/prefer-mock-return-shorthand': 'error',
+        'vitest/prefer-snapshot-hint': 'error',
+        'vitest/prefer-to-be-object': 'error',
+        'vitest/prefer-to-have-been-called-times': 'error',
+        'vitest/prefer-todo': 'error',
+        'vitest/require-awaited-expect-poll': 'error',
+      },
+    },
+  ],
 })
