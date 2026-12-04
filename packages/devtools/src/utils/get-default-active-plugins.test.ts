@@ -124,7 +124,7 @@ describe('getDefaultActivePlugins', () => {
 
     const result = getDefaultActivePlugins(plugins)
     expect(result).toEqual(['plugin1', 'plugin2', 'plugin3'])
-    expect(result.length).toBe(3)
+    expect(result).toHaveLength(3)
   })
 
   it('should handle mix of defaultOpen true/false/undefined', () => {

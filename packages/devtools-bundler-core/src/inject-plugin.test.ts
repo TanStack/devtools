@@ -1153,7 +1153,7 @@ function App() {
         /import\s*\{\s*ExamplePlugin\s*\}\s*from\s*['"]@example\/plugin['"]/g,
       )
       expect(importMatches).not.toBeNull()
-      expect(importMatches!.length).toBe(1)
+      expect(importMatches).toHaveLength(1)
     })
   })
 })
