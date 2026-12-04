@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateConsolePipeCode } from './virtual-console'
 
 const TEST_VITE_URL = 'http://localhost:5173'
@@ -69,7 +69,7 @@ function getFirstFetchBody(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 describe('virtual-console', () => {
-  test('generates inline code with specified levels', () => {
+  it('generates inline code with specified levels', () => {
     const code = generateConsolePipeCode(['log', 'error'], TEST_VITE_URL)
 
     expect(code).toContain('["log","error"]')
@@ -77,66 +77,66 @@ describe('virtual-console', () => {
     expect(code).toContain('__TSD_CONSOLE_PIPE_INITIALIZED__')
   })
 
-  test('uses fetch to send client logs', () => {
+  it('uses fetch to send client logs', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('/__tsd/console-pipe')
     expect(code).toContain("method: 'POST'")
   })
 
-  test('uses SSE to receive server logs', () => {
+  it('uses SSE to receive server logs', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain("new EventSource('/__tsd/console-pipe/sse')")
   })
 
-  test('includes environment detection', () => {
+  it('includes environment detection', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain("typeof window === 'undefined'")
     expect(code).toContain('isServer')
   })
 
-  test('includes batcher configuration', () => {
+  it('includes batcher configuration', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('BATCH_WAIT')
     expect(code).toContain('BATCH_MAX_SIZE')
   })
 
-  test('includes flush functionality', () => {
+  it('includes flush functionality', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('flushBatch')
   })
 
-  test('includes beforeunload listener for browser', () => {
+  it('includes beforeunload listener for browser', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('beforeunload')
   })
 
-  test('wraps code in IIFE', () => {
+  it('wraps code in IIFE', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('(function __tsdConsolePipe()')
     expect(code).toContain('})();')
   })
 
-  test('has no external imports', () => {
+  it('has no external imports', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).not.toContain('import ')
   })
 
-  test('includes vite server URL for server piping', () => {
+  it('includes vite server URL for server piping', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain(TEST_VITE_URL)
     expect(code).toContain('/__tsd/console-pipe/server')
   })
 
-  test('serializes DOM elements before sending logs', async () => {
+  it('serializes DOM elements before sending logs', async () => {
     vi.useFakeTimers()
 
     const { eventSourceUrls, fetchMock, originalWarnMock, restore } =
@@ -172,7 +172,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('serializes circular refs and Error objects before sending logs', async () => {
+  it('serializes circular refs and Error objects before sending logs', async () => {
     vi.useFakeTimers()
 
     const { fetchMock, originalWarnMock, restore } = setupWarnConsolePipe()
@@ -209,7 +209,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('limits large console payloads before sending logs', async () => {
+  it('limits large console payloads before sending logs', async () => {
     vi.useFakeTimers()
 
     const { fetchMock, restore } = setupWarnConsolePipe()
@@ -264,7 +264,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('does not send browser logs that Vite forwarded to the terminal back to the browser', async () => {
+  it('does not send browser logs that Vite forwarded to the terminal back to the browser', async () => {
     vi.useFakeTimers()
 
     const { fetchMock, originalErrorMock, restore } =

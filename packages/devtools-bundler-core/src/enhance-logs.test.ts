@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { enhanceConsoleLog } from './enhance-logs'
 
 const removeEmptySpace = (str: string) => {
@@ -6,7 +6,7 @@ const removeEmptySpace = (str: string) => {
 }
 
 describe('enhance-logs', () => {
-  test('it adds enhanced console.logs to console.log()', () => {
+  it('it adds enhanced console.logs to console.log()', () => {
     const output = removeEmptySpace(
       enhanceConsoleLog(
         `
@@ -25,7 +25,7 @@ describe('enhance-logs', () => {
     expect(output.includes(removeEmptySpace("'This is a log'"))).toEqual(true)
   })
 
-  test('it does not add enhanced console.logs to console.log that is not called', () => {
+  it('it does not add enhanced console.logs to console.log that is not called', () => {
     const output = enhanceConsoleLog(
       `
         console.log 
@@ -36,7 +36,7 @@ describe('enhance-logs', () => {
     expect(output).toBe(undefined)
   })
 
-  test('it does not add enhanced console.logs to console.log that is inside a comment', () => {
+  it('it does not add enhanced console.logs to console.log that is inside a comment', () => {
     const output = enhanceConsoleLog(
       `
         // console.log('This is a log')
@@ -47,7 +47,7 @@ describe('enhance-logs', () => {
     expect(output).toBe(undefined)
   })
 
-  test('it does not add enhanced console.logs to console.log that is inside a multiline comment', () => {
+  it('it does not add enhanced console.logs to console.log that is inside a multiline comment', () => {
     const output = enhanceConsoleLog(
       `
         /*
@@ -60,7 +60,7 @@ describe('enhance-logs', () => {
     expect(output).toBe(undefined)
   })
 
-  test('it does not add enhanced console.error to console.error that is inside a comment', () => {
+  it('it does not add enhanced console.error to console.error that is inside a comment', () => {
     const output = enhanceConsoleLog(
       `
         // console.error('This is a log')
@@ -71,7 +71,7 @@ describe('enhance-logs', () => {
     expect(output).toBe(undefined)
   })
 
-  test('it does not add enhanced console.error to console.error that is inside a multiline comment', () => {
+  it('it does not add enhanced console.error to console.error that is inside a multiline comment', () => {
     const output = enhanceConsoleLog(
       `
         /*
@@ -84,7 +84,7 @@ describe('enhance-logs', () => {
     expect(output).toBe(undefined)
   })
 
-  test('it adds enhanced console.error to console.error()', () => {
+  it('it adds enhanced console.error to console.error()', () => {
     const output = removeEmptySpace(
       enhanceConsoleLog(
         `
@@ -103,7 +103,7 @@ describe('enhance-logs', () => {
     expect(output.includes(removeEmptySpace("'This is a log'"))).toEqual(true)
   })
 
-  test('it does not add enhanced console.error to console.error that is not called', () => {
+  it('it does not add enhanced console.error to console.error that is not called', () => {
     const output = enhanceConsoleLog(
       `
         console.log 
@@ -114,7 +114,7 @@ describe('enhance-logs', () => {
     expect(output).toBe(undefined)
   })
 
-  test('it adds enhanced console.log with css formatting to console.log()', () => {
+  it('it adds enhanced console.log with css formatting to console.log()', () => {
     const output = removeEmptySpace(
       enhanceConsoleLog(
         `
