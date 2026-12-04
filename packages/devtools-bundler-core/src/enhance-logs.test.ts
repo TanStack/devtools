@@ -20,9 +20,9 @@ describe('enhance-logs', () => {
       output.includes(
         'http://localhost:3000/__tsd/open-source?source=test.jsx',
       ),
-    ).toEqual(true)
-    expect(output.includes('test.jsx:2:9')).toEqual(true)
-    expect(output.includes(removeEmptySpace("'This is a log'"))).toEqual(true)
+    ).toBe(true)
+    expect(output.includes('test.jsx:2:9')).toBe(true)
+    expect(output.includes(removeEmptySpace("'This is a log'"))).toBe(true)
   })
 
   it('it does not add enhanced console.logs to console.log that is not called', () => {
@@ -33,7 +33,7 @@ describe('enhance-logs', () => {
       'test.jsx',
       3000,
     )
-    expect(output).toBe(undefined)
+    expect(output).toBeUndefined()
   })
 
   it('it does not add enhanced console.logs to console.log that is inside a comment', () => {
@@ -44,7 +44,7 @@ describe('enhance-logs', () => {
       'test.jsx',
       3000,
     )
-    expect(output).toBe(undefined)
+    expect(output).toBeUndefined()
   })
 
   it('it does not add enhanced console.logs to console.log that is inside a multiline comment', () => {
@@ -57,7 +57,7 @@ describe('enhance-logs', () => {
       'test.jsx',
       3000,
     )
-    expect(output).toBe(undefined)
+    expect(output).toBeUndefined()
   })
 
   it('it does not add enhanced console.error to console.error that is inside a comment', () => {
@@ -68,7 +68,7 @@ describe('enhance-logs', () => {
       'test.jsx',
       3000,
     )
-    expect(output).toBe(undefined)
+    expect(output).toBeUndefined()
   })
 
   it('it does not add enhanced console.error to console.error that is inside a multiline comment', () => {
@@ -81,7 +81,7 @@ describe('enhance-logs', () => {
       'test.jsx',
       3000,
     )
-    expect(output).toBe(undefined)
+    expect(output).toBeUndefined()
   })
 
   it('it adds enhanced console.error to console.error()', () => {
@@ -98,9 +98,9 @@ describe('enhance-logs', () => {
       output.includes(
         'http://localhost:3000/__tsd/open-source?source=test.jsx',
       ),
-    ).toEqual(true)
-    expect(output.includes('test.jsx:2:9')).toEqual(true)
-    expect(output.includes(removeEmptySpace("'This is a log'"))).toEqual(true)
+    ).toBe(true)
+    expect(output.includes('test.jsx:2:9')).toBe(true)
+    expect(output.includes(removeEmptySpace("'This is a log'"))).toBe(true)
   })
 
   it('it does not add enhanced console.error to console.error that is not called', () => {
@@ -111,7 +111,7 @@ describe('enhance-logs', () => {
       'test.jsx',
       3000,
     )
-    expect(output).toBe(undefined)
+    expect(output).toBeUndefined()
   })
 
   it('it adds enhanced console.log with css formatting to console.log()', () => {
@@ -124,9 +124,9 @@ describe('enhance-logs', () => {
         3000,
       )!.code,
     )
-    expect(output.includes('color:#A0A')).toEqual(true)
-    expect(output.includes('color:#FFF')).toEqual(true)
-    expect(output.includes('color:#55F')).toEqual(true)
-    expect(output.includes('color:#FFF')).toEqual(true)
+    expect(output.includes('color:#A0A')).toBe(true)
+    expect(output.includes('color:#FFF')).toBe(true)
+    expect(output.includes('color:#55F')).toBe(true)
+    expect(output.includes('color:#FFF')).toBe(true)
   })
 })

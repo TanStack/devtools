@@ -15,7 +15,7 @@ describe('inject source', () => {
         `,
       'test.jsx',
     )
-    expect(output).toBe(undefined)
+    expect(output).toBeUndefined()
   })
 
   it("shouldn't augment react fragments if they start with Fragment ", () => {
@@ -27,7 +27,7 @@ describe('inject source', () => {
         `,
       'test.jsx',
     )
-    expect(output).toBe(undefined)
+    expect(output).toBeUndefined()
   })
   it("shouldn't augment react fragments if they start with React.Fragment ", () => {
     const output = addSourceToJsx(
@@ -38,7 +38,7 @@ describe('inject source', () => {
         `,
       'test.jsx',
     )
-    expect(output).toBe(undefined)
+    expect(output).toBeUndefined()
   })
   describe('FunctionExpression', () => {
     it('should work with deeply nested custom JSX syntax', () => {
@@ -70,7 +70,7 @@ describe('inject source', () => {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('should work with props destructured and spread', () => {
@@ -82,7 +82,7 @@ describe('inject source', () => {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('should work with props destructured and spread with a different name', () => {
@@ -94,7 +94,7 @@ describe('inject source', () => {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('should work with props spread and other normal elements', () => {
@@ -148,7 +148,7 @@ describe('inject source', () => {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('should work with props destructured and spread', () => {
@@ -160,7 +160,7 @@ describe('inject source', () => {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('should work with props destructured and spread with a different name', () => {
@@ -172,7 +172,7 @@ describe('inject source', () => {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('should work with props spread and other normal elements', () => {
@@ -275,7 +275,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it("doesn't transform when props are spread across the element but applies to other elements without any props", () => {
@@ -359,7 +359,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it(' props destructured and collected', () => {
@@ -391,7 +391,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('props destructured and collected even on custom components', () => {
@@ -423,7 +423,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('props destructured and collected even on custom components even if exported', () => {
@@ -476,7 +476,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it("doesn't transform when props are spread across the element but applies to other elements without any props", () => {
@@ -560,7 +560,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it(' props destructured and collected', () => {
@@ -592,7 +592,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('props destructured and collected even on custom components', () => {
@@ -624,7 +624,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('props destructured and collected even on custom components even if exported', () => {
@@ -677,7 +677,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it("doesn't transform when props are spread across the element but applies to other elements without any props", () => {
@@ -801,7 +801,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('works with arrow function and props destructured and collected even on custom components', () => {
@@ -833,7 +833,7 @@ function test({...props })  {
         `,
         'test.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('works with arrow function and props destructured and collected even on custom components even if exported', () => {
@@ -870,7 +870,7 @@ function test({...props })  {
           components: ['Button'],
         },
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
 
     it('should skip injection for ignored file paths (glob)', () => {
@@ -885,7 +885,7 @@ function test({...props })  {
           files: ['**/ignored-file.jsx'],
         },
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
   })
 
@@ -933,7 +933,7 @@ const Outer = (props) => {
         `,
         'nested.jsx',
       )
-      expect(output).toBe(undefined)
+      expect(output).toBeUndefined()
     })
   })
 })
