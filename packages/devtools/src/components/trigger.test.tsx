@@ -310,14 +310,14 @@ describe('the drag tooltip', () => {
     const button = getByLabelText('Open TanStack Devtools')
 
     drag(button, 'pointerdown', 400, 400)
-    expect(queryByText(/magnetic mode/)).not.toBeNull()
+    expect(queryByText(/magnetic mode/)).toBeInTheDocument()
 
     fireEvent.mouseLeave(button)
     drag(button, 'pointermove', 700, 300)
-    expect(queryByText(/magnetic mode/)).not.toBeNull()
+    expect(queryByText(/magnetic mode/)).toBeInTheDocument()
 
     drag(button, 'pointerup', 700, 300)
-    expect(queryByText(/magnetic mode/)).toBeNull()
+    expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
   })
 
   it('gets out of the way while the drag is still going', () => {
@@ -329,13 +329,13 @@ describe('the drag tooltip', () => {
       const button = getByLabelText('Open TanStack Devtools')
 
       drag(button, 'pointerdown', 400, 400)
-      expect(queryByText(/magnetic mode/)).not.toBeNull()
+      expect(queryByText(/magnetic mode/)).toBeInTheDocument()
 
       advanceTimers(1500)
-      expect(queryByText(/magnetic mode/)).toBeNull()
+      expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
 
       drag(button, 'pointermove', 500, 400)
-      expect(queryByText(/magnetic mode/)).toBeNull()
+      expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
@@ -350,11 +350,11 @@ describe('the drag tooltip', () => {
     drag(button, 'pointerdown', 400, 400)
     drag(button, 'pointerup', 400, 400)
     drag(button, 'pointerdown', 400, 400)
-    expect(queryByText(/magnetic mode/)).not.toBeNull()
+    expect(queryByText(/magnetic mode/)).toBeInTheDocument()
 
     drag(button, 'pointercancel', 400, 400)
     fireEvent.mouseLeave(button)
-    expect(queryByText(/magnetic mode/)).toBeNull()
+    expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
   })
 })
 
@@ -600,7 +600,9 @@ describe('dragging the trigger off screen', () => {
     drag(undocked, 'pointerup', 800, 400)
 
     expect(storedSettings().triggerEdge).toBeUndefined()
-    expect(undocked.style.left).toBe(`${800 - undocked.offsetWidth / 2}px`)
+    expect(undocked).toHaveStyle({
+      left: `${800 - undocked.offsetWidth / 2}px`,
+    })
     expect(
       queryByLabelText('Open TanStack Devtools (docked)'),
     ).not.toBeInTheDocument()
@@ -662,7 +664,9 @@ describe('dragging the trigger off screen', () => {
     drag(button, 'pointerup', 500, 400)
 
     expect(getByLabelText('Open TanStack Devtools')).toBeInTheDocument()
-    expect(queryByLabelText('Open TanStack Devtools (docked)')).toBeNull()
+    expect(
+      queryByLabelText('Open TanStack Devtools (docked)'),
+    ).not.toBeInTheDocument()
     expect(storedSettings().triggerEdge).toBeUndefined()
   })
 })

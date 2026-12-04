@@ -66,13 +66,13 @@ describe('SettingsTab', () => {
 
     // The "URL flag" Input is gated behind <Show when={settings().requireUrlFlag}>,
     // so it is absent until the store is mutated.
-    expect(queryByText('URL flag')).toBeNull()
+    expect(queryByText('URL flag')).not.toBeInTheDocument()
 
     // Mutate settings through the provider's setter obtained from context.
     setSettings({ requireUrlFlag: true })
 
     // The Show block reacts to the store change and mounts the Input.
-    expect(queryByText('URL flag')).not.toBeNull()
+    expect(queryByText('URL flag')).toBeInTheDocument()
   })
 
   it('reflects controlled `checked` updates: toggling defaultOpen flips the "Default open" checkbox', () => {

@@ -1,4 +1,5 @@
 import { tanstackConfig } from '@tanstack/oxlint-config'
+import pluginJestDom from 'eslint-plugin-jest-dom'
 import { defineConfig } from 'oxlint'
 
 export default defineConfig({
@@ -24,7 +25,11 @@ export default defineConfig({
   overrides: [
     {
       files: ['**/*.spec.ts*', '**/*.test.ts*', '**/*.test-d.ts*'],
+      jsPlugins: [{ name: 'jest-dom', specifier: 'eslint-plugin-jest-dom' }],
       rules: {
+        ...pluginJestDom.configs['flat/recommended'].rules,
+        // `toHaveTextContent` matches substrings, so exact `textContent` checks stay as `toBe`
+        'jest-dom/prefer-to-have-text-content': 'off',
         'vitest/consistent-each-for': [
           'error',
           { describe: 'each', it: 'each' },
