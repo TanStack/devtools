@@ -63,6 +63,7 @@ export default defineConfig({
         'vitest/prefer-to-have-length': 'error',
         'vitest/prefer-todo': 'error',
         'vitest/require-awaited-expect-poll': 'error',
+        'vitest/require-to-throw-message': 'error',
         'vitest/require-top-level-describe': 'error',
       },
     },
