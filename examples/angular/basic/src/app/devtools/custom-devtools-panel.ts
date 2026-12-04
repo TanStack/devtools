@@ -1,3 +1,4 @@
+import { JsonPipe } from '@angular/common'
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -8,7 +9,6 @@ import {
   signal,
 } from '@angular/core'
 import { DevtoolsEventClient } from './eventClient'
-import { JsonPipe } from '@angular/common'
 
 @Component({
   selector: `custom-devtool-panel`,
@@ -27,7 +27,9 @@ export default class CustomDevtoolPanel {
   // Automatically added
   readonly theme = input<string>()
 
-  state = signal<{ count: number; history: Array<number> } | undefined>(undefined)
+  state = signal<{ count: number; history: Array<number> } | undefined>(
+    undefined,
+  )
 
   constructor() {
     afterNextRender(() => {

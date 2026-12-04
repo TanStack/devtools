@@ -1,14 +1,14 @@
-import { Show, createComponent, createSignal } from 'solid-js'
 import { Portal, render } from '@solidjs/web'
 import { ClientEventBus } from '@tanstack/devtools-event-bus/client'
+import { Show, createComponent, createSignal } from 'solid-js'
 import { DevtoolsProvider } from './context/devtools-context'
 import { PiPProvider } from './context/pip-context'
+import type { ClientEventBusConfig } from '@tanstack/devtools-event-bus/client'
+import type { Component } from 'solid-js'
 import type {
   TanStackDevtoolsConfig,
   TanStackDevtoolsPlugin,
 } from './context/devtools-context'
-import type { Component } from 'solid-js'
-import type { ClientEventBusConfig } from '@tanstack/devtools-event-bus/client'
 
 interface MountOptions {
   el: HTMLElement

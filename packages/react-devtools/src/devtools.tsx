@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { TanStackDevtoolsCore } from '@tanstack/devtools'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { JSX, ReactElement } from 'react'
 import type {
   ClientEventBusConfig,
   TanStackDevtoolsConfig,
@@ -9,6 +8,7 @@ import type {
   TanStackDevtoolsPluginProps,
   TanStackDevtoolsTheme,
 } from '@tanstack/devtools'
+import type { JSX, ReactElement } from 'react'
 
 type PluginRender =
   | JSX.Element

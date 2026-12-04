@@ -1,6 +1,6 @@
+import { emitServerPing } from '@tanstack/devtools-e2e/event-probe/server'
 import { createFileRoute } from '@tanstack/react-router'
 import { json } from '@tanstack/react-start'
-import { emitServerPing } from '@tanstack/devtools-e2e/event-probe/server'
 
 // In Start dev this handler runs in Nitro's isolated Vite SSR module-runner
 // environment. PR #384's runtime bridge (packages/devtools-vite/src/runtime-bridge.ts)

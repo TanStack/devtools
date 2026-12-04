@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "ignoreDependencies": ["@faker-js/faker"],
+  "ignoreDependencies": ["@faker-js/faker", "eslint-plugin-unused-imports"],
   "ignoreWorkspaces": ["examples/**", "e2e/**"],
   "workspaces": {
     ".": {

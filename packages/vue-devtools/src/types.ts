@@ -1,8 +1,8 @@
-import type { Component } from 'vue'
 import type {
   ClientEventBusConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools'
+import type { Component } from 'vue'
 
 export type TanStackDevtoolsVuePlugin = {
   id?: string

@@ -1,5 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { TanStackDevtools } from '@tanstack/react-devtools'
+import { createFileRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 
 export const Route = createFileRoute('/')({

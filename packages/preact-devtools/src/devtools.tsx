@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { render } from 'preact'
 import { TanStackDevtoolsCore } from '@tanstack/devtools'
-import type { ComponentChildren, JSX } from 'preact'
+import { render } from 'preact'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type {
   ClientEventBusConfig,
   TanStackDevtoolsConfig,
@@ -9,6 +8,7 @@ import type {
   TanStackDevtoolsPluginProps,
   TanStackDevtoolsTheme,
 } from '@tanstack/devtools'
+import type { ComponentChildren, JSX } from 'preact'
 
 type PluginRender =
   | JSX.Element

@@ -1,6 +1,6 @@
 import { DRAG_HOLD_MS, SELECTORS } from '../selectors'
-import type { TabId } from '../selectors'
 import type { Page, Locator } from '@playwright/test'
+import type { TabId } from '../selectors'
 
 export class DevtoolsPage {
   constructor(private readonly page: Page) {}

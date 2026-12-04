@@ -1,7 +1,7 @@
-import { resolveSemanticTheme, semanticThemes } from '../src/internal'
-import type { SemanticTheme } from '../src/internal'
-import { tokens } from '../src/styles/tokens'
 import { describe, expect, expectTypeOf, it } from 'vitest'
+import { resolveSemanticTheme, semanticThemes } from '../src/internal'
+import { tokens } from '../src/styles/tokens'
+import type { SemanticTheme } from '../src/internal'
 
 const commonTheme = {
   font: {

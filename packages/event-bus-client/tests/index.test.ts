@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ClientEventBus } from '@tanstack/devtools-event-bus/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventClient } from '../src/production'
 
 // client bus uses window to dispatch events

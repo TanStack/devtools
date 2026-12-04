@@ -15,15 +15,13 @@ import {
 } from './devtools-context'
 import type { TanStackDevtoolsPlugin } from './devtools-context'
 
-afterEach(() => vi.restoreAllMocks())
-
 describe('getStateFromLocalStorage', () => {
   beforeEach(() => {
     localStorage.clear()
   })
   it('should return undefined when no data in localStorage', () => {
     const state = getStateFromLocalStorage(undefined)
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
   it('migrates a legacy activePlugins array into a single layout group', () => {
     const mockState = {
@@ -42,7 +40,7 @@ describe('getStateFromLocalStorage', () => {
     ])
     // State written before the workspace became a tree reopens as one group, in
     // the stored order, and the superseded key is dropped.
-    expect(state).toEqual({
+    expect(state).toStrictEqual({
       layout: { kind: 'group', id: 'g0', tabs: ['plugin1'], active: 0 },
       settings: { theme: 'dark' },
     })
@@ -72,8 +70,11 @@ describe('getStateFromLocalStorage', () => {
       { id: 'plugin2', render: () => {}, name: 'Plugin 2' },
     ])
     // The tree wins: activePlugins is the superseded key, not a second opinion.
-    expect(state?.layout).toEqual(layout)
-    expect(flattenTabs(state?.layout ?? null)).toEqual(['plugin1', 'plugin2'])
+    expect(state?.layout).toStrictEqual(layout)
+    expect(flattenTabs(state?.layout ?? null)).toStrictEqual([
+      'plugin1',
+      'plugin2',
+    ])
   })
   it('should filter out inactive plugins', () => {
     const mockState = {
@@ -85,7 +86,7 @@ describe('getStateFromLocalStorage', () => {
     localStorage.setItem(TANSTACK_DEVTOOLS_STATE, JSON.stringify(mockState))
     const plugins = [{ id: 'plugin1', render: () => {}, name: 'Plugin 1' }]
     const state = getStateFromLocalStorage(plugins)
-    expect(flattenTabs(state?.layout ?? null)).toEqual(['plugin1'])
+    expect(flattenTabs(state?.layout ?? null)).toStrictEqual(['plugin1'])
   })
   it('should return empty plugin state if all active plugins are invalid', () => {
     const mockState = {
@@ -97,12 +98,12 @@ describe('getStateFromLocalStorage', () => {
     localStorage.setItem(TANSTACK_DEVTOOLS_STATE, JSON.stringify(mockState))
     const plugins = [{ id: 'plugin3', render: () => {}, name: 'Plugin 3' }]
     const state = getStateFromLocalStorage(plugins)
-    expect(flattenTabs(state?.layout ?? null)).toEqual([])
+    expect(flattenTabs(state?.layout ?? null)).toStrictEqual([])
   })
   it('should handle invalid JSON in localStorage gracefully', () => {
     localStorage.setItem(TANSTACK_DEVTOOLS_STATE, 'invalid json')
     const state = getStateFromLocalStorage(undefined)
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
 
   it('should return undefined when no localStorage state exists (allowing defaultOpen to be applied)', () => {
@@ -130,7 +131,7 @@ describe('getStateFromLocalStorage', () => {
 
     // When undefined is returned, getExistingStateFromStorage will fill activePlugins with defaultOpen plugins
     const state = getStateFromLocalStorage(plugins)
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
 
   it('should preserve existing activePlugins from localStorage (defaultOpen should not override)', () => {
@@ -159,7 +160,7 @@ describe('getStateFromLocalStorage', () => {
 
     const state = getStateFromLocalStorage(plugins)
     // Should keep existing activePlugins - defaultOpen logic won't override in getExistingStateFromStorage
-    expect(flattenTabs(state?.layout ?? null)).toEqual(['plugin2'])
+    expect(flattenTabs(state?.layout ?? null)).toStrictEqual(['plugin2'])
   })
 
   it('should automatically activate a single plugin when no active plugins exist', () => {
@@ -174,7 +175,7 @@ describe('getStateFromLocalStorage', () => {
 
     const state = getStateFromLocalStorage(plugins)
     // Should return undefined - the single plugin activation happens in getExistingStateFromStorage
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
 })
 
@@ -193,7 +194,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
     ]
 
     const state = getExistingStateFromStorage(undefined, plugins)
-    expect(flattenTabs(state.state.layout)).toEqual(['only-plugin'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual(['only-plugin'])
     expect(state.plugins).toHaveLength(1)
     expect(state.plugins![0]?.id).toBe('only-plugin')
   })
@@ -221,7 +222,10 @@ describe('getExistingStateFromStorage - integration tests', () => {
     ]
 
     const state = getExistingStateFromStorage(undefined, plugins)
-    expect(flattenTabs(state.state.layout)).toEqual(['plugin1', 'plugin3'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual([
+      'plugin1',
+      'plugin3',
+    ])
     expect(state.plugins).toHaveLength(3)
   })
 
@@ -262,7 +266,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
     const state = getExistingStateFromStorage(undefined, plugins)
     // Five is under the cap now that panes can split and stack, so all five
     // open. Pinned to the constant rather than a literal.
-    expect(flattenTabs(state.state.layout)).toEqual(
+    expect(flattenTabs(state.state.layout)).toStrictEqual(
       plugins.slice(0, MAX_ACTIVE_PLUGINS).map((plugin) => plugin.id),
     )
     expect(flattenTabs(state.state.layout).length).toBeLessThanOrEqual(
@@ -310,7 +314,10 @@ describe('getExistingStateFromStorage - integration tests', () => {
 
     const state = getExistingStateFromStorage(undefined, plugins)
     // Should preserve the localStorage state, not use defaultOpen
-    expect(flattenTabs(state.state.layout)).toEqual(['plugin2', 'plugin4'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual([
+      'plugin2',
+      'plugin4',
+    ])
     expect(state.plugins).toHaveLength(4)
   })
 
@@ -334,7 +341,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
     ]
 
     const state = getExistingStateFromStorage(undefined, plugins)
-    expect(flattenTabs(state.state.layout)).toEqual([])
+    expect(flattenTabs(state.state.layout)).toStrictEqual([])
     expect(state.plugins).toHaveLength(3)
   })
 
@@ -350,7 +357,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
 
     const state = getExistingStateFromStorage(undefined, plugins)
     // Single plugin should be activated regardless of defaultOpen flag
-    expect(flattenTabs(state.state.layout)).toEqual(['only-plugin'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual(['only-plugin'])
   })
 
   it('should merge config settings into the returned state', () => {
@@ -368,12 +375,13 @@ describe('getExistingStateFromStorage - integration tests', () => {
 
     const state = getExistingStateFromStorage(config as any, plugins)
     expect(state.settings.theme).toBe('light')
-    expect(flattenTabs(state.state.layout)).toEqual(['plugin1'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual(['plugin1'])
   })
 })
 
 describe('provider resilience', () => {
   beforeEach(() => localStorage.clear())
+  afterEach(() => vi.restoreAllMocks())
 
   it('fails loudly for storage reads while tolerating storage quota errors', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(() => {
@@ -403,12 +411,12 @@ describe('provider resilience', () => {
       { name: 'Same Name', render: () => {} },
       { name: () => {}, render: () => {} },
     ]).plugins!.map((entry) => entry.id)
-    expect(generated).toEqual(['same-name-0', 'same-name-1', '2'])
+    expect(generated).toStrictEqual(['same-name-0', 'same-name-1', '2'])
     const explicit = getExistingStateFromStorage(undefined, [
       { id: 'duplicate', name: 'A', render: () => {} },
       { id: 'duplicate', name: 'B', render: () => {} },
     ]).plugins!.map((entry) => entry.id)
-    expect(explicit).toEqual(['duplicate', 'duplicate'])
+    expect(explicit).toStrictEqual(['duplicate', 'duplicate'])
   })
 
   it('reactively replaces plugins through the existing onSetPlugins callback', async () => {
@@ -433,10 +441,10 @@ describe('provider resilience', () => {
       }),
     )
     flush()
-    expect(ids).toEqual(['old-0'])
+    expect(ids).toStrictEqual(['old-0'])
     replace([{ name: 'New', render: () => {} }])
     flush()
-    expect(ids).toEqual(['new-0'])
+    expect(ids).toStrictEqual(['new-0'])
     unmount()
   })
 })

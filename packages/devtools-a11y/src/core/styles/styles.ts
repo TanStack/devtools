@@ -1,10 +1,8 @@
-import * as goober from 'goober'
 import { createTheme } from '@tanstack/devtools-ui'
-import { createMemo } from 'solid-js'
 import { resolveSemanticTheme } from '@tanstack/devtools-ui/internal'
-
+import * as goober from 'goober'
+import { createMemo } from 'solid-js'
 import { getSeverityStyle } from './severity-theme'
-
 import type { RuleCategory, SeverityThreshold } from '../types/types'
 
 export const CATEGORY_LABELS: Record<RuleCategory, string> = {

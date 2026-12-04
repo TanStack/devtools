@@ -1,21 +1,16 @@
-import { createComponent, flush } from 'solid-js'
 import { render } from '@solidjs/web'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import DevTools from '../src/devtools'
-import { DevtoolsProvider } from '../src/context/devtools-context'
-import { PiPProvider } from '../src/context/pip-context'
-import { PluginSectionComponent } from '../src/tabs/marketplace/plugin-section'
-import { flattenTabs } from '../src/utils/layout-tree'
-import {
-  TANSTACK_DEVTOOLS_SETTINGS,
-  TANSTACK_DEVTOOLS_STATE,
-} from '../src/utils/storage'
+import { ClientEventBus } from '@tanstack/devtools-event-bus/client'
 import {
   DEVTOOLS_FONT_STYLE_ID,
   DEVTOOLS_FORCED_COLORS_STYLE_ID,
   resolveSemanticTheme,
 } from '@tanstack/devtools-ui/internal'
-import { ClientEventBus } from '@tanstack/devtools-event-bus/client'
+import { createComponent, flush } from 'solid-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DevtoolsProvider } from '../src/context/devtools-context'
+import { PiPProvider } from '../src/context/pip-context'
+import DevTools from '../src/devtools'
+import { PluginSectionComponent } from '../src/tabs/marketplace/plugin-section'
 import {
   MAX_ACTIVE_PLUGINS,
   PANEL_CLOSE_THRESHOLD,
@@ -26,6 +21,11 @@ import {
   WORKBENCH_GUTTER,
   WORKBENCH_HEADER_HEIGHT,
 } from '../src/utils/constants'
+import { flattenTabs } from '../src/utils/layout-tree'
+import {
+  TANSTACK_DEVTOOLS_SETTINGS,
+  TANSTACK_DEVTOOLS_STATE,
+} from '../src/utils/storage'
 import type {
   TanStackDevtoolsConfig,
   TanStackDevtoolsPlugin,

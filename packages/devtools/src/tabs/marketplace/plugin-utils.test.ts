@@ -6,8 +6,8 @@ import {
   isPluginRegistered,
 } from './plugin-utils'
 import { FRAMEWORKS } from './types'
-import type { PluginCard } from './types'
 import type { PackageJson } from '@tanstack/devtools-client'
+import type { PluginCard } from './types'
 
 describe('detectFramework', () => {
   it('should detect React', () => {

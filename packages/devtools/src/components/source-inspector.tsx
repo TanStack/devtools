@@ -1,8 +1,7 @@
-import { createEffect, createMemo, createSignal, createStore } from 'solid-js'
-import { createElementSize } from '@solid-primitives/resize-observer'
-import { useKeyDownList as getKeyDownList } from '@solid-primitives/keyboard'
 import { createEventListener } from '@solid-primitives/event-listener'
-
+import { useKeyDownList as getKeyDownList } from '@solid-primitives/keyboard'
+import { createElementSize } from '@solid-primitives/resize-observer'
+import { createEffect, createMemo, createSignal, createStore } from 'solid-js'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 import { isHotkeyCombinationPressed } from '../utils/hotkey'
 

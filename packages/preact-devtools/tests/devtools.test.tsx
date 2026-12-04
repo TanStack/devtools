@@ -1,8 +1,8 @@
+import { TanStackDevtoolsCore } from '@tanstack/devtools'
 import { createContext, render } from 'preact'
 import { useContext, useState } from 'preact/hooks'
 import { act } from 'preact/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TanStackDevtoolsCore } from '@tanstack/devtools'
 import { TanStackDevtools } from '../src/devtools'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
 

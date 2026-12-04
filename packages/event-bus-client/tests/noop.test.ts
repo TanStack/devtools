@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { EventClientNoOp } from '../src/noop'
 import { EventClient as RootEventClient } from '../src'
+import { EventClientNoOp } from '../src/noop'
 
 type TestEvents = {
   event: { foo: string }

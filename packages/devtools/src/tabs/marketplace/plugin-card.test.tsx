@@ -23,7 +23,10 @@ const makeCard = (overrides?: Partial<PluginCard>): PluginCard => ({
   ...overrides,
 })
 
-const renderCard = (card: PluginCard, onAction = vi.fn()) =>
+const renderCard = (
+  card: PluginCard,
+  onAction = vi.fn<(card: PluginCard) => void>(),
+) =>
   render(() => (
     <ThemeContextProvider theme="dark">
       <DevtoolsProvider>

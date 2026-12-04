@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { removeDevtools } from './remove-devtools'
 
 const removeEmptySpace = (str: string) => {
@@ -6,7 +6,7 @@ const removeEmptySpace = (str: string) => {
 }
 
 describe('remove-devtools', () => {
-  test('it removes devtools if Imported directly', () => {
+  it('it removes devtools if Imported directly', () => {
     const output = removeEmptySpace(
       removeDevtools(
         `
@@ -77,7 +77,7 @@ export default function DevtoolsExample() {
     )
   })
 
-  test("it removes devtools if Imported and renamed with 'as' ", () => {
+  it("it removes devtools if Imported and renamed with 'as' ", () => {
     const output = removeEmptySpace(
       removeDevtools(
         `
@@ -148,7 +148,7 @@ export default function DevtoolsExample() {
     )
   })
 
-  test('it removes devtools if Imported as * then used as a subcomponent ', () => {
+  it('it removes devtools if Imported as * then used as a subcomponent ', () => {
     const output = removeEmptySpace(
       removeDevtools(
         `
@@ -219,7 +219,7 @@ export default function DevtoolsExample() {
     )
   })
 
-  test('it removes devtools and all possible variations of the plugins', () => {
+  it('it removes devtools and all possible variations of the plugins', () => {
     const output = removeEmptySpace(
       removeDevtools(
         ` 
@@ -291,7 +291,7 @@ export default function DevtoolsExample() {
   })
 
   describe('removing plugin imports', () => {
-    test('it removes the plugin import from the import array if multiple import identifiers exist', () => {
+    it('it removes the plugin import from the import array if multiple import identifiers exist', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -338,7 +338,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    test("it doesn't remove the whole import if imported with * as", () => {
+    it("it doesn't remove the whole import if imported with * as", () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -385,7 +385,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    test('it removes the import completely if nothing is left', () => {
+    it('it removes the import completely if nothing is left', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -427,7 +427,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    test('it removes the import when a plugin factory is called directly in the plugins array', () => {
+    it('it removes the import when a plugin factory is called directly in the plugins array', () => {
       const output = removeEmptySpace(
         removeDevtools(
           `
@@ -449,7 +449,7 @@ export const App = () => (null)
       )
     })
 
-    test('it removes the import when a plugin identifier is used directly in the plugins array', () => {
+    it('it removes the import when a plugin identifier is used directly in the plugins array', () => {
       const output = removeEmptySpace(
         removeDevtools(
           `
@@ -471,7 +471,7 @@ export const App = () => (null)
       )
     })
 
-    test('retains plugin imports referenced by an export or a call outside devtools', () => {
+    it('retains plugin imports referenced by an export or a call outside devtools', () => {
       const output = removeDevtools(
         `
 import { TanStackDevtools } from '@tanstack/react-devtools'
@@ -492,7 +492,7 @@ export const App = () => (
       expect(output?.code).not.toContain('removedPlugin')
     })
 
-    test('preserves a default specifier when removing a named plugin', () => {
+    it('preserves a default specifier when removing a named plugin', () => {
       const output = removeDevtools(
         `
 import { TanStackDevtools } from '@tanstack/react-devtools'
@@ -513,7 +513,7 @@ export const App = () => (
       expect(output?.code).toContain('<Widget />')
     })
 
-    test('it removes the import completely even if used as a function instead of jsx', () => {
+    it('it removes the import completely even if used as a function instead of jsx', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -555,7 +555,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    test('it removes the import completely even if used as a function inside of render', () => {
+    it('it removes the import completely even if used as a function inside of render', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -597,7 +597,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    test('it removes the import completely even if used as a reference inside of render', () => {
+    it('it removes the import completely even if used as a reference inside of render', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -641,7 +641,7 @@ export default function DevtoolsExample() {
   })
 
   describe('framework devtools package coverage', () => {
-    test.each([
+    it.each([
       ['@tanstack/preact-devtools'],
       ['@tanstack/vue-devtools'],
       ['@tanstack/svelte-devtools'],
@@ -664,7 +664,7 @@ export default function App() {
     })
   })
 
-  test('preserves valid syntax when removing parenthesized devtools return', () => {
+  it('preserves valid syntax when removing parenthesized devtools return', () => {
     const output = removeEmptySpace(
       removeDevtools(
         `
@@ -691,7 +691,7 @@ export function DevtoolsProvider() {
     )
   })
 
-  test('replaces removed devtools expressions with null', () => {
+  it('replaces removed devtools expressions with null', () => {
     const output = removeEmptySpace(
       removeDevtools(
         `
@@ -740,7 +740,7 @@ export function DevtoolsProvider() {
     )
   })
 
-  test('removes devtools jsx children entirely', () => {
+  it('removes devtools jsx children entirely', () => {
     const output = removeEmptySpace(
       removeDevtools(
         `

@@ -1,14 +1,11 @@
-import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import {
   ApplicationRef,
   ChangeDetectionStrategy,
   Component,
-  ComponentRef,
   DestroyRef,
   ElementRef,
   EnvironmentInjector,
   Injector,
-  Type,
   afterNextRender,
   computed,
   createComponent,
@@ -21,7 +18,8 @@ import {
   signal,
   untracked,
 } from '@angular/core'
-import type { Signal } from '@angular/core'
+import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
+import type { ComponentRef, Signal, Type } from '@angular/core'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
 import type {
   TanStackDevtoolsAngularFunctionalComponent,

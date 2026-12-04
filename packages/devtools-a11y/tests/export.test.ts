@@ -4,7 +4,6 @@ import {
   exportToJson,
   generateSummaryReport,
 } from '../src/core/utils/export-audit.uitls'
-
 // types
 import type { A11yAuditResult } from '../src/core/types/types'
 

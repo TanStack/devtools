@@ -149,15 +149,21 @@ describe('hot corners', () => {
   })
 
   it('anchors a pinned corner to the padded bounds', () => {
-    expect(cornerCoords('top-left', bounds)).toEqual({ x: 8, y: 8 })
-    expect(cornerCoords('top-right', bounds)).toEqual({ x: 508, y: 8 })
-    expect(cornerCoords('bottom-left', bounds)).toEqual({ x: 8, y: 308 })
-    expect(cornerCoords('bottom-right', bounds)).toEqual({ x: 508, y: 308 })
+    expect(cornerCoords('top-left', bounds)).toStrictEqual({ x: 8, y: 8 })
+    expect(cornerCoords('top-right', bounds)).toStrictEqual({ x: 508, y: 8 })
+    expect(cornerCoords('bottom-left', bounds)).toStrictEqual({ x: 8, y: 308 })
+    expect(cornerCoords('bottom-right', bounds)).toStrictEqual({
+      x: 508,
+      y: 308,
+    })
   })
 
   it('keeps a pin on screen when the window is smaller than the trigger', () => {
     const degenerate = { minX: 8, minY: 8, maxX: -20, maxY: -20 }
-    expect(cornerCoords('bottom-right', degenerate)).toEqual({ x: 8, y: 8 })
+    expect(cornerCoords('bottom-right', degenerate)).toStrictEqual({
+      x: 8,
+      y: 8,
+    })
   })
 })
 
@@ -225,9 +231,6 @@ describe('off screen edge', () => {
 describe('dragging a floating trigger into a corner', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
   })
 
   const drag = (el: Element, type: string, x: number, y: number) =>
@@ -263,7 +266,7 @@ describe('dragging a floating trigger into a corner', () => {
     drag(button, 'pointerup', 1016, 760)
     expect(mark()).toBeNull()
     expect(storedSettings().triggerCorner).toBe('bottom-right')
-    expect(storedSettings().triggerCoords).toEqual({ x: 100, y: 100 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 100, y: 100 })
   })
 
   it('drops the pin when the trigger is dragged back out of the corner', () => {
@@ -287,9 +290,6 @@ describe('dragging a floating trigger into a corner', () => {
 describe('the drag tooltip', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
   })
 
   const drag = (el: Element, type: string, x: number, y: number) =>
@@ -310,14 +310,14 @@ describe('the drag tooltip', () => {
     const button = getByLabelText('Open TanStack Devtools')
 
     drag(button, 'pointerdown', 400, 400)
-    expect(queryByText(/magnetic mode/)).not.toBeNull()
+    expect(queryByText(/magnetic mode/)).toBeInTheDocument()
 
     fireEvent.mouseLeave(button)
     drag(button, 'pointermove', 700, 300)
-    expect(queryByText(/magnetic mode/)).not.toBeNull()
+    expect(queryByText(/magnetic mode/)).toBeInTheDocument()
 
     drag(button, 'pointerup', 700, 300)
-    expect(queryByText(/magnetic mode/)).toBeNull()
+    expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
   })
 
   it('gets out of the way while the drag is still going', () => {
@@ -329,13 +329,13 @@ describe('the drag tooltip', () => {
       const button = getByLabelText('Open TanStack Devtools')
 
       drag(button, 'pointerdown', 400, 400)
-      expect(queryByText(/magnetic mode/)).not.toBeNull()
+      expect(queryByText(/magnetic mode/)).toBeInTheDocument()
 
       advanceTimers(1500)
-      expect(queryByText(/magnetic mode/)).toBeNull()
+      expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
 
       drag(button, 'pointermove', 500, 400)
-      expect(queryByText(/magnetic mode/)).toBeNull()
+      expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
@@ -350,20 +350,17 @@ describe('the drag tooltip', () => {
     drag(button, 'pointerdown', 400, 400)
     drag(button, 'pointerup', 400, 400)
     drag(button, 'pointerdown', 400, 400)
-    expect(queryByText(/magnetic mode/)).not.toBeNull()
+    expect(queryByText(/magnetic mode/)).toBeInTheDocument()
 
     drag(button, 'pointercancel', 400, 400)
     fireEvent.mouseLeave(button)
-    expect(queryByText(/magnetic mode/)).toBeNull()
+    expect(queryByText(/magnetic mode/)).not.toBeInTheDocument()
   })
 })
 
 describe('escape during a trigger drag', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
   })
 
   const drag = (el: Element, type: string, x: number, y: number) =>
@@ -397,11 +394,11 @@ describe('escape during a trigger drag', () => {
 
     escape()
     expect(container.querySelector('[data-tsd-hot-corner]')).toBeNull()
-    expect(storedSettings().triggerCoords).toEqual({ x: 0, y: 0 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 0, y: 0 })
     expect(storedSettings().triggerCorner).toBeUndefined()
 
     drag(button, 'pointerup', 1016, 760)
-    expect(storedSettings().triggerCoords).toEqual({ x: 0, y: 0 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 0, y: 0 })
     expect(storedSettings().triggerCorner).toBeUndefined()
   })
 
@@ -418,7 +415,7 @@ describe('escape during a trigger drag', () => {
     drag(button, 'pointermove', 516, 400)
     escape()
     expect(storedSettings().triggerCorner).toBe('bottom-right')
-    expect(storedSettings().triggerCoords).toEqual({ x: 100, y: 100 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 100, y: 100 })
   })
 
   it('leaves a settled trigger alone', () => {
@@ -430,7 +427,7 @@ describe('escape during a trigger drag', () => {
     drag(button, 'pointerup', 1016, 760)
 
     escape()
-    expect(storedSettings().triggerCoords).toEqual({ x: 100, y: 100 })
+    expect(storedSettings().triggerCoords).toStrictEqual({ x: 100, y: 100 })
     expect(storedSettings().triggerCorner).toBe('bottom-right')
   })
 })
@@ -438,9 +435,6 @@ describe('escape during a trigger drag', () => {
 describe('holding a drag on a hot corner', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
     vi.useFakeTimers()
   })
 
@@ -560,9 +554,6 @@ describe('holding a drag on a hot corner', () => {
 describe('dragging the trigger off screen', () => {
   beforeEach(() => {
     localStorage.clear()
-    Element.prototype.setPointerCapture = vi.fn()
-    Element.prototype.releasePointerCapture = vi.fn()
-    Element.prototype.hasPointerCapture = vi.fn(() => false)
   })
 
   const drag = (el: Element, type: string, x: number, y: number) =>
@@ -609,7 +600,9 @@ describe('dragging the trigger off screen', () => {
     drag(undocked, 'pointerup', 800, 400)
 
     expect(storedSettings().triggerEdge).toBeUndefined()
-    expect(undocked.style.left).toBe(`${800 - undocked.offsetWidth / 2}px`)
+    expect(undocked).toHaveStyle({
+      left: `${800 - undocked.offsetWidth / 2}px`,
+    })
     expect(
       queryByLabelText('Open TanStack Devtools (docked)'),
     ).not.toBeInTheDocument()
@@ -620,7 +613,7 @@ describe('dragging the trigger off screen', () => {
       TANSTACK_DEVTOOLS_SETTINGS,
       JSON.stringify({ triggerMode: 'floating', triggerEdge: 'right' }),
     )
-    const setIsOpen = vi.fn()
+    const setIsOpen = vi.fn<(isOpen: boolean) => void>()
     const { getByLabelText } = render(() => (
       <DevtoolsProvider>
         <Trigger isOpen={() => false} setIsOpen={setIsOpen} />
@@ -671,7 +664,9 @@ describe('dragging the trigger off screen', () => {
     drag(button, 'pointerup', 500, 400)
 
     expect(getByLabelText('Open TanStack Devtools')).toBeInTheDocument()
-    expect(queryByLabelText('Open TanStack Devtools (docked)')).toBeNull()
+    expect(
+      queryByLabelText('Open TanStack Devtools (docked)'),
+    ).not.toBeInTheDocument()
     expect(storedSettings().triggerEdge).toBeUndefined()
   })
 })

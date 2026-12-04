@@ -1,12 +1,12 @@
-import { flushSync, mount, unmount } from 'svelte'
 import { TanStackDevtoolsCore } from '@tanstack/devtools'
+import { flushSync, mount, unmount } from 'svelte'
 import ComponentHost from './ComponentHost.svelte'
-import type { Component } from 'svelte'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
+import type { Component } from 'svelte'
 import type {
   TanStackDevtoolsSvelteInit,
   TanStackDevtoolsSveltePlugin,
-} from './types'
+} from './types.js'
 
 type MountedComponent = ReturnType<typeof ComponentHost>
 

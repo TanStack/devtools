@@ -1,10 +1,9 @@
 /** @jsxImportSource @solidjs/web */
 
-import { For, Show } from 'solid-js'
 import { Button, createTheme } from '@tanstack/devtools-ui'
-import { createStyles } from '../styles/styles'
+import { For, Show } from 'solid-js'
 import { getSeverityStyle } from '../styles/severity-theme'
-
+import { createStyles } from '../styles/styles'
 // types
 import type { A11yIssue, SeverityThreshold } from '../types/types'
 

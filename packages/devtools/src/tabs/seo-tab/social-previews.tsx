@@ -1,7 +1,7 @@
-import { For, createSignal } from 'solid-js'
 import { Section, SectionDescription } from '@tanstack/devtools-ui'
-import { createStyles } from '../../styles/use-styles'
+import { For, createSignal } from 'solid-js'
 import { createHeadChanges } from '../../hooks/use-head-changes'
+import { createStyles } from '../../styles/use-styles'
 
 const SOCIALS = [
   {

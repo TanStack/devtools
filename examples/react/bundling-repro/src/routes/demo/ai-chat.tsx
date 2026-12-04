@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   Send,
@@ -9,14 +8,13 @@ import {
   VolumeX,
   Loader2,
 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Streamdown } from 'streamdown'
-
+import GuitarRecommendation from '@/components/demo-GuitarRecommendation'
 import { useGuitarRecommendationChat } from '@/feat/demo-ai-hook'
-import type { ChatMessages } from '@/feat/demo-ai-hook'
 import { useAudioRecorder } from '@/hooks/demo-useAudioRecorder'
 import { useTTS } from '@/hooks/demo-useTTS'
-
-import GuitarRecommendation from '@/components/demo-GuitarRecommendation'
+import type { ChatMessages } from '@/feat/demo-ai-hook'
 
 import './ai-chat.css'
 

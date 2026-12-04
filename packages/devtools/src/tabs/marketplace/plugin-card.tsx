@@ -1,4 +1,3 @@
-import { For, Show } from 'solid-js'
 import {
   Button,
   CheckCircleIcon,
@@ -6,6 +5,7 @@ import {
   PackageIcon,
   XCircleIcon,
 } from '@tanstack/devtools-ui'
+import { For, Show } from 'solid-js'
 import { createStyles } from '../../styles/use-styles'
 import {
   getBadgeClass,

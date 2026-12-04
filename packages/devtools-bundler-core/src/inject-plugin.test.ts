@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   detectDevtoolsFile,
   findDevtoolsComponentName,
@@ -39,35 +39,35 @@ const testTransform = (
 
 describe('inject-plugin', () => {
   describe('detectDevtoolsFile', () => {
-    test('should detect named import from @tanstack/react-devtools', () => {
+    it('should detect named import from @tanstack/react-devtools', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
       `
       expect(detectDevtoolsFile(code)).toBe(true)
     })
 
-    test('should detect named import from @tanstack/solid-devtools', () => {
+    it('should detect named import from @tanstack/solid-devtools', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/solid-devtools'
       `
       expect(detectDevtoolsFile(code)).toBe(true)
     })
 
-    test('should detect namespace import', () => {
+    it('should detect namespace import', () => {
       const code = `
         import * as Devtools from '@tanstack/react-devtools'
       `
       expect(detectDevtoolsFile(code)).toBe(true)
     })
 
-    test('should detect renamed named import', () => {
+    it('should detect renamed named import', () => {
       const code = `
         import { TanStackDevtools as DevtoolsPanel } from '@tanstack/react-devtools'
       `
       expect(detectDevtoolsFile(code)).toBe(true)
     })
 
-    test('should not detect non-devtools imports', () => {
+    it('should not detect non-devtools imports', () => {
       const code = `
         import React from 'react'
         import { useState } from 'react'
@@ -75,7 +75,7 @@ describe('inject-plugin', () => {
       expect(detectDevtoolsFile(code)).toBe(false)
     })
 
-    test('should not detect files without imports', () => {
+    it('should not detect files without imports', () => {
       const code = `
         function App() {
           return <div>Hello</div>
@@ -84,7 +84,7 @@ describe('inject-plugin', () => {
       expect(detectDevtoolsFile(code)).toBe(false)
     })
 
-    test('should handle invalid code gracefully', () => {
+    it('should handle invalid code gracefully', () => {
       const code = `
         this is not valid javascript{{{
       `
@@ -93,7 +93,7 @@ describe('inject-plugin', () => {
   })
 
   describe('import name validation', () => {
-    test('should not inject an import name that is not an identifier', () => {
+    it('should not inject an import name that is not an identifier', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -113,7 +113,7 @@ describe('inject-plugin', () => {
   })
 
   describe('named import pattern', () => {
-    test('should add plugin to existing empty plugins array', () => {
+    it('should add plugin to existing empty plugins array', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -148,7 +148,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should add plugin to existing plugins array with other plugins', () => {
+    it('should add plugin to existing plugins array with other plugins', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
         import { OtherPlugin } from '@tanstack/other-plugin'
@@ -190,7 +190,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should create plugins prop if it does not exist', () => {
+    it('should create plugins prop if it does not exist', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -225,7 +225,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should create plugins prop with other existing props', () => {
+    it('should create plugins prop with other existing props', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -260,7 +260,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should not add plugin if it already exists', () => {
+    it('should not add plugin if it already exists', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
         import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools'
@@ -287,7 +287,7 @@ describe('inject-plugin', () => {
   })
 
   describe('renamed named import pattern', () => {
-    test('should handle renamed named import', () => {
+    it('should handle renamed named import', () => {
       const code = `
         import { TanStackDevtools as DevtoolsPanel } from '@tanstack/react-devtools'
 
@@ -322,7 +322,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should handle renamed import without plugins prop', () => {
+    it('should handle renamed import without plugins prop', () => {
       const code = `
         import { TanStackDevtools as MyDevtools } from '@tanstack/solid-devtools'
 
@@ -359,7 +359,7 @@ describe('inject-plugin', () => {
   })
 
   describe('namespace import pattern', () => {
-    test('should handle namespace import', () => {
+    it('should handle namespace import', () => {
       const code = `
         import * as DevtoolsModule from '@tanstack/react-devtools'
 
@@ -394,7 +394,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should handle namespace import without plugins prop', () => {
+    it('should handle namespace import without plugins prop', () => {
       const code = `
         import * as TSD from '@tanstack/solid-devtools'
 
@@ -431,7 +431,7 @@ describe('inject-plugin', () => {
   })
 
   describe('different plugin types', () => {
-    test('should handle router devtools', () => {
+    it('should handle router devtools', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -466,7 +466,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should handle form devtools', () => {
+    it('should handle form devtools', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/solid-devtools'
 
@@ -501,7 +501,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should handle query devtools', () => {
+    it('should handle query devtools', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/vue-devtools'
 
@@ -538,7 +538,7 @@ describe('inject-plugin', () => {
   })
 
   describe('edge cases', () => {
-    test('should not transform files without TanStackDevtools component', () => {
+    it('should not transform files without TanStackDevtools component', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -560,7 +560,7 @@ describe('inject-plugin', () => {
       expect(result.transformed).toBe(false)
     })
 
-    test('should handle TanStackDevtools with children', () => {
+    it('should handle TanStackDevtools with children', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -603,7 +603,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should handle multiple TanStackDevtools in same file', () => {
+    it('should handle multiple TanStackDevtools in same file', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -651,7 +651,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should handle TanStackDevtools deeply nested', () => {
+    it('should handle TanStackDevtools deeply nested', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -702,7 +702,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should preserve existing code formatting and structure', () => {
+    it('should preserve existing code formatting and structure', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
         import { useState } from 'react'
@@ -756,7 +756,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should handle TypeScript code', () => {
+    it('should handle TypeScript code', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
         import type { FC } from 'react'
@@ -793,7 +793,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should handle plugins array with trailing comma', () => {
+    it('should handle plugins array with trailing comma', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -833,7 +833,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should not transform if devtools import not found', () => {
+    it('should not transform if devtools import not found', () => {
       const code = `
         import { SomeOtherComponent } from 'some-package'
 
@@ -857,7 +857,7 @@ describe('inject-plugin', () => {
   })
 
   describe('function-based plugins', () => {
-    test('should add function plugin to empty plugins array', () => {
+    it('should add function plugin to empty plugins array', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -889,7 +889,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should add function plugin alongside JSX plugins', () => {
+    it('should add function plugin alongside JSX plugins', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
         import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools'
@@ -928,7 +928,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should create plugins prop with function plugin when it does not exist', () => {
+    it('should create plugins prop with function plugin when it does not exist', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -960,7 +960,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should not add function plugin if it already exists', () => {
+    it('should not add function plugin if it already exists', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
         import { FormDevtoolsPlugin } from '@tanstack/react-form-devtools'
@@ -983,7 +983,7 @@ describe('inject-plugin', () => {
       expect(result.transformed).toBe(false)
     })
 
-    test('should handle function plugin with renamed devtools import', () => {
+    it('should handle function plugin with renamed devtools import', () => {
       const code = `
         import { TanStackDevtools as DevtoolsPanel } from '@tanstack/react-devtools'
 
@@ -1015,7 +1015,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should handle function plugin with namespace import', () => {
+    it('should handle function plugin with namespace import', () => {
       const code = `
         import * as DevtoolsModule from '@tanstack/solid-devtools'
 
@@ -1047,7 +1047,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should add multiple function plugins correctly', () => {
+    it('should add multiple function plugins correctly', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
         import { FormDevtoolsPlugin } from '@tanstack/react-form-devtools'
@@ -1081,7 +1081,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('should not transform when pluginImport is not provided', () => {
+    it('should not transform when pluginImport is not provided', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -1106,7 +1106,7 @@ describe('inject-plugin', () => {
   })
 
   describe('safe code generation', () => {
-    test('escapes quotes/backslashes in displayName when emitting JSX object', () => {
+    it('escapes quotes/backslashes in displayName when emitting JSX object', () => {
       const code = `
         import { TanStackDevtools } from '@tanstack/react-devtools'
 
@@ -1133,7 +1133,7 @@ describe('inject-plugin', () => {
       )
     })
 
-    test('does not re-add an existing import when the plugin component is already imported', () => {
+    it('does not re-add an existing import when the plugin component is already imported', () => {
       const code = `
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { ExamplePlugin } from '@example/plugin'
@@ -1153,7 +1153,7 @@ function App() {
         /import\s*\{\s*ExamplePlugin\s*\}\s*from\s*['"]@example\/plugin['"]/g,
       )
       expect(importMatches).not.toBeNull()
-      expect(importMatches!.length).toBe(1)
+      expect(importMatches).toHaveLength(1)
     })
   })
 })

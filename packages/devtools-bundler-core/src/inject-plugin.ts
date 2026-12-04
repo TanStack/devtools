@@ -3,8 +3,8 @@ import MagicString from 'magic-string'
 import { parseSync } from 'oxc-parser'
 import { walk } from './ast-utils'
 import { isTanStackDevtoolsImport } from './devtools-packages'
-import type { Node } from 'oxc-parser'
 import type { PluginInjection } from '@tanstack/devtools-client'
+import type { Node } from 'oxc-parser'
 
 /**
  * Detects if a file imports TanStack devtools packages
