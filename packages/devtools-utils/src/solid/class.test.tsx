@@ -81,7 +81,7 @@ describe('constructCoreClass', () => {
         devtoolsOpen: true,
       })
       instance.unmount()
-      expect(disposeMock).toHaveBeenCalled()
+      expect(disposeMock).toHaveBeenCalledWith()
     })
 
     it('should abort mount if unmount is called during mounting', async () => {
@@ -96,7 +96,7 @@ describe('constructCoreClass', () => {
       await mountPromise
       // Mount completed, so unmount should work normally
       instance.unmount()
-      expect(disposeMock).toHaveBeenCalled()
+      expect(disposeMock).toHaveBeenCalledWith()
     })
   })
 

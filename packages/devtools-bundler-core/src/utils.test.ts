@@ -262,7 +262,7 @@ describe('handleDevToolsRequest', () => {
     // response behavior
     expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'text/html')
     expect(res.write).toHaveBeenCalledWith('<script> window.close(); </script>')
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
 
     // next() is not called for handled route
     expect(next).not.toHaveBeenCalled()
@@ -290,7 +290,7 @@ describe('handleDevToolsRequest', () => {
 
     expect(cb).not.toHaveBeenCalled()
     expect(res.statusCode).toBe(400)
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
     expect(next).not.toHaveBeenCalled()
   })
 
@@ -303,7 +303,7 @@ describe('handleDevToolsRequest', () => {
 
     expect(cb).not.toHaveBeenCalled()
     expect(res.statusCode).toBe(400)
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
     expect(next).not.toHaveBeenCalled()
   })
 
@@ -322,7 +322,7 @@ describe('handleDevToolsRequest', () => {
     expect(cb).toHaveBeenCalledTimes(1)
     expect(cb).toHaveBeenCalledWith({ foo: 1 })
     expect(res.write).toHaveBeenCalledWith('OK')
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
 
     // these are not used in this branch
     expect(res.setHeader).not.toHaveBeenCalled()
@@ -339,6 +339,6 @@ describe('handleDevToolsRequest', () => {
 
     expect(cb).not.toHaveBeenCalled()
     expect(res.write).toHaveBeenCalledWith('OK')
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
   })
 })

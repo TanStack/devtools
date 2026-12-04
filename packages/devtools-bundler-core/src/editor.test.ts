@@ -14,7 +14,7 @@ describe('handleOpenSource', () => {
       },
       openInEditor,
     })
-    expect(openInEditor).toHaveBeenCalledOnce()
+    expect(openInEditor).toHaveBeenCalledTimes(1)
     expect(openInEditor).toHaveBeenCalledWith('/app/routes/foo.tsx', '10', '5')
   })
 
@@ -26,7 +26,7 @@ describe('handleOpenSource', () => {
       data: { type: 'open-source', data: { source: '/app/routes/bar.tsx' } },
       openInEditor,
     })
-    expect(openInEditor).toHaveBeenCalledOnce()
+    expect(openInEditor).toHaveBeenCalledTimes(1)
     expect(openInEditor).toHaveBeenCalledWith(
       '/app/routes/bar.tsx',
       undefined,
@@ -55,7 +55,7 @@ describe('handleOpenSource', () => {
       },
       openInEditor,
     })
-    expect(openInEditor).toHaveBeenCalledOnce()
+    expect(openInEditor).toHaveBeenCalledTimes(1)
     expect(openInEditor).toHaveBeenCalledWith(
       '/app/routes/baz.tsx',
       undefined,
@@ -74,7 +74,7 @@ describe('handleOpenSource', () => {
       },
       openInEditor,
     })
-    expect(openInEditor).toHaveBeenCalledOnce()
+    expect(openInEditor).toHaveBeenCalledTimes(1)
     expect(openInEditor).toHaveBeenCalledWith(
       '/app/routes/qux.tsx',
       '42',

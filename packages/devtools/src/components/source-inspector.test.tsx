@@ -70,7 +70,7 @@ describe('SourceInspector', () => {
 
     await inspectClick()
 
-    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledTimes(1)
     expect(String(vi.mocked(fetch).mock.calls[0]![0])).toBe(
       `${location.origin}/__tsd/open-source?source=${encodeURIComponent(SOURCE)}`,
     )
