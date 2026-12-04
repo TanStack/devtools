@@ -11,8 +11,10 @@ function mockCompiler(mode: 'development' | 'production') {
       target: 'web',
     },
     hooks: {
-      watchRun: { tapPromise: vi.fn() },
-      done: { tap: vi.fn() },
+      watchRun: {
+        tapPromise: vi.fn<(name: string, fn: () => Promise<void>) => void>(),
+      },
+      done: { tap: vi.fn<(name: string, fn: () => void) => void>() },
     },
   }
 }
@@ -26,7 +28,7 @@ describe('TanStackDevtoolsRspackPlugin', () => {
     const rule = c.options.module.rules.find(
       (r: any) => r.test instanceof RegExp && r.test.test('foo.jsx'),
     )
-    expect(rule).toBeTruthy()
+    expect(rule).toBeDefined()
     expect(rule.test.test('foo.js')).toBe(true)
     expect(rule.test.test('foo.ts')).toBe(true)
     expect(rule.test.test('foo.tsx')).toBe(true)
@@ -73,7 +75,7 @@ describe('TanStackDevtoolsRspackPlugin', () => {
   it('wraps devServer.setupMiddlewares in development', () => {
     const c = mockCompiler('development')
     new TanStackDevtoolsRspackPlugin().apply(c as any)
-    expect(typeof c.options.devServer.setupMiddlewares).toBe('function')
+    expect(c.options.devServer.setupMiddlewares).toBeTypeOf('function')
   })
 
   it('does not wrap setupMiddlewares in production', () => {

@@ -39,16 +39,22 @@ describe('storage utils', () => {
   })
 
   describe('exported constants', () => {
-    it('TANSTACK_DEVTOOLS equals "tanstack_devtools"', () => {
-      expect(TANSTACK_DEVTOOLS).toBe('tanstack_devtools')
+    describe('TANSTACK_DEVTOOLS', () => {
+      it('should equal "tanstack_devtools"', () => {
+        expect(TANSTACK_DEVTOOLS).toBe('tanstack_devtools')
+      })
     })
 
-    it('TANSTACK_DEVTOOLS_STATE equals "tanstack_devtools_state"', () => {
-      expect(TANSTACK_DEVTOOLS_STATE).toBe('tanstack_devtools_state')
+    describe('TANSTACK_DEVTOOLS_STATE', () => {
+      it('should equal "tanstack_devtools_state"', () => {
+        expect(TANSTACK_DEVTOOLS_STATE).toBe('tanstack_devtools_state')
+      })
     })
 
-    it('TANSTACK_DEVTOOLS_SETTINGS equals "tanstack_devtools_settings"', () => {
-      expect(TANSTACK_DEVTOOLS_SETTINGS).toBe('tanstack_devtools_settings')
+    describe('TANSTACK_DEVTOOLS_SETTINGS', () => {
+      it('should equal "tanstack_devtools_settings"', () => {
+        expect(TANSTACK_DEVTOOLS_SETTINGS).toBe('tanstack_devtools_settings')
+      })
     })
   })
 })

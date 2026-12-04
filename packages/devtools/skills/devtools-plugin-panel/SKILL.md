@@ -81,8 +81,8 @@ Event names are suffixes only. The `pluginId` is prepended automatically: `'stor
 ### Step 2: Build the Solid.js Panel Component
 
 ```tsx
-/** @jsxImportSource solid-js */
-import { createSignal, onCleanup, For } from 'solid-js'
+/** @jsxImportSource @solidjs/web */
+
 import {
   MainPanel,
   Header,
@@ -94,6 +94,7 @@ import {
   Tag,
   createTheme,
 } from '@tanstack/devtools-ui'
+import { createSignal, onCleanup, For } from 'solid-js'
 import { storeInspector } from './event-client'
 
 export default function StoreInspectorPanel() {
@@ -206,9 +207,9 @@ function App() {
 ## Path 2: Framework-Specific Panel (React Example)
 
 ```tsx
-import { useState, useEffect } from 'react'
 import { EventClient } from '@tanstack/devtools-event-client'
 import { createReactPlugin } from '@tanstack/devtools-utils/react'
+import { useState, useEffect } from 'react'
 
 type MyEvents = {
   'data-update': { items: Array<{ id: string; value: number }> }

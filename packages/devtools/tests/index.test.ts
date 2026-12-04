@@ -1,10 +1,10 @@
+import { render } from '@solidjs/web'
 import { createComponent } from 'solid-js'
-import { render } from 'solid-js/web'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import DevTools from '../src/devtools'
-import { TanStackDevtoolsCore } from '../src/core'
 import { DevtoolsProvider } from '../src/context/devtools-context'
 import { PiPProvider } from '../src/context/pip-context'
+import { TanStackDevtoolsCore } from '../src/core'
+import DevTools from '../src/devtools'
 import * as mountImpl from '../src/mount-impl'
 import type { TanStackDevtoolsConfig } from '../src/context/devtools-context'
 
@@ -49,6 +49,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // The held-keys list is a singleton root, so a test that leaves a key down
+  // (the open hotkey test) would arm the next one's inspect hotkey.
+  window.dispatchEvent(new Event('blur'))
   for (const [host, dispose] of shellDisposers) {
     dispose()
     host.remove()

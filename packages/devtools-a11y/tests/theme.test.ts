@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { extname, join, relative } from 'node:path'
-import { createComponent } from 'solid-js'
-import { render } from 'solid-js/web'
-import { afterEach, describe, expect, it } from 'vitest'
+import { render } from '@solidjs/web'
 import { ThemeContextProvider } from '@tanstack/devtools-ui'
 import { resolveSemanticTheme } from '@tanstack/devtools-ui/internal'
+import { createComponent } from 'solid-js'
+import { afterEach, describe, expect, it } from 'vitest'
 import { A11yIssueCard } from '../src/core/components/IssueCard'
 import { getSeverityStyle } from '../src/core/styles/severity-theme'
 import {

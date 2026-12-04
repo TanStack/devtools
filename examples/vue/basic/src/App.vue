@@ -1,13 +1,12 @@
 <script lang="ts">
-import { defineComponent, ref } from 'vue'
 import {
   TanStackDevtools,
   TanStackDevtoolsVuePlugin,
 } from '@tanstack/vue-devtools'
 import { VueQueryDevtoolsPanel } from '@tanstack/vue-query-devtools'
-
-import Posts from './Posts.vue'
+import { defineComponent, ref } from 'vue'
 import Post from './Post.vue'
+import Posts from './Posts.vue'
 
 export default defineComponent({
   name: 'App',

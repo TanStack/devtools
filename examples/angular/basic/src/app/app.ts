@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core'
+import { TanStackDevtools } from '@tanstack/angular-devtools'
 import { createCounter } from './counter'
 import type { TanStackDevtoolsAngularInit } from '@tanstack/angular-devtools'
-import { TanStackDevtools } from '@tanstack/angular-devtools'
 import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
 
 @Component({
@@ -18,7 +18,10 @@ import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
     </div>
 
     @defer (when true) {
-      <tanstack-devtools [plugins]="plugins()" [eventBusConfig]="{ debug: true }" />
+      <tanstack-devtools
+        [plugins]="plugins()"
+        [eventBusConfig]="{ debug: true }"
+      />
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,22 +1,18 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateConsolePipeCode } from './virtual-console'
+import type { Mock } from 'vitest'
 
 const TEST_VITE_URL = 'http://localhost:5173'
 const SERVER_PREFIX = '%c[Server]%c'
 const SERVER_PREFIX_STYLE = 'color: #9333ea; font-weight: bold;'
 const SERVER_RESET_STYLE = 'color: inherit;'
 
-afterEach(() => {
-  vi.useRealTimers()
-  vi.unstubAllGlobals()
-  delete (window as any).__TSD_CONSOLE_PIPE_INITIALIZED__
-  delete (globalThis as any).__TSD_SERVER_CONSOLE_PIPE_INITIALIZED__
-})
+type FetchFn = (url: string, init: { body: string }) => Promise<void>
 
 function setupServerErrorConsolePipe() {
   const originalError = console.error
-  const originalErrorMock = vi.fn()
-  const fetchMock = vi.fn().mockResolvedValue(undefined)
+  const originalErrorMock = vi.fn<typeof console.error>()
+  const fetchMock = vi.fn<FetchFn>().mockResolvedValue(undefined)
 
   console.error = originalErrorMock
   vi.stubGlobal('fetch', fetchMock)
@@ -38,8 +34,8 @@ function setupConsolePipe(
   levels: Parameters<typeof generateConsolePipeCode>[0],
 ) {
   const originalConsoleMethods: Partial<Record<string, typeof console.log>> = {}
-  const consoleMocks: Record<string, ReturnType<typeof vi.fn>> = {}
-  const fetchMock = vi.fn().mockResolvedValue(undefined)
+  const consoleMocks: Record<string, Mock<typeof console.log>> = {}
+  const fetchMock = vi.fn<FetchFn>().mockResolvedValue(undefined)
   const eventSourceUrls: Array<string> = []
   const eventSources: Array<{
     onmessage: ((event: MessageEvent) => void) | null
@@ -58,7 +54,7 @@ function setupConsolePipe(
 
   for (const level of levels) {
     originalConsoleMethods[level] = console[level]
-    consoleMocks[level] = vi.fn()
+    consoleMocks[level] = vi.fn<typeof console.log>()
     console[level] = consoleMocks[level] as typeof console.log
   }
 
@@ -93,7 +89,7 @@ function setupWarnConsolePipe() {
   }
 }
 
-function getFirstFetchBody(fetchMock: ReturnType<typeof vi.fn>) {
+function getFirstFetchBody(fetchMock: Mock<FetchFn>) {
   const [, init] = fetchMock.mock.calls[0]!
   return JSON.parse(init.body)
 }
@@ -110,7 +106,14 @@ function dispatchServerEntries(
 }
 
 describe('virtual-console', () => {
-  test('generates inline code with specified levels', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    delete (window as any).__TSD_CONSOLE_PIPE_INITIALIZED__
+    delete (globalThis as any).__TSD_SERVER_CONSOLE_PIPE_INITIALIZED__
+  })
+
+  it('generates inline code with specified levels', () => {
     const code = generateConsolePipeCode(['log', 'error'], TEST_VITE_URL)
 
     expect(code).toContain('["log","error"]')
@@ -118,20 +121,20 @@ describe('virtual-console', () => {
     expect(code).toContain('__TSD_CONSOLE_PIPE_INITIALIZED__')
   })
 
-  test('uses fetch to send client logs', () => {
+  it('uses fetch to send client logs', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('/__tsd/console-pipe')
     expect(code).toContain("method: 'POST'")
   })
 
-  test('uses SSE to receive server logs', () => {
+  it('uses SSE to receive server logs', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain("new EventSource('/__tsd/console-pipe/sse')")
   })
 
-  test('preserves server log format substitutions', () => {
+  it('preserves server log format substitutions', () => {
     const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
 
     try {
@@ -155,7 +158,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('treats a substitution-like sequence as literal text when no arguments follow it', () => {
+  it('treats a substitution-like sequence as literal text when no arguments follow it', () => {
     const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
 
     try {
@@ -177,7 +180,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test.each([
+  it.each([
     {
       name: 'renders %j as JSON through %s',
       args: ['payload %j done', { ok: true }],
@@ -231,7 +234,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('preserves server log css format substitutions', () => {
+  it('preserves server log css format substitutions', () => {
     const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
 
     try {
@@ -253,7 +256,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('preserves empty server log format substitutions', () => {
+  it('preserves empty server log format substitutions', () => {
     const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
 
     try {
@@ -277,7 +280,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('keeps plain server log prefix arguments unchanged', () => {
+  it('keeps plain server log prefix arguments unchanged', () => {
     const { consoleMocks, eventSources, restore } = setupConsolePipe(['warn'])
 
     try {
@@ -299,7 +302,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('does not treat non-string first server log args as format strings', () => {
+  it('does not treat non-string first server log args as format strings', () => {
     const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
 
     try {
@@ -321,53 +324,53 @@ describe('virtual-console', () => {
     }
   })
 
-  test('includes environment detection', () => {
+  it('includes environment detection', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain("typeof window === 'undefined'")
     expect(code).toContain('isServer')
   })
 
-  test('includes batcher configuration', () => {
+  it('includes batcher configuration', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('BATCH_WAIT')
     expect(code).toContain('BATCH_MAX_SIZE')
   })
 
-  test('includes flush functionality', () => {
+  it('includes flush functionality', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('flushBatch')
   })
 
-  test('includes beforeunload listener for browser', () => {
+  it('includes beforeunload listener for browser', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('beforeunload')
   })
 
-  test('wraps code in IIFE', () => {
+  it('wraps code in IIFE', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain('(function __tsdConsolePipe()')
     expect(code).toContain('})();')
   })
 
-  test('has no external imports', () => {
+  it('has no external imports', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).not.toContain('import ')
   })
 
-  test('includes vite server URL for server piping', () => {
+  it('includes vite server URL for server piping', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain(TEST_VITE_URL)
     expect(code).toContain('/__tsd/console-pipe/server')
   })
 
-  test('serializes DOM elements before sending logs', async () => {
+  it('serializes DOM elements before sending logs', async () => {
     vi.useFakeTimers()
 
     const { eventSourceUrls, fetchMock, originalWarnMock, restore } =
@@ -385,7 +388,7 @@ describe('virtual-console', () => {
       await vi.advanceTimersByTimeAsync(100)
 
       expect(originalWarnMock).toHaveBeenCalledWith('gesture warning', button)
-      expect(eventSourceUrls).toEqual(['/__tsd/console-pipe/sse'])
+      expect(eventSourceUrls).toStrictEqual(['/__tsd/console-pipe/sse'])
       expect(fetchMock).toHaveBeenCalledTimes(1)
 
       const body = getFirstFetchBody(fetchMock)
@@ -403,7 +406,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('serializes circular refs and Error objects before sending logs', async () => {
+  it('serializes circular refs and Error objects before sending logs', async () => {
     vi.useFakeTimers()
 
     const { fetchMock, originalWarnMock, restore } = setupWarnConsolePipe()
@@ -426,7 +429,7 @@ describe('virtual-console', () => {
 
       const body = getFirstFetchBody(fetchMock)
 
-      expect(body.entries[0].args[1]).toEqual({
+      expect(body.entries[0].args[1]).toStrictEqual({
         name: 'root',
         self: '[Circular]',
       })
@@ -434,13 +437,13 @@ describe('virtual-console', () => {
         name: 'Error',
         message: 'boom',
       })
-      expect(typeof body.entries[0].args[2].stack).toBe('string')
+      expect(body.entries[0].args[2].stack).toBeTypeOf('string')
     } finally {
       restore()
     }
   })
 
-  test('limits large console payloads before sending logs', async () => {
+  it('limits large console payloads before sending logs', async () => {
     vi.useFakeTimers()
 
     const { fetchMock, restore } = setupWarnConsolePipe()
@@ -495,7 +498,7 @@ describe('virtual-console', () => {
     }
   })
 
-  test('does not send browser logs that Vite forwarded to the terminal back to the browser', async () => {
+  it('does not send browser logs that Vite forwarded to the terminal back to the browser', async () => {
     vi.useFakeTimers()
 
     const { fetchMock, originalErrorMock, restore } =

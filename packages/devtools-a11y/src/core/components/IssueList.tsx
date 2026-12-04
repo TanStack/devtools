@@ -1,7 +1,9 @@
-/** @jsxImportSource solid-js */
+/** @jsxImportSource @solidjs/web */
 
 import { For, Show } from 'solid-js'
 import { createAllyContext } from '../contexts/allyContext'
+import { createStyles } from '../styles/styles'
+import { IMPACTS } from '../utils/ally-audit.utils'
 import {
   SEVERITY_LABELS,
   clearHighlights,
@@ -9,10 +11,7 @@ import {
   highlightElement,
   scrollToElement,
 } from '../utils/ui.utils'
-import { IMPACTS } from '../utils/ally-audit.utils'
-import { createStyles } from '../styles/styles'
 import { A11yIssueCard } from './IssueCard'
-
 // types
 import type { Signal } from 'solid-js'
 
@@ -91,10 +90,12 @@ export function A11yIssueList(props: A11yIssueListProps) {
               <button
                 data-tsd-control
                 data-tsd-selected={active() ? 'true' : undefined}
-                class={styles().summaryButton}
-                classList={{
-                  [styles().summaryButtonActive(impact)]: active(),
-                }}
+                class={[
+                  styles().summaryButton,
+                  {
+                    [styles().summaryButtonActive(impact)]: active(),
+                  },
+                ]}
                 onClick={() => {
                   ally.setImpactKey(
                     ally.impactKey() === impact ? 'all' : impact,
@@ -140,10 +141,9 @@ export function A11yIssueList(props: A11yIssueListProps) {
                       selected={selectedIssueId() === issue.id}
                       onSelect={() => handleIssueClick(issue.id)}
                       onDisableRule={() =>
-                        ally.setConfig('disabledRules', [
-                          ...ally.config.disabledRules,
-                          issue.ruleId,
-                        ])
+                        ally.setConfig((config) => {
+                          config.disabledRules.push(issue.ruleId)
+                        })
                       }
                     />
                   )}

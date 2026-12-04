@@ -33,9 +33,9 @@ npm install -D @tanstack/react-devtools @tanstack/devtools-vite
 Mount `TanStackDevtools` at the root of your application:
 
 ```tsx
+import { TanStackDevtools } from '@tanstack/react-devtools'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { TanStackDevtools } from '@tanstack/react-devtools'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(
@@ -77,8 +77,8 @@ Vue uses `component` (not `render`) in plugin definitions. This is the `TanStack
 ```vue
 <script setup lang="ts">
 import { TanStackDevtools } from '@tanstack/vue-devtools'
-import type { TanStackDevtoolsVuePlugin } from '@tanstack/vue-devtools'
 import { VueQueryDevtoolsPanel } from '@tanstack/vue-query-devtools'
+import type { TanStackDevtoolsVuePlugin } from '@tanstack/vue-devtools'
 
 const plugins: TanStackDevtoolsVuePlugin[] = [
   { name: 'Vue Query', component: VueQueryDevtoolsPanel },
@@ -100,7 +100,7 @@ npm install -D @tanstack/solid-devtools @tanstack/devtools-vite
 ```
 
 ```tsx
-import { render } from 'solid-js/web'
+import { render } from '@solidjs/web'
 import { TanStackDevtools } from '@tanstack/solid-devtools'
 import { SolidQueryDevtoolsPanel } from '@tanstack/solid-query-devtools'
 import App from './App'
@@ -130,8 +130,8 @@ npm install -D @tanstack/preact-devtools @tanstack/devtools-vite
 ```
 
 ```tsx
-import { render } from 'preact'
 import { TanStackDevtools } from '@tanstack/preact-devtools'
+import { render } from 'preact'
 import App from './App'
 
 render(

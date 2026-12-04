@@ -1,8 +1,8 @@
 /** @jsxImportSource preact */
 
+import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { JSX } from 'preact'
 import type { DevtoolsPanelProps } from './panel'
-import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 
 export function createPreactPlugin({
   Component,

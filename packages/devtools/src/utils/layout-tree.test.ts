@@ -84,8 +84,8 @@ describe('flattenTabs / lookups', () => {
       group('g0', ['query', 'form']),
       split('col', [group('g1', ['router']), group('g2', ['a11y'])]),
     ])
-    expect(flattenTabs(tree)).toEqual(['query', 'form', 'router', 'a11y'])
-    expect(flattenTabs(null)).toEqual([])
+    expect(flattenTabs(tree)).toStrictEqual(['query', 'form', 'router', 'a11y'])
+    expect(flattenTabs(null)).toStrictEqual([])
   })
 
   it('derives the next group id from the ids in use, not a counter', () => {
@@ -102,20 +102,20 @@ describe('flattenTabs / lookups', () => {
 describe('closeTab', () => {
   it('keeps the neighbour selected when an earlier tab goes', () => {
     const next = closeTab(group('g0', ['a', 'b', 'c'], 2), 'a')
-    expect(next).toEqual(group('g0', ['b', 'c'], 1))
+    expect(next).toStrictEqual(group('g0', ['b', 'c'], 1))
     expectWellFormed(next)
   })
 
   it('clamps active when the last tab goes', () => {
     const next = closeTab(group('g0', ['a', 'b'], 1), 'b')
-    expect(next).toEqual(group('g0', ['a'], 0))
+    expect(next).toStrictEqual(group('g0', ['a'], 0))
     expectWellFormed(next)
   })
 
   it('collapses the split when a group empties', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
     const next = closeTab(tree, 'a')
-    expect(next).toEqual(group('g1', ['b'], 0))
+    expect(next).toStrictEqual(group('g1', ['b'], 0))
     expectWellFormed(next)
   })
 
@@ -127,7 +127,9 @@ describe('closeTab', () => {
     // Removing b leaves the col split with one child, which unwraps to g2, and
     // the row split then holds g0 and g2.
     const next = closeTab(tree, 'b')
-    expect(next).toEqual(split('row', [group('g0', ['a']), group('g2', ['c'])]))
+    expect(next).toStrictEqual(
+      split('row', [group('g0', ['a']), group('g2', ['c'])]),
+    )
     expectWellFormed(next)
   })
 
@@ -138,7 +140,7 @@ describe('closeTab', () => {
 
   it('is a no-op for an unknown tab', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
-    expect(closeTab(tree, 'nope')).toEqual(tree)
+    expect(closeTab(tree, 'nope')).toStrictEqual(tree)
   })
 
   it('preserves the surviving siblings share of the space', () => {
@@ -158,39 +160,39 @@ describe('closeGroup', () => {
   it('removes every tab in the group and prunes', () => {
     const tree = split('row', [group('g0', ['a', 'b']), group('g1', ['c'])])
     const next = closeGroup(tree, 'g0')
-    expect(next).toEqual(group('g1', ['c'], 0))
+    expect(next).toStrictEqual(group('g1', ['c'], 0))
     expectWellFormed(next)
   })
 
   it('is a no-op for an unknown group', () => {
     const tree = group('g0', ['a'])
-    expect(closeGroup(tree, 'gX')).toEqual(tree)
+    expect(closeGroup(tree, 'gX')).toStrictEqual(tree)
   })
 })
 
 describe('activateTab', () => {
   it('selects without moving', () => {
     const next = activateTab(group('g0', ['a', 'b', 'c']), 'c')
-    expect(next).toEqual(group('g0', ['a', 'b', 'c'], 2))
+    expect(next).toStrictEqual(group('g0', ['a', 'b', 'c'], 2))
   })
 
   it('ignores an unknown tab', () => {
     const tree = group('g0', ['a'])
-    expect(activateTab(tree, 'zzz')).toEqual(tree)
+    expect(activateTab(tree, 'zzz')).toStrictEqual(tree)
   })
 })
 
 describe('moveTab', () => {
   it('reorders within one group', () => {
     const next = moveTab(group('g0', ['a', 'b', 'c']), 'a', 'g0', 2)
-    expect(next).toEqual(group('g0', ['b', 'c', 'a'], 2))
+    expect(next).toStrictEqual(group('g0', ['b', 'c', 'a'], 2))
     expectWellFormed(next)
   })
 
   it('moves between groups and selects it at the destination', () => {
     const tree = split('row', [group('g0', ['a', 'b']), group('g1', ['c'])])
     const next = moveTab(tree, 'a', 'g1', 0)
-    expect(next).toEqual(
+    expect(next).toStrictEqual(
       split('row', [group('g0', ['b']), group('g1', ['a', 'c'], 0)]),
     )
     expectWellFormed(next)
@@ -199,15 +201,15 @@ describe('moveTab', () => {
   it('collapses the source group when it empties', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
     const next = moveTab(tree, 'a', 'g1', 1)
-    expect(next).toEqual(group('g1', ['b', 'a'], 1))
+    expect(next).toStrictEqual(group('g1', ['b', 'a'], 1))
     expectWellFormed(next)
   })
 
   it('clamps an out-of-range index instead of creating a hole', () => {
-    expect(moveTab(group('g0', ['a', 'b']), 'a', 'g0', 99)).toEqual(
+    expect(moveTab(group('g0', ['a', 'b']), 'a', 'g0', 99)).toStrictEqual(
       group('g0', ['b', 'a'], 1),
     )
-    expect(moveTab(group('g0', ['a', 'b']), 'b', 'g0', -5)).toEqual(
+    expect(moveTab(group('g0', ['a', 'b']), 'b', 'g0', -5)).toStrictEqual(
       group('g0', ['b', 'a'], 0),
     )
   })
@@ -221,8 +223,10 @@ describe('moveTab', () => {
 
   it('is a no-op for an unknown group or tab', () => {
     const tree = group('g0', ['a'])
-    expect(moveTab(tree, 'a', 'gX', 0)).toEqual(tree)
-    expect(moveTab(tree, 'zz', 'g0', 0)).toEqual(group('g0', ['zz', 'a'], 0))
+    expect(moveTab(tree, 'a', 'gX', 0)).toStrictEqual(tree)
+    expect(moveTab(tree, 'zz', 'g0', 0)).toStrictEqual(
+      group('g0', ['zz', 'a'], 0),
+    )
   })
 })
 
@@ -230,7 +234,7 @@ describe('stackInto', () => {
   it('appends and selects', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
     const next = stackInto(tree, 'g0', 'b')
-    expect(next).toEqual(group('g0', ['a', 'b'], 1))
+    expect(next).toStrictEqual(group('g0', ['a', 'b'], 1))
     expectWellFormed(next)
   })
 })
@@ -239,12 +243,12 @@ describe('splitAt', () => {
   it('puts the new group on the dropped side', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
     const right = splitAt(tree, 'g0', 'right', 'b') as SplitNode
-    expect(flattenTabs(right)).toEqual(['a', 'b'])
-    expect((right.children[0] as GroupNode).tabs).toEqual(['a'])
+    expect(flattenTabs(right)).toStrictEqual(['a', 'b'])
+    expect((right.children[0] as GroupNode).tabs).toStrictEqual(['a'])
     expectWellFormed(right)
 
     const left = splitAt(tree, 'g1', 'left', 'a') as SplitNode
-    expect(flattenTabs(left)).toEqual(['a', 'b'])
+    expect(flattenTabs(left)).toStrictEqual(['a', 'b'])
     expectWellFormed(left)
   })
 
@@ -258,7 +262,7 @@ describe('splitAt', () => {
 
   it('treats center as a stack', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
-    expect(splitAt(tree, 'g0', 'center', 'b')).toEqual(
+    expect(splitAt(tree, 'g0', 'center', 'b')).toStrictEqual(
       group('g0', ['a', 'b'], 1),
     )
   })
@@ -267,19 +271,21 @@ describe('splitAt', () => {
     // Dragging a lone tab onto its own pane edge would otherwise put it beside
     // itself, or delete it outright.
     const tree = group('g0', ['a'])
-    expect(splitAt(tree, 'g0', 'right', 'a')).toEqual(tree)
-    expect(flattenTabs(splitAt(tree, 'g0', 'right', 'a'))).toEqual(['a'])
+    expect(splitAt(tree, 'g0', 'right', 'a')).toStrictEqual(tree)
+    expect(flattenTabs(splitAt(tree, 'g0', 'right', 'a'))).toStrictEqual(['a'])
   })
 
   it('splits a group out of one of its own tabs when it has several', () => {
     const next = splitAt(group('g0', ['a', 'b']), 'g0', 'right', 'b')
-    expect(flattenTabs(next)).toEqual(['a', 'b'])
+    expect(flattenTabs(next)).toStrictEqual(['a', 'b'])
     expect(allGroups(next)).toHaveLength(2)
     expectWellFormed(next)
   })
 
   it('seeds a tree from nothing', () => {
-    expect(splitAt(null, 'g0', 'right', 'a')).toEqual(group('g0', ['a'], 0))
+    expect(splitAt(null, 'g0', 'right', 'a')).toStrictEqual(
+      group('g0', ['a'], 0),
+    )
   })
 
   it('gives the new group an unused id', () => {
@@ -292,7 +298,7 @@ describe('splitAt', () => {
 
   it('is a no-op for an unknown group', () => {
     const tree = group('g0', ['a'])
-    expect(splitAt(tree, 'gX', 'right', 'b')).toEqual(tree)
+    expect(splitAt(tree, 'gX', 'right', 'b')).toStrictEqual(tree)
   })
 })
 
@@ -348,10 +354,12 @@ describe('resize', () => {
 
   it('is a no-op for a bad path or gutter', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
-    expect(resize(tree, [9], 0, 0.1)).toEqual(tree)
-    expect(resize(tree, [], 5, 0.1)).toEqual(tree)
-    expect(resize(tree, [], 0, 0)).toEqual(tree)
-    expect(resize(group('g0', ['a']), [], 0, 0.1)).toEqual(group('g0', ['a']))
+    expect(resize(tree, [9], 0, 0.1)).toStrictEqual(tree)
+    expect(resize(tree, [], 5, 0.1)).toStrictEqual(tree)
+    expect(resize(tree, [], 0, 0)).toStrictEqual(tree)
+    expect(resize(group('g0', ['a']), [], 0, 0.1)).toStrictEqual(
+      group('g0', ['a']),
+    )
   })
 })
 
@@ -401,14 +409,16 @@ describe('resetSplit', () => {
       [group('g0', ['a']), group('g1', ['b'])],
       [0.5, 0.5],
     )
-    expect(resetSplit(tree, [], 0)).toEqual(tree)
+    expect(resetSplit(tree, [], 0)).toStrictEqual(tree)
   })
 
   it('is a no-op for a bad path or gutter', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
-    expect(resetSplit(tree, [9], 0)).toEqual(tree)
-    expect(resetSplit(tree, [], 5)).toEqual(tree)
-    expect(resetSplit(group('g0', ['a']), [], 0)).toEqual(group('g0', ['a']))
+    expect(resetSplit(tree, [9], 0)).toStrictEqual(tree)
+    expect(resetSplit(tree, [], 5)).toStrictEqual(tree)
+    expect(resetSplit(group('g0', ['a']), [], 0)).toStrictEqual(
+      group('g0', ['a']),
+    )
     expect(resetSplit(null, [], 0)).toBeNull()
   })
 })
@@ -433,13 +443,13 @@ describe('resizeFromPointer', () => {
 
   it('is a no-op when the split has no measurable extent', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
-    expect(resizeFromPointer(tree, [], 0, 20, 0)).toEqual(tree)
+    expect(resizeFromPointer(tree, [], 0, 20, 0)).toStrictEqual(tree)
   })
 })
 
 describe('layoutRects', () => {
   it('fills the box with one group', () => {
-    expect(layoutRects(group('g0', ['a']), BOX)).toEqual({
+    expect(layoutRects(group('g0', ['a']), BOX)).toStrictEqual({
       g0: { left: 0, top: 0, width: 1000, height: 400 },
     })
   })
@@ -450,7 +460,7 @@ describe('layoutRects', () => {
       [group('g0', ['a']), group('g1', ['b'])],
       [0.6, 0.4],
     )
-    expect(layoutRects(tree, BOX)).toEqual({
+    expect(layoutRects(tree, BOX)).toStrictEqual({
       g0: { left: 0, top: 0, width: 600, height: 400 },
       g1: { left: 600, top: 0, width: 400, height: 400 },
     })
@@ -458,7 +468,7 @@ describe('layoutRects', () => {
 
   it('divides a column by weight', () => {
     const tree = split('col', [group('g0', ['a']), group('g1', ['b'])])
-    expect(layoutRects(tree, BOX)).toEqual({
+    expect(layoutRects(tree, BOX)).toStrictEqual({
       g0: { left: 0, top: 0, width: 1000, height: 200 },
       g1: { left: 0, top: 200, width: 1000, height: 200 },
     })
@@ -467,8 +477,13 @@ describe('layoutRects', () => {
   it('subtracts gutters from the available extent', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
     const rects = layoutRects(tree, BOX, 8)
-    expect(rects.g0).toEqual({ left: 0, top: 0, width: 496, height: 400 })
-    expect(rects.g1).toEqual({ left: 504, top: 0, width: 496, height: 400 })
+    expect(rects.g0).toStrictEqual({ left: 0, top: 0, width: 496, height: 400 })
+    expect(rects.g1).toStrictEqual({
+      left: 504,
+      top: 0,
+      width: 496,
+      height: 400,
+    })
     // The two panes plus the gutter account for the whole box.
     expect(rects.g0!.width + 8 + rects.g1!.width).toBe(BOX.w)
   })
@@ -478,7 +493,7 @@ describe('layoutRects', () => {
       group('g0', ['a']),
       split('col', [group('g1', ['b']), group('g2', ['c'])]),
     ])
-    expect(layoutRects(tree, BOX)).toEqual({
+    expect(layoutRects(tree, BOX)).toStrictEqual({
       g0: { left: 0, top: 0, width: 500, height: 400 },
       g1: { left: 500, top: 0, width: 500, height: 200 },
       g2: { left: 500, top: 200, width: 500, height: 200 },
@@ -488,14 +503,14 @@ describe('layoutRects', () => {
   it('gives every tab in a group the group rect', () => {
     const tree = split('row', [group('g0', ['a', 'b']), group('g1', ['c'])])
     const rects = paneRects(tree, BOX)
-    expect(rects.a).toEqual(rects.b)
-    expect(rects.a).toEqual({ left: 0, top: 0, width: 500, height: 400 })
+    expect(rects.a).toStrictEqual(rects.b)
+    expect(rects.a).toStrictEqual({ left: 0, top: 0, width: 500, height: 400 })
     expect(rects.c!.left).toBe(500)
   })
 
   it('returns nothing for an empty tree', () => {
-    expect(layoutRects(null, BOX)).toEqual({})
-    expect(paneRects(null, BOX)).toEqual({})
+    expect(layoutRects(null, BOX)).toStrictEqual({})
+    expect(paneRects(null, BOX)).toStrictEqual({})
   })
 })
 
@@ -598,13 +613,13 @@ describe('closing a pane gives its space back', () => {
 
 describe('appendPane', () => {
   it('seeds from nothing', () => {
-    expect(appendPane(null, 'a')).toEqual(group('g0', ['a'], 0))
+    expect(appendPane(null, 'a')).toStrictEqual(group('g0', ['a'], 0))
   })
 
   it('gives every pane an equal share as they are added', () => {
     let tree = appendPane(null, 'a')
     tree = appendPane(tree, 'b')
-    expect((tree as SplitNode).sizes).toEqual([0.5, 0.5])
+    expect((tree as SplitNode).sizes).toStrictEqual([0.5, 0.5])
 
     tree = appendPane(tree, 'c')
     // The reason appendPane exists: splitting the last pane instead would give
@@ -612,7 +627,7 @@ describe('appendPane', () => {
     const sizes = (tree as SplitNode).sizes
     expect(sizes).toHaveLength(3)
     for (const size of sizes) expect(size).toBeCloseTo(1 / 3, 10)
-    expect(flattenTabs(tree)).toEqual(['a', 'b', 'c'])
+    expect(flattenTabs(tree)).toStrictEqual(['a', 'b', 'c'])
     expectWellFormed(tree)
   })
 
@@ -636,8 +651,8 @@ describe('appendPane', () => {
 
 describe('splitterHandles', () => {
   it('finds none in a lone group', () => {
-    expect(splitterHandles(group('g0', ['a']), BOX, 6)).toEqual([])
-    expect(splitterHandles(null, BOX, 6)).toEqual([])
+    expect(splitterHandles(group('g0', ['a']), BOX, 6)).toStrictEqual([])
+    expect(splitterHandles(null, BOX, 6)).toStrictEqual([])
   })
 
   it('places one gutter between two panes, filling the gap', () => {
@@ -646,7 +661,7 @@ describe('splitterHandles', () => {
     const rects = layoutRects(tree, BOX, 6)
     expect(handle!.dir).toBe('row')
     expect(handle!.gutterIndex).toBe(0)
-    expect(handle!.path).toEqual([])
+    expect(handle!.path).toStrictEqual([])
     // It sits exactly in the space layoutRects left between the two panes.
     expect(handle!.rect.left).toBe(rects.g0!.left + rects.g0!.width)
     expect(handle!.rect.width).toBe(6)
@@ -674,7 +689,7 @@ describe('splitterHandles', () => {
     expect(handles).toHaveLength(3)
     expect(handles.filter((h) => h.dir === 'row')).toHaveLength(2)
     const nested = handles.find((h) => h.dir === 'col')!
-    expect(nested.path).toEqual([2])
+    expect(nested.path).toStrictEqual([2])
     expect(nested.gutterIndex).toBe(0)
   })
 
@@ -729,14 +744,14 @@ describe('selecting a stacked tab', () => {
       'g0',
       'b',
     )
-    expect(merged).toEqual(group('g0', ['a', 'b'], 1))
+    expect(merged).toStrictEqual(group('g0', ['a', 'b'], 1))
 
     const backToA = activateTab(merged, 'a')
-    expect(backToA).toEqual(group('g0', ['a', 'b'], 0))
+    expect(backToA).toStrictEqual(group('g0', ['a', 'b'], 0))
     expect(allGroups(backToA)).toHaveLength(1)
 
     const backToB = activateTab(backToA, 'b')
-    expect(backToB).toEqual(group('g0', ['a', 'b'], 1))
+    expect(backToB).toStrictEqual(group('g0', ['a', 'b'], 1))
     expect(allGroups(backToB)).toHaveLength(1)
     expectWellFormed(backToB)
   })
@@ -797,20 +812,20 @@ describe('repairLayout', () => {
 
   it('passes a valid tree through', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['b'])])
-    expect(repairLayout(tree, known)).toEqual(tree)
+    expect(repairLayout(tree, known)).toStrictEqual(tree)
   })
 
   it('prunes unknown plugin ids and collapses what empties', () => {
     const tree = split('row', [group('g0', ['gone']), group('g1', ['b'])])
     const repaired = repairLayout(tree, known)
-    expect(repaired).toEqual(group('g1', ['b'], 0))
+    expect(repaired).toStrictEqual(group('g1', ['b'], 0))
     expectWellFormed(repaired)
   })
 
   it('drops a duplicated plugin id, keeping the first', () => {
     const tree = split('row', [group('g0', ['a']), group('g1', ['a', 'b'])])
     const repaired = repairLayout(tree, known)
-    expect(flattenTabs(repaired)).toEqual(['a', 'b'])
+    expect(flattenTabs(repaired)).toStrictEqual(['a', 'b'])
     expectWellFormed(repaired)
   })
 
@@ -844,10 +859,10 @@ describe('repairLayout', () => {
   })
 
   it('clamps an out-of-range active index', () => {
-    expect(repairLayout(group('g0', ['a', 'b'], 99), known)).toEqual(
+    expect(repairLayout(group('g0', ['a', 'b'], 99), known)).toStrictEqual(
       group('g0', ['a', 'b'], 1),
     )
-    expect(repairLayout(group('g0', ['a', 'b'], -3), known)).toEqual(
+    expect(repairLayout(group('g0', ['a', 'b'], -3), known)).toStrictEqual(
       group('g0', ['a', 'b'], 0),
     )
   })
@@ -866,7 +881,7 @@ describe('repairLayout', () => {
       { totally: 'wrong', but: ['a', { nested: 'c' }, 'unknown'] },
       known,
     )
-    expect(flattenTabs(repaired)).toEqual(['a', 'c'])
+    expect(flattenTabs(repaired)).toStrictEqual(['a', 'c'])
     expectWellFormed(repaired)
   })
 
@@ -901,7 +916,7 @@ describe('repairLayout', () => {
 
 describe('migration from activePlugins', () => {
   it('becomes one group in the stored order', () => {
-    expect(singleGroup(['a', 'b', 'c'])).toEqual(
+    expect(singleGroup(['a', 'b', 'c'])).toStrictEqual(
       group('g0', ['a', 'b', 'c'], 0),
     )
   })
@@ -912,7 +927,7 @@ describe('migration from activePlugins', () => {
 
   it('round-trips through flattenTabs, which is what activePlugins becomes', () => {
     const stored = ['query', 'router', 'a11y']
-    expect(flattenTabs(singleGroup(stored))).toEqual(stored)
+    expect(flattenTabs(singleGroup(stored))).toStrictEqual(stored)
   })
 })
 
@@ -943,7 +958,7 @@ describe('sequences of operations keep the tree well formed', () => {
           : splitAt(tree, target.id, zone, id)
       expectWellFormed(tree)
     })
-    expect(flattenTabs(tree).sort()).toEqual([...ids].sort())
+    expect(flattenTabs(tree).sort()).toStrictEqual([...ids].sort())
 
     // Rects must tile the box without overlapping, at every stage.
     const rects = Object.values(layoutRects(tree, BOX))
@@ -966,7 +981,7 @@ describe('sequences of operations keep the tree well formed', () => {
       for (const target of allGroups(tree)) {
         const moved = moveTab(tree, tabId, target.id, 0)
         expectWellFormed(moved)
-        expect(flattenTabs(moved).sort()).toEqual(['a', 'b', 'c', 'd'])
+        expect(flattenTabs(moved).sort()).toStrictEqual(['a', 'b', 'c', 'd'])
         tree = moved
       }
     }

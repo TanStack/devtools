@@ -1,8 +1,8 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
 import { devtools } from '@tanstack/devtools-vite'
-import Inspect from 'vite-plugin-inspect'
+import react from '@vitejs/plugin-react'
 import sonda from 'sonda/vite'
+import { defineConfig } from 'vite'
+import Inspect from 'vite-plugin-inspect'
 
 // https://vite.dev/config/
 export default defineConfig({

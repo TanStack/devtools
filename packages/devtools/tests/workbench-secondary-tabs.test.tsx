@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createSignal } from 'solid-js'
-import { render } from 'solid-js/web'
-import { afterEach, describe, expect, it } from 'vitest'
+import { render } from '@solidjs/web'
 import { resolveSemanticTheme } from '@tanstack/devtools-ui/internal'
-import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
-import { DevtoolsProvider } from '../src/context/devtools-context'
-import { WORKBENCH_GUTTER } from '../src/utils/constants'
+import { createSignal } from 'solid-js'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   WorkbenchSecondaryTab,
   WorkbenchSecondaryTabs,
 } from '../src/components/workbench-secondary-tabs'
+import { DevtoolsProvider } from '../src/context/devtools-context'
+import { WORKBENCH_GUTTER } from '../src/utils/constants'
+import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
 import type { TanStackDevtoolsConfig } from '../src/context/devtools-context'
 
 const disposers: Array<() => void> = []

@@ -54,6 +54,7 @@ A `readonly [Plugin, NoOpPlugin]` tuple:
 ```tsx
 // packages/devtools-utils/src/preact/plugin.tsx
 /** @jsxImportSource preact */
+
 import type { JSX } from 'preact'
 import type { DevtoolsPanelProps } from './panel'
 
@@ -165,6 +166,7 @@ function createPreactPanel<
 ```tsx
 // packages/devtools-utils/src/preact/panel.tsx
 /** @jsxImportSource preact */
+
 import { useEffect, useRef } from 'preact/hooks'
 
 export function createPreactPanel<

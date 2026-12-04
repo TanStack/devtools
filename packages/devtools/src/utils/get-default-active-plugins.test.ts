@@ -6,7 +6,7 @@ import type { PluginWithId } from './get-default-active-plugins'
 describe('getDefaultActivePlugins', () => {
   it('should return empty array when no plugins provided', () => {
     const result = getDefaultActivePlugins([])
-    expect(result).toEqual([])
+    expect(result).toStrictEqual([])
   })
 
   it('should automatically activate a single plugin', () => {
@@ -17,7 +17,7 @@ describe('getDefaultActivePlugins', () => {
     ]
 
     const result = getDefaultActivePlugins(plugins)
-    expect(result).toEqual(['only-plugin'])
+    expect(result).toStrictEqual(['only-plugin'])
   })
 
   it('should automatically activate a single plugin even if defaultOpen is false', () => {
@@ -29,7 +29,7 @@ describe('getDefaultActivePlugins', () => {
     ]
 
     const result = getDefaultActivePlugins(plugins)
-    expect(result).toEqual(['only-plugin'])
+    expect(result).toStrictEqual(['only-plugin'])
   })
 
   it('should return empty array when multiple plugins without defaultOpen', () => {
@@ -46,7 +46,7 @@ describe('getDefaultActivePlugins', () => {
     ]
 
     const result = getDefaultActivePlugins(plugins)
-    expect(result).toEqual([])
+    expect(result).toStrictEqual([])
   })
 
   it('should activate plugins with defaultOpen: true', () => {
@@ -66,7 +66,7 @@ describe('getDefaultActivePlugins', () => {
     ]
 
     const result = getDefaultActivePlugins(plugins)
-    expect(result).toEqual(['plugin1', 'plugin3'])
+    expect(result).toStrictEqual(['plugin1', 'plugin3'])
   })
 
   it('should limit defaultOpen plugins to MAX_ACTIVE_PLUGINS', () => {
@@ -96,7 +96,7 @@ describe('getDefaultActivePlugins', () => {
     const result = getDefaultActivePlugins(plugins)
     // Pinned to the constant, so raising the cap cannot make this pass by
     // accident the way a hardcoded 3 did.
-    expect(result).toEqual(
+    expect(result).toStrictEqual(
       plugins.slice(0, MAX_ACTIVE_PLUGINS).map((plugin) => plugin.id),
     )
     expect(result.length).toBeLessThanOrEqual(MAX_ACTIVE_PLUGINS)
@@ -123,8 +123,8 @@ describe('getDefaultActivePlugins', () => {
     ]
 
     const result = getDefaultActivePlugins(plugins)
-    expect(result).toEqual(['plugin1', 'plugin2', 'plugin3'])
-    expect(result.length).toBe(3)
+    expect(result).toStrictEqual(['plugin1', 'plugin2', 'plugin3'])
+    expect(result).toHaveLength(3)
   })
 
   it('should handle mix of defaultOpen true/false/undefined', () => {
@@ -149,7 +149,7 @@ describe('getDefaultActivePlugins', () => {
 
     const result = getDefaultActivePlugins(plugins)
     // Only plugin1 and plugin4 have defaultOpen: true
-    expect(result).toEqual(['plugin1', 'plugin4'])
+    expect(result).toStrictEqual(['plugin1', 'plugin4'])
   })
 
   it('should return single plugin even if it has defaultOpen: true', () => {
@@ -161,7 +161,7 @@ describe('getDefaultActivePlugins', () => {
     ]
 
     const result = getDefaultActivePlugins(plugins)
-    expect(result).toEqual(['only-plugin'])
+    expect(result).toStrictEqual(['only-plugin'])
   })
 
   it('should stop at MAX_ACTIVE_PLUGINS limit when more plugins have defaultOpen: true', () => {
@@ -191,7 +191,7 @@ describe('getDefaultActivePlugins', () => {
     const result = getDefaultActivePlugins(plugins)
     // Fewer plugins here than the cap allows, so all of them open. The cap is
     // exercised by the test above, against the constant.
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       'plugin1',
       'plugin2',
       'plugin3',

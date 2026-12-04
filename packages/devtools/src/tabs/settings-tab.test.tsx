@@ -1,12 +1,12 @@
 import { fireEvent, render } from '@solidjs/testing-library'
-import { createSignal } from 'solid-js'
-import { beforeEach, describe, expect, it } from 'vitest'
 import { Select, ThemeContextProvider } from '@tanstack/devtools-ui'
+import { createSignal, flush } from 'solid-js'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { DevtoolsProvider } from '../context/devtools-context'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 import { SettingsTab } from './settings-tab'
-import type { DevtoolsStore } from '../context/devtools-store'
 import type { TanStackDevtoolsConfig } from '../context/devtools-context'
+import type { DevtoolsStore } from '../context/devtools-store'
 
 /**
  * Renders the SettingsTab inside a DevtoolsProvider and captures the settings
@@ -31,7 +31,10 @@ const renderSettingsTab = (config?: Partial<TanStackDevtoolsConfig>) => {
 
   return {
     ...result,
-    setSettings: (s: Partial<DevtoolsStore['settings']>) => setSettings(s),
+    setSettings: (s: Partial<DevtoolsStore['settings']>) => {
+      setSettings(s)
+      flush()
+    },
   }
 }
 
@@ -52,24 +55,24 @@ describe('SettingsTab', () => {
       'input[type="checkbox"]',
     )
 
-    expect(checkbox).toBeTruthy()
+    expect(checkbox).toBeInstanceOf(HTMLInputElement)
     expect(checkbox!.checked).toBe(false)
   })
 
   it('reflects a store mutation reactively: toggling requireUrlFlag mounts the URL flag input', () => {
-    const { setSettings, queryByText } = renderSettingsTab({
+    const { setSettings, getByText, queryByText } = renderSettingsTab({
       requireUrlFlag: false,
     })
 
     // The "URL flag" Input is gated behind <Show when={settings().requireUrlFlag}>,
     // so it is absent until the store is mutated.
-    expect(queryByText('URL flag')).toBeNull()
+    expect(queryByText('URL flag')).not.toBeInTheDocument()
 
     // Mutate settings through the provider's setter obtained from context.
     setSettings({ requireUrlFlag: true })
 
     // The Show block reacts to the store change and mounts the Input.
-    expect(queryByText('URL flag')).not.toBeNull()
+    expect(getByText('URL flag')).toBeInTheDocument()
   })
 
   it('reflects controlled `checked` updates: toggling defaultOpen flips the "Default open" checkbox', () => {
@@ -139,7 +142,7 @@ describe('SettingsTab', () => {
 
     select.value = '2'
     fireEvent.change(select)
-    expect(getByText('2')).toBeTruthy()
+    expect(getByText('2')).toBeInstanceOf(HTMLElement)
 
     fireEvent.click(getByRole('button', { name: 'Reset' }))
     expect(select.value).toBe('1')

@@ -1,5 +1,5 @@
+import type { JSX } from '@solidjs/web'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { JSX } from 'solid-js'
 
 /**
  * Constructs the core class for the Devtools.

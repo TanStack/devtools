@@ -1,8 +1,12 @@
-import { createComponent, createEffect, createRoot, useContext } from 'solid-js'
+import { render } from '@solidjs/testing-library'
+import { createComponent, createEffect, flush, useContext } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_ACTIVE_PLUGINS } from '../utils/constants'
 import { flattenTabs } from '../utils/layout-tree'
-import { TANSTACK_DEVTOOLS_STATE } from '../utils/storage'
+import {
+  TANSTACK_DEVTOOLS_SETTINGS,
+  TANSTACK_DEVTOOLS_STATE,
+} from '../utils/storage'
 import {
   DevtoolsContext,
   DevtoolsProvider,
@@ -11,15 +15,13 @@ import {
 } from './devtools-context'
 import type { TanStackDevtoolsPlugin } from './devtools-context'
 
-afterEach(() => vi.restoreAllMocks())
-
 describe('getStateFromLocalStorage', () => {
   beforeEach(() => {
     localStorage.clear()
   })
   it('should return undefined when no data in localStorage', () => {
     const state = getStateFromLocalStorage(undefined)
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
   it('migrates a legacy activePlugins array into a single layout group', () => {
     const mockState = {
@@ -38,7 +40,7 @@ describe('getStateFromLocalStorage', () => {
     ])
     // State written before the workspace became a tree reopens as one group, in
     // the stored order, and the superseded key is dropped.
-    expect(state).toEqual({
+    expect(state).toStrictEqual({
       layout: { kind: 'group', id: 'g0', tabs: ['plugin1'], active: 0 },
       settings: { theme: 'dark' },
     })
@@ -68,8 +70,11 @@ describe('getStateFromLocalStorage', () => {
       { id: 'plugin2', render: () => {}, name: 'Plugin 2' },
     ])
     // The tree wins: activePlugins is the superseded key, not a second opinion.
-    expect(state?.layout).toEqual(layout)
-    expect(flattenTabs(state?.layout ?? null)).toEqual(['plugin1', 'plugin2'])
+    expect(state?.layout).toStrictEqual(layout)
+    expect(flattenTabs(state?.layout ?? null)).toStrictEqual([
+      'plugin1',
+      'plugin2',
+    ])
   })
   it('should filter out inactive plugins', () => {
     const mockState = {
@@ -81,7 +86,7 @@ describe('getStateFromLocalStorage', () => {
     localStorage.setItem(TANSTACK_DEVTOOLS_STATE, JSON.stringify(mockState))
     const plugins = [{ id: 'plugin1', render: () => {}, name: 'Plugin 1' }]
     const state = getStateFromLocalStorage(plugins)
-    expect(flattenTabs(state?.layout ?? null)).toEqual(['plugin1'])
+    expect(flattenTabs(state?.layout ?? null)).toStrictEqual(['plugin1'])
   })
   it('should return empty plugin state if all active plugins are invalid', () => {
     const mockState = {
@@ -93,12 +98,12 @@ describe('getStateFromLocalStorage', () => {
     localStorage.setItem(TANSTACK_DEVTOOLS_STATE, JSON.stringify(mockState))
     const plugins = [{ id: 'plugin3', render: () => {}, name: 'Plugin 3' }]
     const state = getStateFromLocalStorage(plugins)
-    expect(flattenTabs(state?.layout ?? null)).toEqual([])
+    expect(flattenTabs(state?.layout ?? null)).toStrictEqual([])
   })
   it('should handle invalid JSON in localStorage gracefully', () => {
     localStorage.setItem(TANSTACK_DEVTOOLS_STATE, 'invalid json')
     const state = getStateFromLocalStorage(undefined)
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
 
   it('should return undefined when no localStorage state exists (allowing defaultOpen to be applied)', () => {
@@ -126,7 +131,7 @@ describe('getStateFromLocalStorage', () => {
 
     // When undefined is returned, getExistingStateFromStorage will fill activePlugins with defaultOpen plugins
     const state = getStateFromLocalStorage(plugins)
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
 
   it('should preserve existing activePlugins from localStorage (defaultOpen should not override)', () => {
@@ -155,7 +160,7 @@ describe('getStateFromLocalStorage', () => {
 
     const state = getStateFromLocalStorage(plugins)
     // Should keep existing activePlugins - defaultOpen logic won't override in getExistingStateFromStorage
-    expect(flattenTabs(state?.layout ?? null)).toEqual(['plugin2'])
+    expect(flattenTabs(state?.layout ?? null)).toStrictEqual(['plugin2'])
   })
 
   it('should automatically activate a single plugin when no active plugins exist', () => {
@@ -170,7 +175,7 @@ describe('getStateFromLocalStorage', () => {
 
     const state = getStateFromLocalStorage(plugins)
     // Should return undefined - the single plugin activation happens in getExistingStateFromStorage
-    expect(state).toEqual(undefined)
+    expect(state).toBeUndefined()
   })
 })
 
@@ -189,7 +194,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
     ]
 
     const state = getExistingStateFromStorage(undefined, plugins)
-    expect(flattenTabs(state.state.layout)).toEqual(['only-plugin'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual(['only-plugin'])
     expect(state.plugins).toHaveLength(1)
     expect(state.plugins![0]?.id).toBe('only-plugin')
   })
@@ -217,7 +222,10 @@ describe('getExistingStateFromStorage - integration tests', () => {
     ]
 
     const state = getExistingStateFromStorage(undefined, plugins)
-    expect(flattenTabs(state.state.layout)).toEqual(['plugin1', 'plugin3'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual([
+      'plugin1',
+      'plugin3',
+    ])
     expect(state.plugins).toHaveLength(3)
   })
 
@@ -258,7 +266,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
     const state = getExistingStateFromStorage(undefined, plugins)
     // Five is under the cap now that panes can split and stack, so all five
     // open. Pinned to the constant rather than a literal.
-    expect(flattenTabs(state.state.layout)).toEqual(
+    expect(flattenTabs(state.state.layout)).toStrictEqual(
       plugins.slice(0, MAX_ACTIVE_PLUGINS).map((plugin) => plugin.id),
     )
     expect(flattenTabs(state.state.layout).length).toBeLessThanOrEqual(
@@ -306,7 +314,10 @@ describe('getExistingStateFromStorage - integration tests', () => {
 
     const state = getExistingStateFromStorage(undefined, plugins)
     // Should preserve the localStorage state, not use defaultOpen
-    expect(flattenTabs(state.state.layout)).toEqual(['plugin2', 'plugin4'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual([
+      'plugin2',
+      'plugin4',
+    ])
     expect(state.plugins).toHaveLength(4)
   })
 
@@ -330,7 +341,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
     ]
 
     const state = getExistingStateFromStorage(undefined, plugins)
-    expect(flattenTabs(state.state.layout)).toEqual([])
+    expect(flattenTabs(state.state.layout)).toStrictEqual([])
     expect(state.plugins).toHaveLength(3)
   })
 
@@ -346,7 +357,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
 
     const state = getExistingStateFromStorage(undefined, plugins)
     // Single plugin should be activated regardless of defaultOpen flag
-    expect(flattenTabs(state.state.layout)).toEqual(['only-plugin'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual(['only-plugin'])
   })
 
   it('should merge config settings into the returned state', () => {
@@ -364,12 +375,13 @@ describe('getExistingStateFromStorage - integration tests', () => {
 
     const state = getExistingStateFromStorage(config as any, plugins)
     expect(state.settings.theme).toBe('light')
-    expect(flattenTabs(state.state.layout)).toEqual(['plugin1'])
+    expect(flattenTabs(state.state.layout)).toStrictEqual(['plugin1'])
   })
 })
 
 describe('provider resilience', () => {
   beforeEach(() => localStorage.clear())
+  afterEach(() => vi.restoreAllMocks())
 
   it('fails loudly for storage reads while tolerating storage quota errors', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(() => {
@@ -399,37 +411,81 @@ describe('provider resilience', () => {
       { name: 'Same Name', render: () => {} },
       { name: () => {}, render: () => {} },
     ]).plugins!.map((entry) => entry.id)
-    expect(generated).toEqual(['same-name-0', 'same-name-1', '2'])
+    expect(generated).toStrictEqual(['same-name-0', 'same-name-1', '2'])
     const explicit = getExistingStateFromStorage(undefined, [
       { id: 'duplicate', name: 'A', render: () => {} },
       { id: 'duplicate', name: 'B', render: () => {} },
     ]).plugins!.map((entry) => entry.id)
-    expect(explicit).toEqual(['duplicate', 'duplicate'])
+    expect(explicit).toStrictEqual(['duplicate', 'duplicate'])
   })
 
   it('reactively replaces plugins through the existing onSetPlugins callback', async () => {
     let replace!: (plugins: Array<TanStackDevtoolsPlugin>) => void
-    let ids: Array<string> = []
-    const dispose = createRoot((disposeRoot) => {
+    let ids: ReadonlyArray<string> = []
+    const { unmount } = render(() =>
       createComponent(DevtoolsProvider, {
         plugins: [{ name: 'Old', render: () => {} }],
         onSetPlugins: (setter) => {
           replace = setter
         },
         get children() {
-          const context = useContext(DevtoolsContext)!
-          createEffect(() => {
-            ids = context.store.plugins?.map((entry) => entry.id!) ?? []
-          })
+          const context = useContext(DevtoolsContext)
+          createEffect(
+            () => context.store.plugins?.map((entry) => entry.id!) ?? [],
+            (next) => {
+              ids = next
+            },
+          )
           return null
         },
-      })
-      return disposeRoot
-    })
-    await Promise.resolve()
-    expect(ids).toEqual(['old-0'])
+      }),
+    )
+    flush()
+    expect(ids).toStrictEqual(['old-0'])
     replace([{ name: 'New', render: () => {} }])
-    expect(ids).toEqual(['new-0'])
-    dispose()
+    flush()
+    expect(ids).toStrictEqual(['new-0'])
+    unmount()
+  })
+})
+
+describe('saving to localStorage', () => {
+  beforeEach(() => localStorage.clear())
+
+  const useDevtools = () => useContext(DevtoolsContext)
+  const mountProvider = () => {
+    let context!: ReturnType<typeof useDevtools>
+    const { unmount } = render(() =>
+      createComponent(DevtoolsProvider, {
+        plugins: [{ name: 'One', render: () => {} }],
+        get children() {
+          context = useDevtools()
+          return null
+        },
+      }),
+    )
+    flush()
+    return { context, unmount }
+  }
+  const saved = (key: string) => JSON.parse(localStorage.getItem(key)!)
+
+  it('keeps the saved settings when an update returns only state', () => {
+    const { context, unmount } = mountProvider()
+    context.setStore((prev) => ({
+      settings: { ...prev.settings, panelLocation: 'top' },
+    }))
+    flush()
+    context.setStore((prev) => ({ state: { ...prev.state, height: 321 } }))
+    flush()
+    expect(saved(TANSTACK_DEVTOOLS_SETTINGS).panelLocation).toBe('top')
+    expect(saved(TANSTACK_DEVTOOLS_STATE).height).toBe(321)
+    unmount()
+  })
+
+  it('saves the new layout from replaceLayout', () => {
+    const { context, unmount } = mountProvider()
+    context.replaceLayout(null)
+    expect(saved(TANSTACK_DEVTOOLS_STATE).layout).toBeNull()
+    unmount()
   })
 })

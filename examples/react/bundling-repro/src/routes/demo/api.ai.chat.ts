@@ -1,10 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { chat, maxIterations, toServerSentEventsResponse } from '@tanstack/ai'
 import { anthropicText } from '@tanstack/ai-anthropic'
-import { openaiText } from '@tanstack/ai-openai'
 import { geminiText } from '@tanstack/ai-gemini'
 import { ollamaText } from '@tanstack/ai-ollama'
-
+import { openaiText } from '@tanstack/ai-openai'
+import { createFileRoute } from '@tanstack/react-router'
 import { getGuitars, recommendGuitarToolDef } from '@/feat/demo-guitar-tools'
 
 const SYSTEM_PROMPT = `You are a helpful assistant for a store that sells guitars.

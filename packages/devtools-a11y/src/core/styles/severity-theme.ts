@@ -1,7 +1,6 @@
 import { resolveSemanticTheme } from '@tanstack/devtools-ui/internal'
-
-import type { StatusRole } from '@tanstack/devtools-ui/internal'
 import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
+import type { StatusRole } from '@tanstack/devtools-ui/internal'
 import type { SeverityThreshold } from '../types/types'
 
 const severity = {

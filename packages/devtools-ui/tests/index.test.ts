@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, expectTypeOf, it } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { render } from '@solidjs/web'
 import { createComponent } from 'solid-js'
-import { render } from 'solid-js/web'
+import { afterEach, describe, expect, expectTypeOf, it } from 'vitest'
 import {
   Button,
   Checkbox,
@@ -19,8 +19,8 @@ import {
   Tag,
   TanStackLogo,
 } from '../src'
+import { CopiedCopier } from '../src/components/icons'
 import { ThemeContextProvider } from '../src/components/theme'
-import { tokens } from '../src/styles/tokens'
 import {
   DEVTOOLS_FORCED_COLORS_STYLE_ID,
   DEVTOOLS_FONT_STYLE_ID,
@@ -28,9 +28,9 @@ import {
   forcedColorsCss,
   resolveSemanticTheme,
 } from '../src/internal'
-import type { ButtonVariant } from '../src/components/button'
-import { CopiedCopier } from '../src/components/icons'
+import { tokens } from '../src/styles/tokens'
 import type { TanStackDevtoolsTheme } from '../src'
+import type { ButtonVariant } from '../src/components/button'
 
 const disposers: Array<() => void> = []
 afterEach(() => {

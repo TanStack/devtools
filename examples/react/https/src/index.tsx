@@ -1,16 +1,16 @@
-import { createRoot } from 'react-dom/client'
-import { createContext, useContext, useState } from 'react'
-import { createPortal } from 'react-dom'
 import {
   QueryClient,
   QueryClientProvider,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import Devtools from './setup'
-import { queryPlugin } from './plugin'
+import { createContext, useContext, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { Button } from './button'
 import { Feature } from './feature'
+import { queryPlugin } from './plugin'
+import Devtools from './setup'
 
 const queryClient = new QueryClient({
   defaultOptions: {

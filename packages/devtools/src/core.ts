@@ -1,9 +1,9 @@
 import { initialState } from './context/devtools-store'
+import type { ClientEventBusConfig } from '@tanstack/devtools-event-bus/client'
 import type {
   TanStackDevtoolsConfig,
   TanStackDevtoolsPlugin,
 } from './context/devtools-context'
-import type { ClientEventBusConfig } from '@tanstack/devtools-event-bus/client'
 
 export interface TanStackDevtoolsInit {
   /**

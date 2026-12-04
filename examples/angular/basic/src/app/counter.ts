@@ -1,5 +1,5 @@
-import { DevtoolsEventClient } from './devtools/eventClient'
 import { signal } from '@angular/core'
+import { DevtoolsEventClient } from './devtools/eventClient'
 
 export function createCounter() {
   const count = signal(0)

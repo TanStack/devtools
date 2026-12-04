@@ -1,9 +1,8 @@
-import { createMemo } from 'solid-js'
 import clsx from 'clsx'
+import { createMemo } from 'solid-js'
 import { createStyles } from '../styles/use-styles'
-
 // types
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 export type ButtonVariant =
   | 'primary'

@@ -1,7 +1,7 @@
-import * as React from 'react'
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-import { TanStackDevtools } from '@tanstack/react-devtools'
 import { EventProbePanel } from '@tanstack/devtools-e2e/event-probe'
+import { TanStackDevtools } from '@tanstack/react-devtools'
+import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import * as React from 'react'
 
 export const Route = createRootRoute({
   head: () => ({

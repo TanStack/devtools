@@ -1,61 +1,66 @@
 import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
-import { beforeEach, describe, expect, it, test, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { normalizePath } from './normalize-path'
 import {
   handleDevToolsRequest,
   parseOpenSourceParam,
   stripEnhancedLogPrefix,
 } from './utils'
-import { normalizePath } from './normalize-path'
+import type { Mock } from 'vitest'
 
 describe('parseOpenSourceParam', () => {
-  test('parses simple file:line:column format', () => {
+  it('parses simple file:line:column format', () => {
     const result = parseOpenSourceParam('src/file.tsx:26:13')
-    expect(result).toEqual({ file: 'src/file.tsx', line: '26', column: '13' })
+    expect(result).toStrictEqual({
+      file: 'src/file.tsx',
+      line: '26',
+      column: '13',
+    })
   })
 
-  test('parses file path with multiple slashes', () => {
+  it('parses file path with multiple slashes', () => {
     const result = parseOpenSourceParam('src/components/Header.tsx:100:5')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       file: 'src/components/Header.tsx',
       line: '100',
       column: '5',
     })
   })
 
-  test('parses file path with colons in filename (Windows-style)', () => {
+  it('parses file path with colons in filename (Windows-style)', () => {
     const result = parseOpenSourceParam('C:/Users/test/file.tsx:10:20')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       file: 'C:/Users/test/file.tsx',
       line: '10',
       column: '20',
     })
   })
 
-  test('returns null for invalid format without line/column', () => {
+  it('returns null for invalid format without line/column', () => {
     const result = parseOpenSourceParam('src/file.tsx')
     expect(result).toBeNull()
   })
 
-  test('returns null for invalid format with only one number', () => {
+  it('returns null for invalid format with only one number', () => {
     const result = parseOpenSourceParam('src/file.tsx:26')
     expect(result).toBeNull()
   })
 })
 
 describe('stripEnhancedLogPrefix', () => {
-  test('returns empty array for empty input', () => {
+  it('returns empty array for empty input', () => {
     const result = stripEnhancedLogPrefix([])
-    expect(result).toEqual([])
+    expect(result).toStrictEqual([])
   })
 
-  test('returns args unchanged when no enhanced log URL is present', () => {
+  it('returns args unchanged when no enhanced log URL is present', () => {
     const args = ['hello', 'world', 123]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual(args)
+    expect(result).toStrictEqual(args)
   })
 
-  test('extracts source location and user args from enhanced log format', () => {
+  it('extracts source location and user args from enhanced log format', () => {
     // Simulated enhanced log format:
     // ['%cLOG%c %cGo to Source: http://localhost:3000/__tsd/open-source?source=%2Fsrc%2Ffile.tsx%3A26%3A13%c \n → ', 'style1', 'style2', 'style3', 'style4', 'user message']
     const args = [
@@ -67,10 +72,10 @@ describe('stripEnhancedLogPrefix', () => {
       'user message',
     ]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual(['src/file.tsx:26:13', 'user message'])
+    expect(result).toStrictEqual(['src/file.tsx:26:13', 'user message'])
   })
 
-  test('handles multiple user args after enhanced log prefix', () => {
+  it('handles multiple user args after enhanced log prefix', () => {
     const args = [
       '%cLOG%c %cGo to Source: http://localhost:3000/__tsd/open-source?source=%2Fsrc%2Fcomponents%2FHeader.tsx%3A100%3A5%c \n → ',
       'style1',
@@ -82,7 +87,7 @@ describe('stripEnhancedLogPrefix', () => {
       42,
     ]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       'src/components/Header.tsx:100:5',
       'message 1',
       { key: 'value' },
@@ -90,7 +95,7 @@ describe('stripEnhancedLogPrefix', () => {
     ])
   })
 
-  test('handles source location with leading slash by removing it', () => {
+  it('handles source location with leading slash by removing it', () => {
     const args = [
       '%cINFO%c %cGo to Source: http://localhost:3000/__tsd/open-source?source=%2Fapp%2Fpage.tsx%3A10%3A1%c \n → ',
       's1',
@@ -101,10 +106,10 @@ describe('stripEnhancedLogPrefix', () => {
     ]
     const result = stripEnhancedLogPrefix(args)
     // Leading slash is removed
-    expect(result).toEqual(['app/page.tsx:10:1', 'info log'])
+    expect(result).toStrictEqual(['app/page.tsx:10:1', 'info log'])
   })
 
-  test('applies custom formatter to source location', () => {
+  it('applies custom formatter to source location', () => {
     const args = [
       '%cWARN%c %cGo to Source: http://localhost:3000/__tsd/open-source?source=%2Fsrc%2Findex.ts%3A5%3A2%c \n → ',
       's1',
@@ -115,10 +120,10 @@ describe('stripEnhancedLogPrefix', () => {
     ]
     const customFormatter = (loc: string) => `[${loc}]`
     const result = stripEnhancedLogPrefix(args, customFormatter)
-    expect(result).toEqual(['[src/index.ts:5:2]', 'warning message'])
+    expect(result).toStrictEqual(['[src/index.ts:5:2]', 'warning message'])
   })
 
-  test('handles ANSI prefix format (second variant)', () => {
+  it('handles ANSI prefix format (second variant)', () => {
     // Format: ['\x1b[...]%s\x1b[...]', '%cLOG%c %cGo to Source: ...%c \n → ', 'style...', ..., 'message']
     const args = [
       '\x1b[90m%s\x1b[0m',
@@ -131,10 +136,10 @@ describe('stripEnhancedLogPrefix', () => {
     ]
     const result = stripEnhancedLogPrefix(args)
     // The source URL is in index 1, so source location should be extracted from there
-    expect(result).toEqual(['src/debug.ts:1:1', 'debug output'])
+    expect(result).toStrictEqual(['src/debug.ts:1:1', 'debug output'])
   })
 
-  test('returns original args when source URL decoding fails', () => {
+  it('returns original args when source URL decoding fails', () => {
     const args = [
       '%cLOG%c %cGo to Source: http://localhost:3000/__tsd/open-source?source=%INVALID%c \n → ',
       's1',
@@ -146,20 +151,20 @@ describe('stripEnhancedLogPrefix', () => {
     // Should gracefully handle decoding error and return user args without source
     const result = stripEnhancedLogPrefix(args)
     // Since decoding fails, sourceLocation will be empty, so result should just have user args
-    expect(result).toEqual(['message'])
+    expect(result).toStrictEqual(['message'])
   })
 
-  test('handles enhanced log with no user args after style markers', () => {
+  it('handles enhanced log with no user args after style markers', () => {
     const args = [
       'Go to Source: http://localhost:3000/__tsd/open-source?source=%2Fsrc%2Ftest.ts%3A1%3A1%c',
       'style-arg', // This is consumed as a style arg due to %c marker
     ]
     const result = stripEnhancedLogPrefix(args)
     // One %c marker means one style arg follows the source arg, leaving no user args
-    expect(result).toEqual(['src/test.ts:1:1'])
+    expect(result).toStrictEqual(['src/test.ts:1:1'])
   })
 
-  test('handles enhanced log at non-zero index in args array', () => {
+  it('handles enhanced log at non-zero index in args array', () => {
     const args = [
       'some prefix',
       '%cERROR%c %cGo to Source: http://localhost:3000/__tsd/open-source?source=%2Fsrc%2Ferror.ts%3A50%3A10%c \n → ',
@@ -170,10 +175,10 @@ describe('stripEnhancedLogPrefix', () => {
       'error details',
     ]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual(['src/error.ts:50:10', 'error details'])
+    expect(result).toStrictEqual(['src/error.ts:50:10', 'error details'])
   })
 
-  test('handles deeply nested path in source location', () => {
+  it('handles deeply nested path in source location', () => {
     const args = [
       '%cLOG%c %cGo to Source: http://localhost:5173/__tsd/open-source?source=%2Fpackages%2Fdevtools-vite%2Fsrc%2Fplugin.ts%3A123%3A45%c \n → ',
       's1',
@@ -183,7 +188,7 @@ describe('stripEnhancedLogPrefix', () => {
       'deep path log',
     ]
     const result = stripEnhancedLogPrefix(args)
-    expect(result).toEqual([
+    expect(result).toStrictEqual([
       'packages/devtools-vite/src/plugin.ts:123:45',
       'deep path log',
     ])
@@ -202,26 +207,26 @@ function createMockReq(url?: string) {
 function createMockRes() {
   return {
     statusCode: 200,
-    setHeader: vi.fn(),
-    write: vi.fn(),
-    end: vi.fn(),
+    setHeader: vi.fn<(name: string, value: string) => void>(),
+    write: vi.fn<(chunk: string) => void>(),
+    end: vi.fn<(chunk?: string) => void>(),
   }
 }
 
 describe('handleDevToolsRequest', () => {
-  let next: ReturnType<typeof vi.fn>
-  let cb: ReturnType<typeof vi.fn>
+  let next: Mock<(err?: unknown) => void>
+  let cb: Mock<(data: any) => void>
 
   beforeEach(() => {
-    next = vi.fn()
-    cb = vi.fn()
+    next = vi.fn<(err?: unknown) => void>()
+    cb = vi.fn<(data: any) => void>()
   })
 
   it('calls next() when url does not include __tsd', () => {
     const req = createMockReq('/some/other/path')
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     expect(next).toHaveBeenCalledTimes(1)
     expect(cb).not.toHaveBeenCalled()
@@ -239,7 +244,7 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq(url)
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     // callback payload
     expect(cb).toHaveBeenCalledTimes(1)
@@ -257,7 +262,7 @@ describe('handleDevToolsRequest', () => {
     // response behavior
     expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'text/html')
     expect(res.write).toHaveBeenCalledWith('<script> window.close(); </script>')
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
 
     // next() is not called for handled route
     expect(next).not.toHaveBeenCalled()
@@ -272,7 +277,7 @@ describe('handleDevToolsRequest', () => {
     )
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     expect(cb.mock.calls[0]?.[0].data.source).toBe(file)
   })
@@ -281,11 +286,11 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq('/__tsd/open-source')
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     expect(cb).not.toHaveBeenCalled()
     expect(res.statusCode).toBe(400)
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
     expect(next).not.toHaveBeenCalled()
   })
 
@@ -294,11 +299,11 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq(`/__tsd/open-source?source=${malformed}`)
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     expect(cb).not.toHaveBeenCalled()
     expect(res.statusCode).toBe(400)
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
     expect(next).not.toHaveBeenCalled()
   })
 
@@ -306,7 +311,7 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq('/__tsd/some-endpoint')
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
 
     // simulate streaming body
     const chunks = [Buffer.from('{"foo":'), Buffer.from('1}')]
@@ -317,7 +322,7 @@ describe('handleDevToolsRequest', () => {
     expect(cb).toHaveBeenCalledTimes(1)
     expect(cb).toHaveBeenCalledWith({ foo: 1 })
     expect(res.write).toHaveBeenCalledWith('OK')
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
 
     // these are not used in this branch
     expect(res.setHeader).not.toHaveBeenCalled()
@@ -328,12 +333,12 @@ describe('handleDevToolsRequest', () => {
     const req = createMockReq('/__tsd/another')
     const res = createMockRes()
 
-    handleDevToolsRequest(req, res as any, next as any, cb as any)
+    handleDevToolsRequest(req, res as any, next, cb)
     req.emit('data', Buffer.from('{ invalid json'))
     req.emit('end')
 
     expect(cb).not.toHaveBeenCalled()
     expect(res.write).toHaveBeenCalledWith('OK')
-    expect(res.end).toHaveBeenCalled()
+    expect(res.end).toHaveBeenCalledWith()
   })
 })

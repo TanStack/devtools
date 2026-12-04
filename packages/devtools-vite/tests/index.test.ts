@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { devtools } from '../src/plugin'
-import type { Plugin } from 'vite'
 import type * as Core from '@tanstack/devtools-bundler-core'
+import type { Plugin } from 'vite'
 
 let capturedOnConsolePipe: ((entries: Array<any>) => void) | undefined
 

@@ -13,7 +13,7 @@ const TITLE_OVERFLOW_ISSUE =
 
 // Track nodes we inject into <head> so we can remove them after each test.
 const injectedNodes: Array<Node> = []
-let originalTitle = ''
+let originalTitle: string
 
 const addMetaDescription = (content: string) => {
   const meta = document.createElement('meta')
@@ -62,7 +62,7 @@ describe('SerpPreviewSection', () => {
     addMetaDescription('A short meta description.')
     addIconLink('https://example.com/favicon.ico')
 
-    const { getByText, getAllByText } = renderSection()
+    const { getByText, getAllByText, queryByText } = renderSection()
 
     // Both preview labels are present.
     expect(getByText('Desktop preview')).toBeInTheDocument()
@@ -76,9 +76,9 @@ describe('SerpPreviewSection', () => {
     ).toBeGreaterThanOrEqual(2)
 
     // No title/description fallbacks should be shown.
-    expect(() => getByText(TITLE_FALLBACK)).toThrow()
-    expect(() => getByText(NO_TITLE_ISSUE)).toThrow()
-    expect(() => getByText(NO_DESCRIPTION_ISSUE)).toThrow()
+    expect(queryByText(TITLE_FALLBACK)).not.toBeInTheDocument()
+    expect(queryByText(NO_TITLE_ISSUE)).not.toBeInTheDocument()
+    expect(queryByText(NO_DESCRIPTION_ISSUE)).not.toBeInTheDocument()
   })
 
   it('truncates a long title and lists a title-length issue', () => {
@@ -87,10 +87,14 @@ describe('SerpPreviewSection', () => {
     addMetaDescription('A short meta description.')
     addIconLink('https://example.com/favicon.ico')
 
-    const { getAllByText, getAllByText: getAll } = renderSection()
+    const {
+      getAllByText,
+      getAllByText: getAll,
+      queryAllByText,
+    } = renderSection()
 
     // The full 80-char title is never rendered verbatim.
-    expect(() => getAllByText(longTitle)).toThrow()
+    expect(queryAllByText(longTitle)).toHaveLength(0)
 
     // The truncated form ends with the ellipsis and is shorter than the source.
     const truncatedNodes = getAll(/A+\.\.\.$/)

@@ -13,7 +13,7 @@ describe('json utils', () => {
       const data = { id: BigInt(9007199254740991) }
       const result = stringifyWithBigInt(data)
       const parsed = JSON.parse(result)
-      expect(parsed.id).toEqual({
+      expect(parsed.id).toStrictEqual({
         __type: 'bigint',
         value: '9007199254740991',
       })
@@ -26,12 +26,12 @@ describe('json utils', () => {
       }
       const result = stringifyWithBigInt(data)
       const parsed = JSON.parse(result)
-      expect(parsed.user.id).toEqual({ __type: 'bigint', value: '123' })
-      expect(parsed.user.balance).toEqual({
+      expect(parsed.user.id).toStrictEqual({ __type: 'bigint', value: '123' })
+      expect(parsed.user.balance).toStrictEqual({
         __type: 'bigint',
         value: '456789',
       })
-      expect(parsed.timestamp).toEqual({
+      expect(parsed.timestamp).toStrictEqual({
         __type: 'bigint',
         value: '1234567890',
       })
@@ -41,7 +41,7 @@ describe('json utils', () => {
       const data = [BigInt(1), BigInt(2), BigInt(3)]
       const result = stringifyWithBigInt(data)
       const parsed = JSON.parse(result)
-      expect(parsed).toEqual([
+      expect(parsed).toStrictEqual([
         { __type: 'bigint', value: '1' },
         { __type: 'bigint', value: '2' },
         { __type: 'bigint', value: '3' },
@@ -59,8 +59,8 @@ describe('json utils', () => {
       }
       const result = stringifyWithBigInt(data)
       const parsed = JSON.parse(result)
-      expect(parsed.bigint).toEqual({ __type: 'bigint', value: '999' })
-      expect(parsed.array[1]).toEqual({ __type: 'bigint', value: '2' })
+      expect(parsed.bigint).toStrictEqual({ __type: 'bigint', value: '999' })
+      expect(parsed.array[1]).toStrictEqual({ __type: 'bigint', value: '2' })
     })
   })
 
@@ -68,14 +68,14 @@ describe('json utils', () => {
     it('should handle regular JSON data', () => {
       const json = JSON.stringify({ name: 'test', count: 42 })
       const result = parseWithBigInt(json)
-      expect(result).toEqual({ name: 'test', count: 42 })
+      expect(result).toStrictEqual({ name: 'test', count: 42 })
     })
 
     it('should restore BigInt from marker object', () => {
       const json = JSON.stringify({ id: { __type: 'bigint', value: '123' } })
       const result = parseWithBigInt(json)
       expect(result.id).toBe(BigInt(123))
-      expect(typeof result.id).toBe('bigint')
+      expect(result.id).toBeTypeOf('bigint')
     })
 
     it('should handle nested BigInt restoration', () => {
@@ -99,7 +99,7 @@ describe('json utils', () => {
         { __type: 'bigint', value: '3' },
       ])
       const result = parseWithBigInt(json)
-      expect(result).toEqual([BigInt(1), BigInt(2), BigInt(3)])
+      expect(result).toStrictEqual([BigInt(1), BigInt(2), BigInt(3)])
     })
 
     it('should not convert objects that look like BigInt markers but are not', () => {
@@ -108,7 +108,7 @@ describe('json utils', () => {
         real: { __type: 'bigint', value: '456' },
       })
       const result = parseWithBigInt(json)
-      expect(result.fake).toEqual({ __type: 'bigint', value: 123 })
+      expect(result.fake).toStrictEqual({ __type: 'bigint', value: 123 })
       expect(result.real).toBe(BigInt(456))
     })
   })

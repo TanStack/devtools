@@ -4,7 +4,7 @@ import { defineDevtoolsConfig, devtools } from './index'
 describe('devtools-rspack entry', () => {
   it('devtools() returns a plugin with an apply method', () => {
     const plugin = devtools({ logging: false })
-    expect(typeof (plugin as any).apply).toBe('function')
+    expect((plugin as any).apply).toBeTypeOf('function')
   })
   it('defineDevtoolsConfig is identity', () => {
     const cfg = { logging: false }

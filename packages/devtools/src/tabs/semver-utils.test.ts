@@ -10,7 +10,7 @@ import {
 describe('parseVersion', () => {
   it('should parse basic semver format', () => {
     const result = parseVersion('1.2.3')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       major: 1,
       minor: 2,
       patch: 3,
@@ -20,7 +20,7 @@ describe('parseVersion', () => {
 
   it('should parse version with v prefix', () => {
     const result = parseVersion('v2.0.1')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       major: 2,
       minor: 0,
       patch: 1,
@@ -30,7 +30,7 @@ describe('parseVersion', () => {
 
   it('should parse version with ^ prefix', () => {
     const result = parseVersion('^3.1.4')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       major: 3,
       minor: 1,
       patch: 4,
@@ -40,7 +40,7 @@ describe('parseVersion', () => {
 
   it('should parse version with ~ prefix', () => {
     const result = parseVersion('~1.5.2')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       major: 1,
       minor: 5,
       patch: 2,
@@ -50,7 +50,7 @@ describe('parseVersion', () => {
 
   it('should handle prerelease versions', () => {
     const result = parseVersion('1.0.0-alpha.1')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       major: 1,
       minor: 0,
       patch: 0,
@@ -60,7 +60,7 @@ describe('parseVersion', () => {
 
   it('should handle build metadata', () => {
     const result = parseVersion('1.0.0+20130313144700')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       major: 1,
       minor: 0,
       patch: 0,
@@ -70,7 +70,7 @@ describe('parseVersion', () => {
 
   it('should handle version with only major.minor', () => {
     const result = parseVersion('2.1')
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       major: 2,
       minor: 1,
       patch: 0,
@@ -167,51 +167,51 @@ describe('satisfiesMaxVersion', () => {
 
 describe('satisfiesVersionRange', () => {
   it('should return satisfied when no range specified', () => {
-    expect(satisfiesVersionRange('1.0.0')).toEqual({ satisfied: true })
+    expect(satisfiesVersionRange('1.0.0')).toStrictEqual({ satisfied: true })
   })
 
   it('should validate minimum version only', () => {
-    expect(satisfiesVersionRange('2.0.0', '1.0.0')).toEqual({
+    expect(satisfiesVersionRange('2.0.0', '1.0.0')).toStrictEqual({
       satisfied: true,
     })
-    expect(satisfiesVersionRange('0.9.0', '1.0.0')).toEqual({
+    expect(satisfiesVersionRange('0.9.0', '1.0.0')).toStrictEqual({
       satisfied: false,
       reason: 'Requires v1.0.0 or higher (current: v0.9.0)',
     })
   })
 
   it('should validate maximum version only', () => {
-    expect(satisfiesVersionRange('1.0.0', undefined, '2.0.0')).toEqual({
+    expect(satisfiesVersionRange('1.0.0', undefined, '2.0.0')).toStrictEqual({
       satisfied: true,
     })
-    expect(satisfiesVersionRange('3.0.0', undefined, '2.0.0')).toEqual({
+    expect(satisfiesVersionRange('3.0.0', undefined, '2.0.0')).toStrictEqual({
       satisfied: false,
       reason: 'Requires v2.0.0 or lower (current: v3.0.0)',
     })
   })
 
   it('should validate both min and max versions', () => {
-    expect(satisfiesVersionRange('1.5.0', '1.0.0', '2.0.0')).toEqual({
+    expect(satisfiesVersionRange('1.5.0', '1.0.0', '2.0.0')).toStrictEqual({
       satisfied: true,
     })
-    expect(satisfiesVersionRange('0.9.0', '1.0.0', '2.0.0')).toEqual({
+    expect(satisfiesVersionRange('0.9.0', '1.0.0', '2.0.0')).toStrictEqual({
       satisfied: false,
       reason: 'Requires v1.0.0 or higher (current: v0.9.0)',
     })
-    expect(satisfiesVersionRange('2.5.0', '1.0.0', '2.0.0')).toEqual({
+    expect(satisfiesVersionRange('2.5.0', '1.0.0', '2.0.0')).toStrictEqual({
       satisfied: false,
       reason: 'Requires v2.0.0 or lower (current: v2.5.0)',
     })
   })
 
   it('should handle version prefixes', () => {
-    expect(satisfiesVersionRange('^1.5.0', '1.0.0', '2.0.0')).toEqual({
+    expect(satisfiesVersionRange('^1.5.0', '1.0.0', '2.0.0')).toStrictEqual({
       satisfied: true,
     })
-    expect(satisfiesVersionRange('~1.5.0', '1.0.0', '2.0.0')).toEqual({
+    expect(satisfiesVersionRange('~1.5.0', '1.0.0', '2.0.0')).toStrictEqual({
       satisfied: true,
     })
-    expect(satisfiesVersionRange('v1.5.0', '1.0.0', '2.0.0')).toEqual({
+    expect(satisfiesVersionRange('v1.5.0', '1.0.0', '2.0.0')).toStrictEqual({
       satisfied: true,
     })
   })
