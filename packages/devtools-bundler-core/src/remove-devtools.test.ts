@@ -6,7 +6,7 @@ const removeEmptySpace = (str: string) => {
 }
 
 describe('remove-devtools', () => {
-  it('it removes devtools if Imported directly', () => {
+  it('removes devtools if Imported directly', () => {
     const output = removeEmptySpace(
       removeDevtools(
         `
@@ -77,7 +77,7 @@ export default function DevtoolsExample() {
     )
   })
 
-  it("it removes devtools if Imported and renamed with 'as' ", () => {
+  it("removes devtools if Imported and renamed with 'as'", () => {
     const output = removeEmptySpace(
       removeDevtools(
         `
@@ -148,7 +148,7 @@ export default function DevtoolsExample() {
     )
   })
 
-  it('it removes devtools if Imported as * then used as a subcomponent ', () => {
+  it('removes devtools if Imported as * then used as a subcomponent', () => {
     const output = removeEmptySpace(
       removeDevtools(
         `
@@ -219,7 +219,7 @@ export default function DevtoolsExample() {
     )
   })
 
-  it('it removes devtools and all possible variations of the plugins', () => {
+  it('removes devtools and all possible variations of the plugins', () => {
     const output = removeEmptySpace(
       removeDevtools(
         ` 
@@ -291,7 +291,7 @@ export default function DevtoolsExample() {
   })
 
   describe('removing plugin imports', () => {
-    it('it removes the plugin import from the import array if multiple import identifiers exist', () => {
+    it('removes the plugin import from the import array if multiple import identifiers exist', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -338,7 +338,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    it("it doesn't remove the whole import if imported with * as", () => {
+    it("doesn't remove the whole import if imported with * as", () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -385,7 +385,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    it('it removes the import completely if nothing is left', () => {
+    it('removes the import completely if nothing is left', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -427,7 +427,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    it('it removes the import when a plugin factory is called directly in the plugins array', () => {
+    it('removes the import when a plugin factory is called directly in the plugins array', () => {
       const output = removeEmptySpace(
         removeDevtools(
           `
@@ -449,7 +449,7 @@ export const App = () => (null)
       )
     })
 
-    it('it removes the import when a plugin identifier is used directly in the plugins array', () => {
+    it('removes the import when a plugin identifier is used directly in the plugins array', () => {
       const output = removeEmptySpace(
         removeDevtools(
           `
@@ -513,7 +513,7 @@ export const App = () => (
       expect(output?.code).toContain('<Widget />')
     })
 
-    it('it removes the import completely even if used as a function instead of jsx', () => {
+    it('removes the import completely even if used as a function instead of jsx', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -555,7 +555,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    it('it removes the import completely even if used as a function inside of render', () => {
+    it('removes the import completely even if used as a function inside of render', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 
@@ -597,7 +597,7 @@ export default function DevtoolsExample() {
       )
     })
 
-    it('it removes the import completely even if used as a reference inside of render', () => {
+    it('removes the import completely even if used as a reference inside of render', () => {
       const output = removeEmptySpace(
         removeDevtools(
           ` 

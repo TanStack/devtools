@@ -1,5 +1,7 @@
 import { tanstackConfig } from '@tanstack/oxlint-config'
+import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
+import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
 
 export default defineConfig({
@@ -25,11 +27,22 @@ export default defineConfig({
   overrides: [
     {
       files: ['**/*.spec.ts*', '**/*.test.ts*', '**/*.test-d.ts*'],
-      jsPlugins: [{ name: 'jest-dom', specifier: 'eslint-plugin-jest-dom' }],
+      jsPlugins: [
+        { name: 'jest-dom', specifier: 'eslint-plugin-jest-dom' },
+        { name: 'testing-library', specifier: 'eslint-plugin-testing-library' },
+      ],
       rules: {
+        ...pluginVitest.configs.recommended.rules,
         ...pluginJestDom.configs['flat/recommended'].rules,
         // `toHaveTextContent` matches substrings, so exact `textContent` checks stay as `toBe`
         'jest-dom/prefer-to-have-text-content': 'off',
+        ...pluginTestingLibrary.configs['flat/dom'].rules,
+        'testing-library/no-debugging-utils': 'error',
+        'testing-library/no-dom-import': 'error',
+        'testing-library/no-manual-cleanup': 'error',
+        'testing-library/no-render-in-lifecycle': 'error',
+        // Tests destructure queries from the render result instead of using `screen`
+        'testing-library/prefer-screen-queries': 'off',
         'vitest/consistent-each-for': [
           'error',
           { describe: 'each', it: 'each' },
