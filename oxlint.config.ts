@@ -35,6 +35,10 @@ export default defineConfig({
         // `toHaveTextContent` matches substrings, so exact `textContent` checks stay as `toBe`
         'jest-dom/prefer-to-have-text-content': 'off',
         ...pluginTestingLibrary.configs['flat/dom'].rules,
+        'testing-library/no-debugging-utils': 'error',
+        'testing-library/no-dom-import': 'error',
+        'testing-library/no-manual-cleanup': 'error',
+        'testing-library/no-render-in-lifecycle': 'error',
         // Tests destructure queries from the render result instead of using `screen`
         'testing-library/prefer-screen-queries': 'off',
         'vitest/consistent-each-for': [
