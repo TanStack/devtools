@@ -30,6 +30,10 @@ export default defineConfig({
           { describe: 'each', it: 'each' },
         ],
         'vitest/consistent-test-filename': 'error',
+        'vitest/consistent-test-it': [
+          'error',
+          { fn: 'it', withinDescribe: 'it' },
+        ],
         'vitest/consistent-vitest-vi': 'error',
         'vitest/hoisted-apis-on-top': 'error',
         'vitest/max-nested-describe': 'error',
