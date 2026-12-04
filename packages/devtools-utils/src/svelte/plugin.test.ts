@@ -20,37 +20,41 @@ describe('createSveltePlugin', () => {
     expect(typeof NoOpPlugin).toBe('function')
   })
 
-  it('Plugin() returns the metadata, the real component, and the forwarded props', () => {
-    const [Plugin] = createSveltePlugin(pluginConfig)
-    const props = { foo: 'bar' }
-    expect(Plugin(props)).toEqual({
-      name: 'My Plugin',
-      id: 'my-plugin',
-      defaultOpen: true,
-      component: FakeComponent,
-      props,
+  describe('Plugin()', () => {
+    it('should return the metadata, the real component, and the forwarded props', () => {
+      const [Plugin] = createSveltePlugin(pluginConfig)
+      const props = { foo: 'bar' }
+      expect(Plugin(props)).toEqual({
+        name: 'My Plugin',
+        id: 'my-plugin',
+        defaultOpen: true,
+        component: FakeComponent,
+        props,
+      })
+    })
+
+    it('should work when no props are supplied', () => {
+      const [Plugin] = createSveltePlugin(pluginConfig)
+      expect(Plugin()).toEqual({
+        name: 'My Plugin',
+        id: 'my-plugin',
+        defaultOpen: true,
+        component: FakeComponent,
+        props: undefined,
+      })
     })
   })
 
-  it('Plugin() works when no props are supplied', () => {
-    const [Plugin] = createSveltePlugin(pluginConfig)
-    expect(Plugin()).toEqual({
-      name: 'My Plugin',
-      id: 'my-plugin',
-      defaultOpen: true,
-      component: FakeComponent,
-      props: undefined,
+  describe('NoOpPlugin()', () => {
+    it('should keep the metadata but swap in a no-op component', () => {
+      const [, NoOpPlugin] = createSveltePlugin(pluginConfig)
+      const noop = NoOpPlugin({ foo: 'bar' })
+      expect(noop.name).toBe('My Plugin')
+      expect(noop.id).toBe('my-plugin')
+      expect(noop.defaultOpen).toBe(true)
+      expect(noop.component).not.toBe(FakeComponent)
+      expect(typeof noop.component).toBe('function')
+      expect(noop.props).toEqual({ foo: 'bar' })
     })
-  })
-
-  it('NoOpPlugin() keeps the metadata but swaps in a no-op component', () => {
-    const [, NoOpPlugin] = createSveltePlugin(pluginConfig)
-    const noop = NoOpPlugin({ foo: 'bar' })
-    expect(noop.name).toBe('My Plugin')
-    expect(noop.id).toBe('my-plugin')
-    expect(noop.defaultOpen).toBe(true)
-    expect(noop.component).not.toBe(FakeComponent)
-    expect(typeof noop.component).toBe('function')
-    expect(noop.props).toEqual({ foo: 'bar' })
   })
 })
