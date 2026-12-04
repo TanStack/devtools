@@ -29,48 +29,52 @@ describe('createSveltePanel', () => {
     expect(typeof NoOpPanel).toBe('function')
   })
 
-  it('Panel constructs the core, mounts it with plugin props, and tears it down', () => {
-    const { Core, construct, coreMount, coreUnmount } = makeCoreClass()
-    const [Panel] = createSveltePanel(Core as any)
+  describe('Panel', () => {
+    it('should construct the core, mount it with plugin props, and tear it down', () => {
+      const { Core, construct, coreMount, coreUnmount } = makeCoreClass()
+      const [Panel] = createSveltePanel(Core as any)
 
-    const props = {
-      theme: 'dark' as const,
-      devtoolsOpen: true,
-    }
-    const component = mountComponent(Panel, {
-      target: document.body,
-      props,
+      const props = {
+        theme: 'dark' as const,
+        devtoolsOpen: true,
+      }
+      const component = mountComponent(Panel, {
+        target: document.body,
+        props,
+      })
+      flushSync()
+
+      expect(construct).toHaveBeenCalledTimes(1)
+      expect(construct).toHaveBeenCalledWith()
+      expect(coreMount).toHaveBeenCalledTimes(1)
+      const call = coreMount.mock.calls[0]!
+      const mountedEl = call[0] as HTMLElement
+      expect(mountedEl).toBeInstanceOf(HTMLElement)
+      expect(mountedEl.parentElement).toBe(document.body)
+      expect(call[1]).toBe(props)
+
+      unmount(component)
+
+      expect(coreUnmount).toHaveBeenCalledTimes(1)
+      expect(mountedEl.parentElement).toBeNull()
     })
-    flushSync()
-
-    expect(construct).toHaveBeenCalledTimes(1)
-    expect(construct).toHaveBeenCalledWith()
-    expect(coreMount).toHaveBeenCalledTimes(1)
-    const call = coreMount.mock.calls[0]!
-    const mountedEl = call[0] as HTMLElement
-    expect(mountedEl).toBeInstanceOf(HTMLElement)
-    expect(mountedEl.parentElement).toBe(document.body)
-    expect(call[1]).toBe(props)
-
-    unmount(component)
-
-    expect(coreUnmount).toHaveBeenCalledTimes(1)
-    expect(mountedEl.parentElement).toBeNull()
   })
 
-  it('NoOpPanel never constructs or mounts the core class', () => {
-    const { Core, construct, coreMount } = makeCoreClass()
-    const [, NoOpPanel] = createSveltePanel(Core as any)
-    const component = mountComponent(NoOpPanel, {
-      target: document.body,
-      props: { theme: 'dark', devtoolsOpen: true },
+  describe('NoOpPanel', () => {
+    it('should never construct or mount the core class', () => {
+      const { Core, construct, coreMount } = makeCoreClass()
+      const [, NoOpPanel] = createSveltePanel(Core as any)
+      const component = mountComponent(NoOpPanel, {
+        target: document.body,
+        props: { theme: 'dark', devtoolsOpen: true },
+      })
+      flushSync()
+
+      expect(construct).not.toHaveBeenCalled()
+      expect(coreMount).not.toHaveBeenCalled()
+
+      unmount(component)
+      expect(document.body.children).toHaveLength(0)
     })
-    flushSync()
-
-    expect(construct).not.toHaveBeenCalled()
-    expect(coreMount).not.toHaveBeenCalled()
-
-    unmount(component)
-    expect(document.body.children).toHaveLength(0)
   })
 })
