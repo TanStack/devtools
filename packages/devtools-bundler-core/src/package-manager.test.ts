@@ -49,21 +49,32 @@ describe('installPackage', () => {
     expect(execFile).not.toHaveBeenCalled()
   })
 
-  it.each([
+  const validNames = [
     '@tanstack/react-query-devtools',
     '@tanstack/react-query@^5.90.1',
     'some-package',
     'some_package.js@1.0.0-beta.1',
-  ])('installs %j', async (name) => {
-    const result = await installPackage(name)
+  ]
 
-    expect(result.success).toBe(true)
-    if (process.platform === 'win32') {
+  it.runIf(process.platform === 'win32').each(validNames)(
+    'installs %j through a shell on Windows',
+    async (name) => {
+      const result = await installPackage(name)
+
+      expect(result.success).toBe(true)
       expect(vi.mocked(exec).mock.calls[0]![0]).toMatch(
         new RegExp(` ${name.replace(/[.^]/g, '\\$&')}$`),
       )
-    } else {
+    },
+  )
+
+  it.skipIf(process.platform === 'win32').each(validNames)(
+    'installs %j without a shell',
+    async (name) => {
+      const result = await installPackage(name)
+
+      expect(result.success).toBe(true)
       expect(vi.mocked(execFile).mock.calls[0]![1]).toContain(name)
-    }
-  })
+    },
+  )
 })

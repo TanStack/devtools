@@ -18,7 +18,7 @@ describe('inject source', () => {
     expect(output).toBeUndefined()
   })
 
-  it("shouldn't augment react fragments if they start with Fragment ", () => {
+  it("shouldn't augment react fragments if they start with Fragment", () => {
     const output = addSourceToJsx(
       `
       export const Route = createFileRoute("/test")({
@@ -29,7 +29,7 @@ describe('inject source', () => {
     )
     expect(output).toBeUndefined()
   })
-  it("shouldn't augment react fragments if they start with React.Fragment ", () => {
+  it("shouldn't augment react fragments if they start with React.Fragment", () => {
     const output = addSourceToJsx(
       `
       export const Route = createFileRoute("/test")({
@@ -246,7 +246,7 @@ function test({...props })  {
   `),
       )
     })
-    it(' props not destructured', () => {
+    it('props not destructured', () => {
       const output = removeEmptySpace(
         addSourceToJsx(
           `
@@ -350,7 +350,7 @@ function test({...props })  {
       )
     })
 
-    it(' props destructured and collected with a different name', () => {
+    it('props destructured and collected with a different name', () => {
       const output = addSourceToJsx(
         `
     function test({ children, ...rest }) {
@@ -362,7 +362,7 @@ function test({...props })  {
       expect(output).toBeUndefined()
     })
 
-    it(' props destructured and collected', () => {
+    it('props destructured and collected', () => {
       const output = removeEmptySpace(
         addSourceToJsx(
           `
@@ -551,7 +551,7 @@ function test({...props })  {
       )
     })
 
-    it(' props destructured and collected with a different name', () => {
+    it('props destructured and collected with a different name', () => {
       const output = addSourceToJsx(
         `
       const ButtonWithProps = function test({ children, ...rest }) {
@@ -563,7 +563,7 @@ function test({...props })  {
       expect(output).toBeUndefined()
     })
 
-    it(' props destructured and collected', () => {
+    it('props destructured and collected', () => {
       const output = removeEmptySpace(
         addSourceToJsx(
           `
