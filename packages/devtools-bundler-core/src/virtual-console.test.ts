@@ -206,7 +206,7 @@ describe('virtual-console', () => {
         name: 'Error',
         message: 'boom',
       })
-      expect(typeof body.entries[0].args[2].stack).toBe('string')
+      expect(body.entries[0].args[2].stack).toBeTypeOf('string')
     } finally {
       restore()
     }
