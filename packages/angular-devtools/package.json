@@ -60,7 +60,9 @@
     "tslib": "^2.3.0"
   },
   "devDependencies": {
+    "@angular/compiler": "^21.2.0",
     "@angular/core": "^21.2.0",
+    "@angular/platform-browser": "^21.2.0",
     "ng-packagr": "^21.2.0",
     "tslib": "^2.3.0",
     "vitest": "^4.1.10"

@@ -120,9 +120,9 @@ export class TanStackDevtools {
       name:
         typeof plugin.name === 'string'
           ? plugin.name
-          : (e, theme) => {
+          : (e, props) => {
               this.renderComponent(plugin.name as Type<any>, e, {
-                theme,
+                ...props,
                 ...(plugin.inputs ?? {}),
               })
             },
