@@ -16,6 +16,7 @@ const config = defineConfig({
     dir: './',
     watch: false,
     environment: 'jsdom',
+    typecheck: { enabled: true },
     setupFiles: ['./tests/test-setup.ts'],
     globals: true,
     // Solid component mounts in tests/theme.test.ts share the same CI-load

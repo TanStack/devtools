@@ -9,6 +9,7 @@ const config = defineConfig({
     dir: './',
     watch: false,
     environment: 'happy-dom',
+    typecheck: { enabled: true },
     setupFiles: ['./tests/test-setup.ts'],
     globals: true,
   },
