@@ -6,7 +6,12 @@ import {
   reconcile,
 } from 'solid-js'
 import { getDefaultActivePlugins } from '../utils/get-default-active-plugins'
-import { flattenTabs, repairLayout, singleGroup } from '../utils/layout-tree'
+import {
+  closeTab,
+  flattenTabs,
+  repairLayout,
+  singleGroup,
+} from '../utils/layout-tree'
 import { tryParseJson } from '../utils/sanitize'
 import {
   TANSTACK_DEVTOOLS_SETTINGS,
@@ -240,6 +245,15 @@ export const DevtoolsProvider = (props: ContextProps) => {
         id,
       }
     })
+
+    // Close the panes of plugins that are gone, the same as closing their tabs,
+    // so the workspace tears them down and the saved layout forgets them.
+    const known = new Set(pluginsWithIds.map((plugin) => plugin.id))
+    const current = store.state.layout
+    const layout = flattenTabs(current)
+      .filter((id) => !known.has(id))
+      .reduce((tree, id) => closeTab(tree, id), current)
+    if (layout !== current) value.replaceLayout(layout)
 
     setStore((draft) => {
       draft.plugins = pluginsWithIds

@@ -134,6 +134,9 @@ const authoredStyleRules = () =>
 const mountWorkbench = (
   plugins: Array<TanStackDevtoolsPlugin>,
   config: Partial<TanStackDevtoolsConfig> = {},
+  onSetPlugins?: (
+    setPlugins: (plugins: Array<TanStackDevtoolsPlugin>) => void,
+  ) => void,
 ) => {
   const host = document.body.appendChild(document.createElement('div'))
   const dispose = render(
@@ -141,6 +144,7 @@ const mountWorkbench = (
       createComponent(DevtoolsProvider, {
         plugins,
         config: { defaultOpen: true, ...config } as TanStackDevtoolsConfig,
+        onSetPlugins,
         get children() {
           return createComponent(PiPProvider, {
             get children() {
@@ -1295,6 +1299,44 @@ describe('workbench', { timeout: 30_000 }, () => {
         (entry) => entry.textContent?.trim() === 'Plugin two',
       ),
     ).toBe(true)
+  })
+
+  it('closes and destroys an open plugin that is removed from the plugin list', () => {
+    let setPlugins!: (plugins: Array<TanStackDevtoolsPlugin>) => void
+    const one = plugin('one')
+    const attachedOnDestroy: Array<boolean> = []
+    one.destroy = (pluginId) => {
+      events.push(`destroy:${pluginId}`)
+      attachedOnDestroy.push(
+        document.querySelector('#plugin-container-one') !== null,
+      )
+    }
+    mountWorkbench([one, plugin('two')], {}, (setter) => {
+      setPlugins = setter
+    })
+    click('Plugin one')
+    click('Plugin two')
+    const paneTwo = document.querySelector('#plugin-container-two')
+    expect(document.querySelector('#plugin-container-one')).not.toBeNull()
+
+    setPlugins([plugin('two')])
+    flush()
+
+    expect(events.filter((event) => event === 'destroy:one')).toHaveLength(1)
+    // Torn down like a closed pane: the plugin can still tidy its own DOM.
+    expect(attachedOnDestroy).toEqual([true])
+    expect(
+      document.querySelector('#plugin-container-one'),
+    ).not.toBeInTheDocument()
+    expect(document.querySelector('[data-testid="plugin-tab-one"]')).toBeNull()
+    expect(
+      flattenTabs(
+        JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout,
+      ),
+    ).toEqual(['two'])
+    // The plugin that stays keeps its pane.
+    expect(document.querySelector('#plugin-container-two')).toBe(paneTwo)
+    expect(events).not.toContain('destroy:two')
   })
 
   it('refuses to open more than MAX_ACTIVE_PLUGINS without destroying any', () => {
