@@ -91,7 +91,15 @@ export default defineConfig({
         'vitest/require-mock-type-parameters': 'error',
         'vitest/require-to-throw-message': 'error',
         'vitest/require-top-level-describe': 'error',
+        'vitest-js/no-conditional-in-test': 'error',
         'vitest-js/prefer-vi-mocked': 'error',
+      },
+    },
+    {
+      files: ['**/*.test-d.ts*'],
+      rules: {
+        // Type tests narrow results with `if` to check the type of each state
+        'vitest-js/no-conditional-in-test': 'off',
       },
     },
   ],
