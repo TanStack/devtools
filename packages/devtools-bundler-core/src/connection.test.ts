@@ -15,6 +15,7 @@ describe('connection singleton', () => {
     })
     expect(getDevtoolsFileId()).toBeNull()
   })
+
   it('round-trips connection and file id', () => {
     setDevtoolsConnection({ port: 5000, host: '0.0.0.0', protocol: 'https' })
     expect(getDevtoolsConnection()).toStrictEqual({

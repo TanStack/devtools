@@ -19,10 +19,12 @@ describe('getStateFromLocalStorage', () => {
   beforeEach(() => {
     localStorage.clear()
   })
+
   it('should return undefined when no data in localStorage', () => {
     const state = getStateFromLocalStorage(undefined)
     expect(state).toBeUndefined()
   })
+
   it('migrates a legacy activePlugins array into a single layout group', () => {
     const mockState = {
       activePlugins: ['plugin1'],
@@ -76,6 +78,7 @@ describe('getStateFromLocalStorage', () => {
       'plugin2',
     ])
   })
+
   it('should filter out inactive plugins', () => {
     const mockState = {
       activePlugins: ['plugin1', 'plugin2'],
@@ -88,6 +91,7 @@ describe('getStateFromLocalStorage', () => {
     const state = getStateFromLocalStorage(plugins)
     expect(flattenTabs(state?.layout ?? null)).toStrictEqual(['plugin1'])
   })
+
   it('should return empty plugin state if all active plugins are invalid', () => {
     const mockState = {
       activePlugins: ['plugin1', 'plugin2'],
@@ -100,6 +104,7 @@ describe('getStateFromLocalStorage', () => {
     const state = getStateFromLocalStorage(plugins)
     expect(flattenTabs(state?.layout ?? null)).toStrictEqual([])
   })
+
   it('should handle invalid JSON in localStorage gracefully', () => {
     localStorage.setItem(TANSTACK_DEVTOOLS_STATE, 'invalid json')
     const state = getStateFromLocalStorage(undefined)
@@ -381,6 +386,7 @@ describe('getExistingStateFromStorage - integration tests', () => {
 
 describe('provider resilience', () => {
   beforeEach(() => localStorage.clear())
+
   afterEach(() => vi.restoreAllMocks())
 
   it('fails loudly for storage reads while tolerating storage quota errors', () => {

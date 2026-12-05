@@ -29,6 +29,7 @@ describe('inject source', () => {
     )
     expect(output).toBeUndefined()
   })
+
   it("shouldn't augment react fragments if they start with React.Fragment", () => {
     const output = addSourceToJsx(
       `
@@ -40,6 +41,7 @@ describe('inject source', () => {
     )
     expect(output).toBeUndefined()
   })
+
   describe('FunctionExpression', () => {
     it('should work with deeply nested custom JSX syntax', () => {
       const output = removeEmptySpace(
@@ -195,6 +197,7 @@ describe('inject source', () => {
       )
     })
   })
+
   describe('function declarations', () => {
     it('should not duplicate the same property if there are nested functions', () => {
       const output = removeEmptySpace(
@@ -221,6 +224,7 @@ describe('inject source', () => {
         `),
       )
     })
+
     it('should apply data-tsd-source from parent props if an external import', () => {
       const output = removeEmptySpace(
         addSourceToJsx(
@@ -246,6 +250,7 @@ function test({...props })  {
   `),
       )
     })
+
     it('props not destructured', () => {
       const output = removeEmptySpace(
         addSourceToJsx(
@@ -446,6 +451,7 @@ function test({...props })  {
       )
     })
   })
+
   describe('variable declared functions', () => {
     it('works with function and props not destructured', () => {
       const output = removeEmptySpace(
@@ -647,6 +653,7 @@ function test({...props })  {
       )
     })
   })
+
   describe('arrow functions', () => {
     it('works with arrow function and props not destructured', () => {
       const output = removeEmptySpace(
