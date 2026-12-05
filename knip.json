@@ -10,7 +10,7 @@
       "ignoreDependencies": ["@angular/core"]
     },
     "packages/devtools-utils": {
-      "ignoreDependencies": ["react", "svelte", "@types/react"],
+      "ignoreDependencies": ["react", "svelte", "@types/react", "vue"],
       "entry": [
         "**/vite.config.solid.ts",
         "**/src/solid/**",
