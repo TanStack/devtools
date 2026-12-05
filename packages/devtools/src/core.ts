@@ -101,10 +101,17 @@ export class TanStackDevtoolsCore {
     this.#state = 'unmounted'
   }
 
+  /**
+   * Update the init options. `plugins` also updates a mounted shell, while
+   * `config` only takes effect if the devtools have not mounted yet.
+   * `eventBusConfig` is read from the constructor only.
+   */
   setConfig(config: Partial<TanStackDevtoolsInit>) {
+    // Merge only the shell settings. Spreading the whole init object would put
+    // `plugins`, `config` and `eventBusConfig` into the persisted settings.
     this.#config = {
       ...this.#config,
-      ...config,
+      ...config.config,
     }
     if (config.plugins) {
       this.#plugins = config.plugins
