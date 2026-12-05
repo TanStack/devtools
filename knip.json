@@ -24,9 +24,6 @@
         "**/src/svelte/**"
       ]
     },
-    "packages/devtools-ui": {
-      "entry": ["**/tests/**/*.ts"]
-    },
     "packages/angular-devtools": {
       "ignoreDependencies": ["tslib"],
       "entry": ["provider/**/*.ts", "src/**/*.ts"]
