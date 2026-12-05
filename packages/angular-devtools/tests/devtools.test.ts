@@ -32,6 +32,17 @@ class Probe {
   }
 }
 
+const onTitleDestroy = vi.fn<() => void>()
+
+@Component({
+  template: '<span data-testid="probe">{{ state }}</span>',
+})
+class TitleProbe extends Probe {
+  ngOnDestroy() {
+    onTitleDestroy()
+  }
+}
+
 function createTarget(id: string) {
   const el = document.createElement('div')
   el.setAttribute('id', id)
@@ -66,6 +77,7 @@ describe('TanStackDevtools', () => {
 
   beforeEach(() => {
     plugins = []
+    onTitleDestroy.mockClear()
     vi.spyOn(TanStackDevtoolsCore.prototype, 'setConfig').mockImplementation(
       (init) => {
         plugins = init.plugins ?? []
@@ -163,5 +175,66 @@ describe('TanStackDevtools', () => {
       devtoolsOpen: true,
       label: 'custom',
     })
+  })
+
+  it('should update the title component in place when the title is rendered again into the same container', async () => {
+    await renderDevtools([{ id: 'probe', name: TitleProbe, render: Probe }])
+
+    const target = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+
+    name(target, { theme: 'dark', devtoolsOpen: false })
+    const probe = target.querySelector('[data-testid="probe"]')
+
+    name(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onTitleDestroy).not.toHaveBeenCalled()
+    expect(target.querySelector('[data-testid="probe"]')).toBe(probe)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should destroy the previous title component when the title is rendered into a new container with the same id', async () => {
+    await renderDevtools([{ id: 'probe', name: TitleProbe, render: Probe }])
+
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+
+    const firstTarget = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    name(firstTarget, { theme: 'dark', devtoolsOpen: true })
+    firstTarget.remove()
+
+    expect(onTitleDestroy).not.toHaveBeenCalled()
+
+    const secondTarget = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    name(secondTarget, { theme: 'dark', devtoolsOpen: false })
+
+    expect(onTitleDestroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should replace the title component by container id when the plugin has no id', async () => {
+    await renderDevtools([{ name: TitleProbe, render: Probe }])
+
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+
+    const firstTarget = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-generated`)
+    name(firstTarget, { theme: 'dark', devtoolsOpen: true })
+    firstTarget.remove()
+
+    const secondTarget = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-generated`)
+    name(secondTarget, { theme: 'dark', devtoolsOpen: false })
+
+    expect(onTitleDestroy).toHaveBeenCalledTimes(1)
   })
 })
