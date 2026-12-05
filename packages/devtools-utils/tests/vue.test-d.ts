@@ -71,6 +71,20 @@ describe('createVuePlugin', () => {
     }>()
   })
 
+  it('should infer the event listeners from the emits of a component options object', () => {
+    const Component = {
+      props: { extra: { type: String, required: true as const } },
+      emits: { change: (_value: string) => true },
+      render: () => null,
+    }
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{
+      extra: string
+      onChange?: ((_value: string) => any) | undefined
+    }>()
+  })
+
   it('should keep each member of a union of props', () => {
     const Component: FunctionalComponent<
       { kind: 'a'; a: string } | { kind: 'b'; b: number }

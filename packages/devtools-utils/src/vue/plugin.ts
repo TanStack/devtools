@@ -4,6 +4,8 @@ import type {
   AllowedComponentProps,
   Component,
   ComponentCustomProps,
+  EmitsOptions,
+  EmitsToProps,
   ExtractDefaultPropTypes,
   ExtractPropTypes,
   VNodeProps,
@@ -19,15 +21,18 @@ type VueComponentProps<TComponent> = TComponent extends new (...args: any) => {
   ? WithoutVNodeProps<TProps>
   : TComponent extends (props: infer TProps, ...args: any) => any
     ? TProps
-    : TComponent extends { props: infer TPropsOptions }
-      ? TPropsOptions extends ReadonlyArray<infer TKey extends string>
-        ? { [TPropKey in TKey]?: any }
-        : Omit<
-            ExtractPropTypes<TPropsOptions>,
-            keyof ExtractDefaultPropTypes<TPropsOptions>
-          > &
-            Partial<ExtractDefaultPropTypes<TPropsOptions>>
-      : {}
+    : (TComponent extends { props: infer TPropsOptions }
+        ? TPropsOptions extends ReadonlyArray<infer TKey extends string>
+          ? { [TPropKey in TKey]?: any }
+          : Omit<
+              ExtractPropTypes<TPropsOptions>,
+              keyof ExtractDefaultPropTypes<TPropsOptions>
+            > &
+              Partial<ExtractDefaultPropTypes<TPropsOptions>>
+        : {}) &
+        (TComponent extends { emits: infer TEmits extends EmitsOptions }
+          ? EmitsToProps<TEmits>
+          : {})
 
 type WithoutVNodeProps<TProps> = TProps extends unknown
   ? {
