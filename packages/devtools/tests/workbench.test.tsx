@@ -1537,6 +1537,9 @@ describe('workbench', { timeout: 30_000 }, () => {
   })
 
   it('stays closed while Escape, the open hotkey, repeats after closing the panel', () => {
+    const emit = vi.spyOn(devtoolsEventClient, 'emit')
+    const toggles = () =>
+      emit.mock.calls.filter(([name]) => name === 'trigger-toggled')
     mountWorkbench([plugin('one')], { openHotkey: 'Escape' })
     const panel = document.querySelector(
       '[data-testid="tanstack-devtools-panel"]',
@@ -1549,11 +1552,11 @@ describe('workbench', { timeout: 30_000 }, () => {
       flush()
     }
 
-    keydown(false)
-    keydown(true)
-    keydown(true)
-
-    expect(panel).toHaveAttribute('data-open', 'false')
+    for (const repeat of [false, true, true]) {
+      keydown(repeat)
+      expect(panel).toHaveAttribute('data-open', 'false')
+    }
+    expect(toggles()).toHaveLength(1)
   })
 
   it('gives three active plugins equal shares and a draggable gutter between each', () => {

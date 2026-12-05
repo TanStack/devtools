@@ -200,7 +200,11 @@ function DevtoolsShell() {
   createHotkeys(() => [
     {
       hotkey: settings().openHotkey,
-      callback: toggleOpen,
+      // `requireReset` lets a repeat through when this hotkey hasn't fired yet
+      // in the press, as when Escape closed the panel through the hotkey below.
+      callback: (event) => {
+        if (!event.repeat) toggleOpen()
+      },
       options: {
         // Set to Escape, it leaves closing to the Escape hotkey below, so a
         // press toggles once.
