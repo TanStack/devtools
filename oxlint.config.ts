@@ -28,6 +28,7 @@ export default defineConfig({
     {
       files: ['**/*.spec.ts*', '**/*.test.ts*', '**/*.test-d.ts*'],
       jsPlugins: [
+        { name: 'vitest-js', specifier: '@vitest/eslint-plugin' },
         { name: 'jest-dom', specifier: 'eslint-plugin-jest-dom' },
         { name: 'testing-library', specifier: 'eslint-plugin-testing-library' },
       ],
@@ -90,6 +91,7 @@ export default defineConfig({
         'vitest/require-mock-type-parameters': 'error',
         'vitest/require-to-throw-message': 'error',
         'vitest/require-top-level-describe': 'error',
+        'vitest-js/prefer-vi-mocked': 'error',
       },
     },
   ],
