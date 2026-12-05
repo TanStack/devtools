@@ -4,7 +4,7 @@ import { tryParseJson } from './sanitize'
 describe('tryParseJson', () => {
   it('should parse a valid JSON string into an object', () => {
     const result = tryParseJson<{ foo: string }>('{"foo":"bar"}')
-    expect(result).toEqual({ foo: 'bar' })
+    expect(result).toStrictEqual({ foo: 'bar' })
   })
 
   it('should return undefined for null', () => {
@@ -21,6 +21,6 @@ describe('tryParseJson', () => {
 
   it('should parse a valid JSON array', () => {
     const result = tryParseJson<Array<number>>('[1,2,3]')
-    expect(result).toEqual([1, 2, 3])
+    expect(result).toStrictEqual([1, 2, 3])
   })
 })

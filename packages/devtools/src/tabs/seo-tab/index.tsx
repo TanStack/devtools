@@ -1,12 +1,12 @@
-import { Show, createSignal } from 'solid-js'
 import { MainPanel } from '@tanstack/devtools-ui'
-import { createStyles } from '../../styles/use-styles'
+import { Show, createSignal } from 'solid-js'
 import {
   WorkbenchSecondaryTab,
   WorkbenchSecondaryTabs,
 } from '../../components/workbench-secondary-tabs'
-import { SocialPreviewsSection } from './social-previews'
+import { createStyles } from '../../styles/use-styles'
 import { SerpPreviewSection } from './serp-preview'
+import { SocialPreviewsSection } from './social-previews'
 
 type SeoSubView = 'social-previews' | 'serp-preview'
 

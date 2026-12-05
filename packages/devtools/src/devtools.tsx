@@ -1,3 +1,7 @@
+import { Portal } from '@solidjs/web'
+import { devtoolsEventClient } from '@tanstack/devtools-client'
+import { ThemeContextProvider } from '@tanstack/devtools-ui'
+import { HotkeysProvider, createHotkeys } from '@tanstack/solid-hotkeys'
 import {
   Show,
   createEffect,
@@ -5,10 +9,14 @@ import {
   createSignal,
   onCleanup,
 } from 'solid-js'
-import { Portal } from '@solidjs/web'
-import { HotkeysProvider, createHotkeys } from '@tanstack/solid-hotkeys'
-import { ThemeContextProvider } from '@tanstack/devtools-ui'
-import { devtoolsEventClient } from '@tanstack/devtools-client'
+import { ContentPanel } from './components/content-panel'
+import { MainPanel } from './components/main-panel'
+import { PluginsStrip } from './components/plugins-strip'
+import { SourceInspector } from './components/source-inspector'
+import { TabContent } from './components/tab-content'
+import { Trigger } from './components/trigger'
+import { WorkbenchHeader } from './components/workbench-header'
+import { createPiPWindow } from './context/pip-context'
 import {
   createCollapsed,
   createDevtoolsSettings,
@@ -19,20 +27,12 @@ import {
 } from './context/use-devtools-context'
 import { createDisableTabbing } from './hooks/use-disable-tabbing'
 import { createModalHost } from './hooks/use-modal-host'
-import { TANSTACK_DEVTOOLS } from './utils/storage'
-import { Trigger } from './components/trigger'
-import { MainPanel } from './components/main-panel'
-import { ContentPanel } from './components/content-panel'
-import { TabContent } from './components/tab-content'
-import { createPiPWindow } from './context/pip-context'
-import { SourceInspector } from './components/source-inspector'
-import { WorkbenchHeader } from './components/workbench-header'
-import { PluginsStrip } from './components/plugins-strip'
 import {
   DEVTOOLS_HOTKEY_SCOPE,
   OPEN_HOTKEY_NAME,
   PANEL_CLOSE_THRESHOLD,
 } from './utils/constants'
+import { TANSTACK_DEVTOOLS } from './utils/storage'
 
 const themeDocumentOwners = new WeakMap<Document, Map<symbol, string>>()
 const previousThemeAttributes = new WeakMap<Document, string | null>()
@@ -125,7 +125,7 @@ function DevtoolsShell() {
   onCleanup(
     devtoolsEventClient.on('trigger-toggled', (event) => {
       if (pip().pipWindow) return
-      const payload = event.payload as unknown as { isOpen: boolean }
+      const payload = event.payload
       if (payload.isOpen !== isOpen()) {
         setIsOpen(payload.isOpen)
         setPersistOpen(payload.isOpen)

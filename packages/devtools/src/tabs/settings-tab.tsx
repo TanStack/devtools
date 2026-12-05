@@ -1,4 +1,3 @@
-import { Show } from 'solid-js'
 import {
   Checkbox,
   Input,
@@ -15,6 +14,7 @@ import {
   Link,
   SettingsCog,
 } from '@tanstack/devtools-ui/icons'
+import { Show } from 'solid-js'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 import { createStyles } from '../styles/use-styles'
 import { HeldModifiersConfig, OpenHotkeyConfig } from './hotkey-config'

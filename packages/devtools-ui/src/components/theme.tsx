@@ -5,8 +5,8 @@ import {
   onSettled,
 } from 'solid-js'
 import { ensureDevtoolsStyles } from '../styles/semantic-theme'
-import type { Accessor } from 'solid-js'
 import type { JSX } from '@solidjs/web'
+import type { Accessor } from 'solid-js'
 
 export type TanStackDevtoolsTheme = 'light' | 'dark'
 

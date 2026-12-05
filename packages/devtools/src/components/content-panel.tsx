@@ -1,11 +1,11 @@
-import { createSignal } from 'solid-js'
 import { createHotkeys } from '@tanstack/solid-hotkeys'
+import { createSignal } from 'solid-js'
+import { createPiPWindow } from '../context/pip-context'
 import {
   createDevtoolsSettings,
   createHeight,
 } from '../context/use-devtools-context'
 import { createStyles } from '../styles/use-styles'
-import { createPiPWindow } from '../context/pip-context'
 import {
   PANEL_CLOSE_THRESHOLD,
   PANEL_MAX_VIEWPORT_RATIO,

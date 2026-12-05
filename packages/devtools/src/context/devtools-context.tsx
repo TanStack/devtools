@@ -1,15 +1,15 @@
 import {
+  MODIFIER_ALIASES,
+  normalizeKeyName,
+  validateHotkey,
+} from '@tanstack/hotkeys'
+import {
   createComponent,
   createContext,
   createEffect,
   createStore,
   reconcile,
 } from 'solid-js'
-import {
-  MODIFIER_ALIASES,
-  normalizeKeyName,
-  validateHotkey,
-} from '@tanstack/hotkeys'
 import { getDefaultActivePlugins } from '../utils/get-default-active-plugins'
 import { flattenTabs, repairLayout, singleGroup } from '../utils/layout-tree'
 import { tryParseJson } from '../utils/sanitize'
@@ -20,9 +20,9 @@ import {
   setStorageItem,
 } from '../utils/storage'
 import { initialState } from './devtools-store'
-import type { DevtoolsStore, TanStackDevtoolsTheme } from './devtools-store'
-import type { Hotkey, ResolvableModifier } from '@tanstack/hotkeys'
 import type { JSX } from '@solidjs/web'
+import type { Hotkey, ResolvableModifier } from '@tanstack/hotkeys'
+import type { DevtoolsStore, TanStackDevtoolsTheme } from './devtools-store'
 
 export interface TanStackDevtoolsPluginProps {
   theme: TanStackDevtoolsTheme

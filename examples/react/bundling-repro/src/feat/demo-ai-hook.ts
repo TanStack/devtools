@@ -1,12 +1,11 @@
+import { clientTools } from '@tanstack/ai-client'
 import {
   fetchServerSentEvents,
   useChat,
   createChatClientOptions,
 } from '@tanstack/ai-react'
-import type { InferChatMessages } from '@tanstack/ai-react'
-import { clientTools } from '@tanstack/ai-client'
-
 import { recommendGuitarToolDef } from '@/feat/demo-guitar-tools'
+import type { InferChatMessages } from '@tanstack/ai-react'
 
 const recommendGuitarToolClient = recommendGuitarToolDef.client(({ id }) => ({
   id: +id,

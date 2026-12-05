@@ -71,10 +71,10 @@ interface DevtoolsPanelProps {
 Import from the framework subpath:
 
 ```ts
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/react'
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/vue'
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/solid'
 import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/preact'
+import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/react'
+import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/solid'
+import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/vue'
 ```
 
 ## Primary Example (React)

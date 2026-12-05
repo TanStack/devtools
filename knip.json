@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "ignoreDependencies": ["@faker-js/faker"],
+  "ignoreDependencies": ["@faker-js/faker", "eslint-plugin-unused-imports"],
   "ignoreWorkspaces": ["examples/**", "e2e/**"],
   "workspaces": {
     ".": {
@@ -10,7 +10,7 @@
       "ignoreDependencies": ["@angular/core"]
     },
     "packages/devtools-utils": {
-      "ignoreDependencies": ["react", "svelte", "@types/react"],
+      "ignoreDependencies": ["react", "svelte", "@types/react", "vue"],
       "entry": [
         "**/vite.config.solid.ts",
         "**/src/solid/**",
@@ -23,9 +23,6 @@
         "**/vite.config.svelte.ts",
         "**/src/svelte/**"
       ]
-    },
-    "packages/devtools-ui": {
-      "entry": ["**/tests/**/*.ts"]
     },
     "packages/angular-devtools": {
       "ignoreDependencies": ["tslib"],

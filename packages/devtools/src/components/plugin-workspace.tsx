@@ -1,3 +1,6 @@
+import { Portal } from '@solidjs/web'
+import { PackageIcon, X } from '@tanstack/devtools-ui/icons'
+import { createHotkeys } from '@tanstack/solid-hotkeys'
 import {
   For,
   Show,
@@ -7,18 +10,13 @@ import {
   flush,
   onCleanup,
 } from 'solid-js'
-import { Portal } from '@solidjs/web'
-import { createHotkeys } from '@tanstack/solid-hotkeys'
-import { PackageIcon, X } from '@tanstack/devtools-ui/icons'
-import { createSortable } from '../utils/create-sortable'
+import { PLUGIN_CONTAINER_ID } from '../constants'
 import {
   createPlugins,
   createStripDrag,
   createTheme,
 } from '../context/use-devtools-context'
 import { createStyles } from '../styles/use-styles'
-import { PLUGIN_CONTAINER_ID } from '../constants'
-import { TANSTACK_DEVTOOLS } from '../utils/storage'
 import {
   MAX_ACTIVE_PLUGINS,
   MIN_PANE_SIZE,
@@ -27,6 +25,7 @@ import {
   PLUGIN_GROUP_TAB_HEIGHT,
   PLUGIN_SPLITTER_SIZE,
 } from '../utils/constants'
+import { createSortable } from '../utils/create-sortable'
 import {
   activateTab,
   allGroups,
@@ -45,8 +44,9 @@ import {
   stackInto,
   zoneAt,
 } from '../utils/layout-tree'
-import type { DropZone, Rect, SplitterHandle } from '../utils/layout-tree'
+import { TANSTACK_DEVTOOLS } from '../utils/storage'
 import type { Hotkey } from '@tanstack/solid-hotkeys'
+import type { DropZone, Rect, SplitterHandle } from '../utils/layout-tree'
 
 type Box = { w: number; h: number }
 

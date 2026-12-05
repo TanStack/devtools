@@ -56,12 +56,12 @@
   ],
   "scripts": {
     "clean": "premove ./build ./dist",
-    "lint:fix": "eslint ./src --fix",
-    "test:eslint": "eslint ./src",
+    "lint:fix": "oxlint ./src --fix",
+    "test:oxlint": "oxlint ./src",
     "test:lib": "vitest",
     "test:lib:dev": "pnpm test:lib --watch",
     "test:types": "tsc",
-    "test:assets": "pnpm build && node ./scripts/check-font-assets.mjs",
+    "test:assets": "node ./scripts/check-font-assets.mjs",
     "test:build": "pnpm test:assets && publint --strict",
     "build": "vite build"
   },

@@ -1,7 +1,6 @@
-import { createEffect, createSignal } from 'solid-js'
 import { render } from '@solidjs/web'
 import { JsonTree, ThemeContextProvider } from '@tanstack/devtools-ui'
-
+import { createEffect, createSignal } from 'solid-js'
 import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
 
 import './index.css'

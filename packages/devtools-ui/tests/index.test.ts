@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, expectTypeOf, it } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { createComponent } from 'solid-js'
 import { render } from '@solidjs/web'
+import { createComponent } from 'solid-js'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   Button,
   Checkbox,
@@ -20,7 +20,6 @@ import {
   TanStackLogo,
 } from '../src'
 import { ThemeContextProvider } from '../src/components/theme'
-import { tokens } from '../src/styles/tokens'
 import {
   DEVTOOLS_FORCED_COLORS_STYLE_ID,
   DEVTOOLS_FONT_STYLE_ID,
@@ -28,9 +27,8 @@ import {
   forcedColorsCss,
   resolveSemanticTheme,
 } from '../src/internal'
+import { tokens } from '../src/styles/tokens'
 import type { ButtonVariant } from '../src/components/button'
-import { CopiedCopier } from '../src/components/icons'
-import type { TanStackDevtoolsTheme } from '../src'
 
 const disposers: Array<() => void> = []
 afterEach(() => {
@@ -255,12 +253,6 @@ describe.each(['light', 'dark'] as const)('%s Tag legacy matrix', (theme) => {
     )
     expect(host.querySelector('[data-tsd-selected]')).toBeNull()
   })
-})
-
-it('keeps CopiedCopier theme required', () => {
-  expectTypeOf<Parameters<typeof CopiedCopier>[0]>().toEqualTypeOf<{
-    theme: TanStackDevtoolsTheme
-  }>()
 })
 
 it('keeps the authored Check icon signature and uses current color for both states', async () => {

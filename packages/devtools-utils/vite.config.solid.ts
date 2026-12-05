@@ -1,6 +1,6 @@
-import { defineConfig, mergeConfig } from 'vitest/config'
-import { tanstackViteConfig } from '@tanstack/vite-config'
 import solid from '@solidjs/vite-plugin'
+import { tanstackViteConfig } from '@tanstack/vite-config'
+import { defineConfig, mergeConfig } from 'vitest/config'
 import packageJson from './package.json'
 import tsconfig from './tsconfig.solid.json'
 

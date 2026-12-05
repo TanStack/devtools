@@ -1,10 +1,10 @@
-import { createComponent } from 'solid-js'
 import { render } from '@solidjs/web'
+import { createComponent } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import DevTools from '../src/devtools'
-import { TanStackDevtoolsCore } from '../src/core'
 import { DevtoolsProvider } from '../src/context/devtools-context'
 import { PiPProvider } from '../src/context/pip-context'
+import { TanStackDevtoolsCore } from '../src/core'
+import DevTools from '../src/devtools'
 import * as mountImpl from '../src/mount-impl'
 import type { TanStackDevtoolsConfig } from '../src/context/devtools-context'
 

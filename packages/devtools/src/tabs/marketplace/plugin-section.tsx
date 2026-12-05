@@ -1,6 +1,6 @@
-import { For, Show, createSignal } from 'solid-js'
-import { createHotkeys } from '@tanstack/solid-hotkeys'
 import { ChevronDownIcon } from '@tanstack/devtools-ui'
+import { createHotkeys } from '@tanstack/solid-hotkeys'
+import { For, Show, createSignal } from 'solid-js'
 import { createStyles } from '../../styles/use-styles'
 import { PluginCardComponent } from './plugin-card'
 import type { Accessor } from 'solid-js'

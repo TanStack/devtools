@@ -1,8 +1,7 @@
-import { createEffect, createMemo, createSignal, createStore } from 'solid-js'
-import { createElementSize } from '@solid-primitives/resize-observer'
 import { createEventListener } from '@solid-primitives/event-listener'
+import { createElementSize } from '@solid-primitives/resize-observer'
 import { createHeldKeys, resolveModifier } from '@tanstack/solid-hotkeys'
-
+import { createEffect, createMemo, createSignal, createStore } from 'solid-js'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 
 export const SourceInspector = () => {

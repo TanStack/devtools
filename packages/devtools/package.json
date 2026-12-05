@@ -55,8 +55,8 @@
   ],
   "scripts": {
     "clean": "premove ./build ./dist",
-    "lint:fix": "eslint ./src --fix",
-    "test:eslint": "eslint ./src",
+    "lint:fix": "oxlint ./src --fix",
+    "test:oxlint": "oxlint ./src",
     "test:lib": "vitest",
     "test:lib:dev": "pnpm test:lib --watch",
     "test:types": "tsc",
@@ -67,7 +67,7 @@
     "@neodrag/core": "3.0.0-next.11",
     "@tanstack/devtools-client": "workspace:*",
     "@tanstack/devtools-event-bus": "workspace:*",
-    "@tanstack/hotkeys": "^0.39.0",
+    "@tanstack/hotkeys": "^0.44.0",
     "clsx": "^2.1.1",
     "goober": "^2.1.16"
   },
@@ -80,7 +80,7 @@
     "@solidjs/vite-plugin": "^3.0.0",
     "@solidjs/web": "^2.0.0",
     "@tanstack/devtools-ui": "workspace:*",
-    "@tanstack/solid-hotkeys": "^0.28.1",
+    "@tanstack/solid-hotkeys": "^0.31.0",
     "solid-js": "^2.0.0",
     "tsup": "^8.5.0",
     "tsup-preset-solid": "^2.2.0"

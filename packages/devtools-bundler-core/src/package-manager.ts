@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { devtoolsEventClient } from '@tanstack/devtools-client'
 import chalk from 'chalk'
-import { readPackageJson, tryParseJson } from './utils'
 import { injectPluginIntoFile } from './inject-plugin'
+import { readPackageJson, tryParseJson } from './utils'
 import type { OutdatedDeps } from '@tanstack/devtools-client'
 
 /**

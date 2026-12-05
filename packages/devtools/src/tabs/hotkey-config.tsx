@@ -1,11 +1,10 @@
-import { For, Show, createSignal } from 'solid-js'
+import { Button } from '@tanstack/devtools-ui'
 import {
   createFormatForDisplay,
   createHotkeyRecorder,
   resolveModifier,
 } from '@tanstack/solid-hotkeys'
-import { Button } from '@tanstack/devtools-ui'
-
+import { For, Show, createSignal } from 'solid-js'
 import { createPiPWindow } from '../context/pip-context'
 import { createStyles } from '../styles/use-styles'
 import { OPEN_HOTKEY_NAME } from '../utils/constants'

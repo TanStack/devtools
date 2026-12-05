@@ -1,6 +1,6 @@
 import { Cogs, PiP, X } from '@tanstack/devtools-ui/icons'
-import { createDevtoolsState } from '../context/use-devtools-context'
 import { createPiPWindow } from '../context/pip-context'
+import { createDevtoolsState } from '../context/use-devtools-context'
 import {
   createStyles,
   ensureWorkbenchGeometryStyles,

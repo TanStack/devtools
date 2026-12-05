@@ -1,5 +1,4 @@
 import { useState } from 'react'
-
 import { createCounter } from './counter'
 
 const counterInstance = createCounter()

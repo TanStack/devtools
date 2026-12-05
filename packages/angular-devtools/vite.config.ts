@@ -1,5 +1,5 @@
-import { defineConfig, mergeConfig } from 'vitest/config'
 import { tanstackViteConfig } from '@tanstack/vite-config'
+import { defineConfig, mergeConfig } from 'vitest/config'
 import packageJson from './package.json'
 
 const config = defineConfig({
@@ -12,6 +12,7 @@ const config = defineConfig({
     dir: './tests',
     watch: false,
     environment: 'jsdom',
+    typecheck: { enabled: true },
     globals: true,
   },
 })

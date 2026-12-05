@@ -1,10 +1,10 @@
 import { render } from '@solidjs/web'
-import { afterEach, describe, expect, it } from 'vitest'
 import { ThemeContextProvider } from '@tanstack/devtools-ui'
 import { resolveSemanticTheme } from '@tanstack/devtools-ui/internal'
-import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
+import { afterEach, describe, expect, it } from 'vitest'
 import { DevtoolsProvider } from '../src/context/devtools-context'
 import { SeoTab } from '../src/tabs/seo-tab'
+import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
 import type { TanStackDevtoolsConfig } from '../src/context/devtools-context'
 
 const disposers: Array<() => void> = []

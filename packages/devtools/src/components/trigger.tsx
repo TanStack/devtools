@@ -1,3 +1,5 @@
+import { createFormatForDisplay, createHotkeys } from '@tanstack/solid-hotkeys'
+import clsx from 'clsx'
 import {
   Show,
   createEffect,
@@ -6,8 +8,6 @@ import {
   flush,
   onCleanup,
 } from 'solid-js'
-import clsx from 'clsx'
-import { createFormatForDisplay, createHotkeys } from '@tanstack/solid-hotkeys'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 import { createStyles } from '../styles/use-styles'
 import {
@@ -19,12 +19,12 @@ import {
 } from '../utils/constants'
 import { nativeListener } from '../utils/native-listener'
 import { TanStackTriggerMark } from './tanstack-trigger-mark'
+import type { Accessor } from 'solid-js'
 import type {
   TriggerCoords,
   TriggerCorner,
   TriggerEdge,
 } from '../context/devtools-store'
-import type { Accessor } from 'solid-js'
 
 // --- Throw physics (pure, unit-tested in trigger.test.tsx) ---
 const FRICTION = 0.95 // velocity retained each frame
