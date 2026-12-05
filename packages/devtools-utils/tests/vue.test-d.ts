@@ -37,10 +37,8 @@ describe('createVuePlugin', () => {
     })
     const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
 
-    expectTypeOf(Plugin).parameter(0).branded.toEqualTypeOf<{ extra: string }>()
-    expectTypeOf(NoOpPlugin)
-      .parameter(0)
-      .branded.toEqualTypeOf<{ extra: string }>()
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
+    expectTypeOf(NoOpPlugin).parameter(0).toEqualTypeOf<{ extra: string }>()
   })
 
   it('should infer the plugin props from the setup function of the component', () => {
@@ -51,6 +49,51 @@ describe('createVuePlugin', () => {
 
     expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
     expectTypeOf(NoOpPlugin).parameter(0).toEqualTypeOf<{ extra: string }>()
+  })
+
+  it('should make props with a default value optional', () => {
+    const Component = defineComponent({
+      props: {
+        extra: { type: String, required: true },
+        count: { type: Number, default: 0 },
+        enabled: Boolean,
+      },
+      setup: (props) => () => props.extra,
+    })
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{
+      extra: string
+      count?: number
+      enabled?: boolean
+    }>()
+  })
+
+  it('should make the props passed by the devtools optional', () => {
+    const Component = defineComponent<
+      TanStackDevtoolsPluginProps & { extra: string }
+    >((props) => () => props.extra)
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{
+      theme?: TanStackDevtoolsPluginProps['theme']
+      devtoolsOpen?: boolean
+      extra: string
+    }>()
+  })
+
+  it('should infer the plugin props from the devtools props of a panel', () => {
+    const [Panel] = createVuePanel(CoreClass)
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Panel)
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{
+      theme?: TanStackDevtoolsPluginProps['theme']
+      devtoolsOpen?: boolean
+      extra: string
+    }>()
+    expectTypeOf(NoOpPlugin)
+      .parameter(0)
+      .toEqualTypeOf<Parameters<typeof Plugin>[0]>()
   })
 
   it('should accept a component typed like a `.vue` file', () => {
