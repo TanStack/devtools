@@ -1566,6 +1566,9 @@ importers:
       '@tanstack/devtools-event-bus':
         specifier: workspace:*
         version: link:../event-bus
+      '@tanstack/hotkeys':
+        specifier: ^0.44.0
+        version: 0.44.0
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -1579,9 +1582,6 @@ importers:
       '@solid-primitives/event-listener':
         specifier: ^3.0.0
         version: 3.0.0(@solidjs/web@2.0.0(solid-js@2.0.0))(solid-js@2.0.0)
-      '@solid-primitives/keyboard':
-        specifier: ^2.0.0
-        version: 2.0.0(@solidjs/web@2.0.0(solid-js@2.0.0))(solid-js@2.0.0)
       '@solid-primitives/resize-observer':
         specifier: ^4.0.0
         version: 4.0.0(@solidjs/web@2.0.0(solid-js@2.0.0))(solid-js@2.0.0)
@@ -1600,6 +1600,9 @@ importers:
       '@tanstack/devtools-ui':
         specifier: workspace:*
         version: link:../devtools-ui
+      '@tanstack/solid-hotkeys':
+        specifier: ^0.31.0
+        version: 0.31.0(solid-js@2.0.0)
       solid-js:
         specifier: ^2.0.0
         version: 2.0.0
@@ -5384,12 +5387,6 @@ packages:
     peerDependencies:
       solid-js: ^1.6.12
 
-  '@solid-primitives/keyboard@2.0.0':
-    resolution: {integrity: sha512-ZDYb84vkDQxBsFf15gddBAssQVblAHHTlCDeo1o5G/sBGXL8sHT+rqQwg0w6KPa6CMxHl1sy2qFRtzng4FQ01g==}
-    peerDependencies:
-      '@solidjs/web': ^2.0.0
-      solid-js: ^2.0.0
-
   '@solid-primitives/media@2.3.5':
     resolution: {integrity: sha512-LX9fB5WDaK87FMDtUB1qokBOfT2et9Uobv/zZaKLH9caFSz4+P70MBKEIBHcZQy+9MV5M2XvGYLTbLskjkzMjA==}
     peerDependencies:
@@ -5806,6 +5803,10 @@ packages:
     resolution: {integrity: sha512-DR9t6lfLVdrjgCwpglrR9DR7Ok8/HlXjcOE+goWXF3zyuLUO/ug7vMbSFxTqrQTtbRghJfyhmIZ0S6LhPIy44w==}
     engines: {node: '>=20.19'}
 
+  '@tanstack/hotkeys@0.44.0':
+    resolution: {integrity: sha512-ckyr+6EcPXeo/qWn5pU5V0IK5Oq1b7AFp52NVtnOXEmfnyImcQTdZnUWRJPPv+EDE+H3LiH7D9F/NKT8dVjACQ==}
+    engines: {node: '>=20'}
+
   '@tanstack/intent@0.0.14':
     resolution: {integrity: sha512-83cjen+tYll6z0MIN0JC9GuMljUkfYfHFDOLhmROz4XMmbD/0ZjvKNOsFgpO7eq957XHB/qyK+hCO+3OS/D6HQ==}
     hasBin: true
@@ -6040,6 +6041,12 @@ packages:
   '@tanstack/router-utils@1.161.8':
     resolution: {integrity: sha512-xyiLWEKjfBAVhauDSSjXxyf7s8elU6SM+V050sbkofvGmIIvkwPFtDsX7Gvwh14kBd6iCwAT+RiPvXTxAptY0Q==}
     engines: {node: '>=20.19'}
+
+  '@tanstack/solid-hotkeys@0.31.0':
+    resolution: {integrity: sha512-+yxJODMLJ45ZIyZQ4zLg4+sTGSMWJ3sVo0CzNQc3hf4BDRwbEKZ94i1cvSVlsw/24xoM3B6Xo8pNK9Ljl5C/4Q==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      solid-js: ^2.0.0
 
   '@tanstack/solid-query-devtools@6.0.0-rc.5':
     resolution: {integrity: sha512-T3FPk9vQkUP9tPLhGl0KXQdN1wWXn+RpDZ9WZwlf7U6r2UAPJJiWp+qBICJsAFRkaumiRB3tm2WOPv0j1msISw==}
@@ -13645,18 +13652,18 @@ snapshots:
       '@tybys/wasm-util': 0.10.2
     optional: true
 
-  '@napi-rs/wasm-runtime@1.1.4(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)':
-    dependencies:
-      '@emnapi/core': 1.10.0
-      '@emnapi/runtime': 1.10.0
-      '@tybys/wasm-util': 0.10.1
-    optional: true
-
   '@napi-rs/wasm-runtime@1.1.4(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)':
     dependencies:
       '@emnapi/core': 1.11.3
       '@emnapi/runtime': 1.11.3
       '@tybys/wasm-util': 0.10.1
+    optional: true
+
+  '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)':
+    dependencies:
+      '@emnapi/core': 1.10.0
+      '@emnapi/runtime': 1.10.0
+      '@tybys/wasm-util': 0.10.4
     optional: true
 
   '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)':
@@ -14272,7 +14279,7 @@ snapshots:
     dependencies:
       '@emnapi/core': 1.10.0
       '@emnapi/runtime': 1.10.0
-      '@napi-rs/wasm-runtime': 1.1.4(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)
+      '@napi-rs/wasm-runtime': 1.2.7(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)
     optional: true
 
   '@rolldown/binding-wasm32-wasi@1.0.0-rc.4(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)':
@@ -14719,14 +14726,6 @@ snapshots:
       '@solid-primitives/utils': 6.4.0(solid-js@2.0.0)
       solid-js: 2.0.0
 
-  '@solid-primitives/keyboard@2.0.0(@solidjs/web@2.0.0(solid-js@2.0.0))(solid-js@2.0.0)':
-    dependencies:
-      '@solid-primitives/event-listener': 3.0.0(@solidjs/web@2.0.0(solid-js@2.0.0))(solid-js@2.0.0)
-      '@solid-primitives/rootless': 2.0.0(@solidjs/web@2.0.0(solid-js@2.0.0))(solid-js@2.0.0)
-      '@solid-primitives/utils': 7.0.0(@solidjs/web@2.0.0(solid-js@2.0.0))(solid-js@2.0.0)
-      '@solidjs/web': 2.0.0(solid-js@2.0.0)
-      solid-js: 2.0.0
-
   '@solid-primitives/media@2.3.5(solid-js@2.0.0)':
     dependencies:
       '@solid-primitives/event-listener': 2.4.5(solid-js@2.0.0)
@@ -15152,6 +15151,8 @@ snapshots:
 
   '@tanstack/history@1.162.1': {}
 
+  '@tanstack/hotkeys@0.44.0': {}
+
   '@tanstack/intent@0.0.14':
     dependencies:
       yaml: 2.8.3
@@ -15502,6 +15503,11 @@ snapshots:
       tinyglobby: 0.2.16
     transitivePeerDependencies:
       - supports-color
+
+  '@tanstack/solid-hotkeys@0.31.0(solid-js@2.0.0)':
+    dependencies:
+      '@tanstack/hotkeys': 0.44.0
+      solid-js: 2.0.0
 
   '@tanstack/solid-query-devtools@6.0.0-rc.5(@tanstack/solid-query@6.0.0-rc.5(@solidjs/web@2.0.0(solid-js@2.0.0))(solid-js@2.0.0))(solid-js@2.0.0)':
     dependencies:

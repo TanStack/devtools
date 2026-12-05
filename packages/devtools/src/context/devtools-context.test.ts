@@ -382,6 +382,123 @@ describe('getExistingStateFromStorage - integration tests', () => {
     expect(state.settings.theme).toBe('light')
     expect(flattenTabs(state.state.layout)).toStrictEqual(['plugin1'])
   })
+
+  it('keeps saved hotkeys that this version can use', () => {
+    localStorage.setItem(
+      TANSTACK_DEVTOOLS_SETTINGS,
+      JSON.stringify({ openHotkey: 'Mod+Shift+D', inspectHotkey: ['Alt'] }),
+    )
+
+    const { settings } = getExistingStateFromStorage(
+      { openHotkey: 'Control+~' } as any,
+      [],
+    )
+    expect(settings.openHotkey).toBe('Mod+Shift+D')
+    expect(settings.inspectHotkey).toStrictEqual(['Alt'])
+  })
+
+  it('converts saved hotkeys from older versions', () => {
+    // The format before TanStack Hotkeys: arrays of keys, with `CtrlOrMeta`
+    // for Command or Control.
+    localStorage.setItem(
+      TANSTACK_DEVTOOLS_SETTINGS,
+      JSON.stringify({
+        openHotkey: ['Shift', 'CtrlOrMeta', 'K'],
+        inspectHotkey: ['Alt', 'CtrlOrMeta'],
+        theme: 'dark',
+      }),
+    )
+
+    const { settings } = getExistingStateFromStorage(
+      { openHotkey: 'Alt+D' } as any,
+      [],
+    )
+    // A saved setting wins over the config, as before.
+    expect(settings.openHotkey).toBe('Shift+Mod+K')
+    expect(settings.inspectHotkey).toStrictEqual(['Alt', 'Mod'])
+    expect(settings.theme).toBe('dark')
+  })
+
+  it('converts the old default open hotkey to the new default', () => {
+    localStorage.setItem(
+      TANSTACK_DEVTOOLS_SETTINGS,
+      JSON.stringify({
+        openHotkey: ['Control', '~'],
+        inspectHotkey: ['Shift', 'Alt', 'CtrlOrMeta'],
+      }),
+    )
+
+    const { settings } = getExistingStateFromStorage(undefined, [])
+    expect(settings.openHotkey).toBe('Control+~')
+    expect(settings.inspectHotkey).toStrictEqual(['Shift', 'Alt', 'Mod'])
+  })
+
+  it('converts config hotkeys in the old format', () => {
+    const { settings } = getExistingStateFromStorage(
+      {
+        openHotkey: ['control', 'shift', 'd'],
+        inspectHotkey: ['CtrlOrMeta'],
+      } as any,
+      [],
+    )
+    expect(settings.openHotkey).toBe('Control+Shift+D')
+    expect(settings.inspectHotkey).toStrictEqual(['Mod'])
+  })
+
+  it.each([
+    ['two keys pressed together', ['Control', 'A', 'B']],
+    ['modifiers only', ['Shift', 'Alt']],
+    ['no keys', []],
+  ])(
+    'falls back to the config, then the default, for an old open hotkey of %s',
+    (_, openHotkey) => {
+      localStorage.setItem(
+        TANSTACK_DEVTOOLS_SETTINGS,
+        JSON.stringify({ openHotkey }),
+      )
+      expect(
+        getExistingStateFromStorage({ openHotkey: 'Alt+D' } as any, []).settings
+          .openHotkey,
+      ).toBe('Alt+D')
+      expect(
+        getExistingStateFromStorage(undefined, []).settings.openHotkey,
+      ).toBe('Control+~')
+    },
+  )
+
+  it.each([
+    [['Control', 'enter'], 'Control+Enter'],
+    [['Control', 'ARROWUP'], 'Control+ArrowUp'],
+    [['Alt', 'escape'], 'Alt+Escape'],
+    [['Shift', 'f5'], 'Shift+F5'],
+  ])(
+    'converts the old key name in %j, which matched in any case, to %s',
+    (openHotkey, expected) => {
+      const { settings } = getExistingStateFromStorage(
+        { openHotkey } as any,
+        [],
+      )
+      expect(settings.openHotkey).toBe(expected)
+    },
+  )
+
+  it('falls back to the default for an old open hotkey with a key name that no key has', () => {
+    const { settings } = getExistingStateFromStorage(
+      { openHotkey: ['Control', 'notakey'] } as any,
+      [],
+    )
+    expect(settings.openHotkey).toBe('Control+~')
+  })
+
+  it('falls back to the default for an old inspect hotkey with a key that is not a modifier', () => {
+    localStorage.setItem(
+      TANSTACK_DEVTOOLS_SETTINGS,
+      JSON.stringify({ inspectHotkey: ['Shift', 'I'] }),
+    )
+    expect(
+      getExistingStateFromStorage(undefined, []).settings.inspectHotkey,
+    ).toStrictEqual(['Shift', 'Alt', 'Mod'])
+  })
 })
 
 describe('provider resilience', () => {
