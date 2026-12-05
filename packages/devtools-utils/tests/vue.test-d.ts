@@ -2,7 +2,7 @@ import { describe, expectTypeOf, it } from 'vitest'
 import { defineComponent } from 'vue'
 import { createVuePanel, createVuePlugin } from '../src/vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { DefineComponent, FunctionalComponent } from 'vue'
+import type { Component, DefineComponent, FunctionalComponent } from 'vue'
 import type { DevtoolsPanelProps } from '../src/vue'
 
 interface CustomProps extends DevtoolsPanelProps {
@@ -83,6 +83,12 @@ describe('createVuePlugin', () => {
       extra: string
       onChange?: ((_value: string) => any) | undefined
     }>()
+  })
+
+  it('should require the props of every member of a union of components', () => {
+    const [Plugin] = createVuePlugin('Test', {} as Component<{ extra: string }>)
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
   })
 
   it('should keep each member of a union of props', () => {

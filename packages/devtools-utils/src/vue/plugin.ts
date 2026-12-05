@@ -13,9 +13,25 @@ import type {
 
 /**
  * The props a parent can pass to `TComponent`, without the ones Vue accepts on
- * every component (`key`, `ref`, `class`, `style`, ...).
+ * every component (`key`, `ref`, `class`, `style`, ...). For a union of
+ * component types, such as `Component<Props>`, they must suit every member.
  */
-type VueComponentProps<TComponent> = TComponent extends new (...args: any) => {
+type VueComponentProps<TComponent> =
+  UnionToIntersection<
+    TComponent extends unknown ? [ComponentMemberProps<TComponent>] : never
+  > extends [infer TProps]
+    ? TProps
+    : never
+
+type UnionToIntersection<TUnion> = (
+  TUnion extends unknown ? (value: TUnion) => void : never
+) extends (value: infer TIntersection) => void
+  ? TIntersection
+  : never
+
+type ComponentMemberProps<TComponent> = TComponent extends new (
+  ...args: any
+) => {
   $props: infer TProps
 }
   ? WithoutVNodeProps<TProps>
