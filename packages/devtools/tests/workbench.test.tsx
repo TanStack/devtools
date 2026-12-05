@@ -1536,6 +1536,26 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(toggles()).toHaveLength(2)
   })
 
+  it('stays closed while Escape, the open hotkey, repeats after closing the panel', () => {
+    mountWorkbench([plugin('one')], { openHotkey: 'Escape' })
+    const panel = document.querySelector(
+      '[data-testid="tanstack-devtools-panel"]',
+    )
+    // Repeats arrive in later tasks, after Solid applies the state change.
+    const keydown = (repeat: boolean) => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true }),
+      )
+      flush()
+    }
+
+    keydown(false)
+    keydown(true)
+    keydown(true)
+
+    expect(panel).toHaveAttribute('data-open', 'false')
+  })
+
   it('gives three active plugins equal shares and a draggable gutter between each', () => {
     mountWorkbench(['one', 'two', 'three'].map(plugin))
     for (const name of ['Plugin one', 'Plugin two', 'Plugin three']) click(name)
