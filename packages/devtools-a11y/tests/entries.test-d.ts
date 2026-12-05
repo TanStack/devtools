@@ -23,7 +23,7 @@ describe('entries', () => {
   })
 
   it('should expose the same solid types from the root and production entries', () => {
-    expectTypeOf(solid.A11yDevtools).toEqualTypeOf<
+    expectTypeOf(solid.A11yDevtoolsPanel).toEqualTypeOf<
       typeof solidProduction.A11yDevtoolsPanel
     >()
     expectTypeOf(solid.a11yDevtoolsPlugin).toEqualTypeOf<
