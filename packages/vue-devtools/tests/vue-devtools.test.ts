@@ -110,6 +110,31 @@ describe('TanStackDevtools', () => {
     })
   })
 
+  it('should keep the core plugin props when user props set them to undefined', async () => {
+    app = createApp(TanStackDevtools, {
+      plugins: [
+        {
+          id: 'probe',
+          name: 'Probe',
+          component: Probe,
+          props: { theme: undefined, devtoolsOpen: undefined, label: 'custom' },
+        },
+      ],
+    })
+    app.mount(root)
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await nextTick()
+
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+      label: 'custom',
+    })
+  })
+
   it('should spread the core plugin props into the title component', async () => {
     app = createApp(TanStackDevtools, {
       plugins: [{ id: 'probe', name: Probe, component: Probe }],

@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import { onMounted, onScopeDispose, ref, shallowRef, watchEffect } from 'vue'
-import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
+import type {
+  TanStackDevtoolsPlugin,
+  TanStackDevtoolsPluginProps,
+} from '@tanstack/devtools'
 import type { DefineComponent } from 'vue'
 import type {
   RenderArray,
@@ -25,6 +28,28 @@ const div = ref<HTMLElement>()
  */
 function replaceById(entries: RenderArray, id: string): RenderArray {
   return entries.filter((entry) => entry.id !== id)
+}
+
+/**
+ * Merge the user's plugin `props` over the props injected by the devtools core.
+ *
+ * User props win, except that an `undefined` value does not erase an injected
+ * prop: Vue treats an `undefined` prop as absent, so `{ devtoolsOpen: undefined }`
+ * should behave like leaving `devtoolsOpen` out.
+ */
+function mergePluginProps(
+  injected: TanStackDevtoolsPluginProps,
+  user: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...injected, ...user }
+  for (const key of Object.keys(injected) as Array<
+    keyof TanStackDevtoolsPluginProps
+  >) {
+    if (merged[key] === undefined) {
+      merged[key] = injected[key]
+    }
+  }
+  return merged
 }
 
 function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
@@ -51,7 +76,7 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
         {
           id,
           component: plugin.component,
-          props: { ...props, ...plugin.props },
+          props: mergePluginProps(props, plugin.props),
         },
       ]
     },
