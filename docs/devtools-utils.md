@@ -229,7 +229,9 @@ The Vue factory has a different API from the JSX-based frameworks. It takes a `n
 ```ts
 function createVuePlugin<TComponentProps extends Record<string, any>>(
   name: string,
-  component: DefineComponent<TComponentProps, {}, unknown>,
+  component:
+    | DefineComponent<TComponentProps, any, any>
+    | DefineSetupFnComponent<TComponentProps, any, any>,
 ): readonly [Plugin, NoOpPlugin]
 ```
 

@@ -1,9 +1,11 @@
 import { Fragment } from 'vue'
-import type { DefineComponent } from 'vue'
+import type { DefineComponent, DefineSetupFnComponent } from 'vue'
 
 export function createVuePlugin<TComponentProps extends Record<string, any>>(
   name: string,
-  component: DefineComponent<TComponentProps, {}, unknown>,
+  component:
+    | DefineComponent<TComponentProps, any, any>
+    | DefineSetupFnComponent<TComponentProps, any, any>,
 ) {
   function Plugin(props: TComponentProps) {
     return {

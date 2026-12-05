@@ -1,4 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest'
+import { defineComponent } from 'vue'
 import { createVuePanel, createVuePlugin } from '../src/vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { DefineComponent } from 'vue'
@@ -13,10 +14,6 @@ class CoreClass {
   mount(_el: HTMLElement, _props?: TanStackDevtoolsPluginProps) {}
   unmount() {}
 }
-
-// A component created with `defineComponent` does not match the
-// `DefineComponent<TComponentProps, {}, unknown>` parameter, so declare one
-declare const Component: DefineComponent<{ extra: string }, {}, unknown>
 
 describe('createVuePanel', () => {
   it('should infer the devtools props from the core class constructor', () => {
@@ -33,10 +30,36 @@ describe('createVuePanel', () => {
 })
 
 describe('createVuePlugin', () => {
-  it('should infer the plugin props from the component', () => {
+  it('should infer the plugin props from the props options of the component', () => {
+    const Component = defineComponent({
+      props: { extra: { type: String, required: true } },
+      setup: (props) => () => props.extra,
+    })
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin).parameter(0).branded.toEqualTypeOf<{ extra: string }>()
+    expectTypeOf(NoOpPlugin)
+      .parameter(0)
+      .branded.toEqualTypeOf<{ extra: string }>()
+  })
+
+  it('should infer the plugin props from the setup function of the component', () => {
+    const Component = defineComponent<{ extra: string }>(
+      (props) => () => props.extra,
+    )
     const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
 
     expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
     expectTypeOf(NoOpPlugin).parameter(0).toEqualTypeOf<{ extra: string }>()
+  })
+
+  it('should accept a component typed like a `.vue` file', () => {
+    const [Plugin, NoOpPlugin] = createVuePlugin(
+      'Test',
+      {} as DefineComponent<{}, {}, any>,
+    )
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{}>()
+    expectTypeOf(NoOpPlugin).parameter(0).toEqualTypeOf<{}>()
   })
 })
