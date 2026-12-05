@@ -4,6 +4,8 @@ import type {
   AllowedComponentProps,
   Component,
   ComponentCustomProps,
+  ExtractDefaultPropTypes,
+  ExtractPropTypes,
   VNodeProps,
 } from 'vue'
 
@@ -14,6 +16,20 @@ import type {
 type VueComponentProps<TComponent> = TComponent extends new (...args: any) => {
   $props: infer TProps
 }
+  ? WithoutVNodeProps<TProps>
+  : TComponent extends (props: infer TProps, ...args: any) => any
+    ? TProps
+    : TComponent extends { props: infer TPropsOptions }
+      ? TPropsOptions extends ReadonlyArray<infer TKey extends string>
+        ? { [TPropKey in TKey]?: any }
+        : Omit<
+            ExtractPropTypes<TPropsOptions>,
+            keyof ExtractDefaultPropTypes<TPropsOptions>
+          > &
+            Partial<ExtractDefaultPropTypes<TPropsOptions>>
+      : {}
+
+type WithoutVNodeProps<TProps> = TProps extends unknown
   ? {
       -readonly [
         TKey in keyof TProps as TKey extends keyof (VNodeProps &
@@ -23,9 +39,7 @@ type VueComponentProps<TComponent> = TComponent extends new (...args: any) => {
           : TKey
       ]: TProps[TKey]
     }
-  : TComponent extends (props: infer TProps, ...args: any) => any
-    ? TProps
-    : {}
+  : never
 
 /**
  * The props of `TProps` that `@tanstack/vue-devtools` already passes from the
@@ -42,7 +56,11 @@ type InjectedKey<TProps> = {
  * they only need to be passed to override them, and the ones it passes with a
  * value they do not accept required, since they must be overridden.
  */
-type WithoutInjected<TProps> = Omit<
+type WithoutInjected<TProps> = TProps extends unknown
+  ? WithoutInjectedProps<TProps>
+  : never
+
+type WithoutInjectedProps<TProps> = Omit<
   TProps,
   Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>
 > &
@@ -64,17 +82,18 @@ type Simplify<T> = { [TKey in keyof T]: T[TKey] }
  * `{ ...TanStackDevtoolsPluginProps, ...props }` and passes the same object as
  * `devtoolsProps`, so the props it expects there are required instead.
  */
-type VuePluginProps<
-  TComponent,
-  TProps = VueComponentProps<TComponent>,
-> = Simplify<
-  WithoutInjected<Omit<TProps, 'devtoolsProps'>> &
-    (TProps extends { devtoolsProps?: infer TDevtoolsProps }
-      ? unknown extends TDevtoolsProps
-        ? {}
-        : WithoutInjected<NonNullable<TDevtoolsProps>>
-      : {})
->
+type VuePluginProps<TComponent> = PluginProps<VueComponentProps<TComponent>>
+
+type PluginProps<TProps> = TProps extends unknown
+  ? Simplify<
+      WithoutInjected<Omit<TProps, 'devtoolsProps'>> &
+        (TProps extends { devtoolsProps?: infer TDevtoolsProps }
+          ? unknown extends TDevtoolsProps
+            ? {}
+            : WithoutInjected<NonNullable<TDevtoolsProps>>
+          : {})
+    >
+  : never
 
 export function createVuePlugin<TComponent extends Component>(
   name: string,

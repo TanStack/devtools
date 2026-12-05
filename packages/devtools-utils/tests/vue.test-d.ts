@@ -2,7 +2,7 @@ import { describe, expectTypeOf, it } from 'vitest'
 import { defineComponent } from 'vue'
 import { createVuePanel, createVuePlugin } from '../src/vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { DefineComponent } from 'vue'
+import type { DefineComponent, FunctionalComponent } from 'vue'
 import type { DevtoolsPanelProps } from '../src/vue'
 
 interface CustomProps extends DevtoolsPanelProps {
@@ -49,6 +49,37 @@ describe('createVuePlugin', () => {
 
     expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
     expectTypeOf(NoOpPlugin).parameter(0).toEqualTypeOf<{ extra: string }>()
+  })
+
+  it('should infer the plugin props from a component options object', () => {
+    const Component = {
+      props: {
+        extra: { type: String, required: true as const },
+        count: { type: Number, default: 0 },
+      },
+      render: () => null,
+    }
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{
+      extra: string
+      count?: number
+    }>()
+    expectTypeOf(NoOpPlugin).parameter(0).toEqualTypeOf<{
+      extra: string
+      count?: number
+    }>()
+  })
+
+  it('should keep each member of a union of props', () => {
+    const Component: FunctionalComponent<
+      { kind: 'a'; a: string } | { kind: 'b'; b: number }
+    > = () => null
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin)
+      .parameter(0)
+      .toEqualTypeOf<{ kind: 'a'; a: string } | { kind: 'b'; b: number }>()
   })
 
   it('should make props with a default value optional', () => {
