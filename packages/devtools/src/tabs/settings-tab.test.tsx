@@ -94,7 +94,7 @@ describe('SettingsTab', () => {
 
   it('uses native change events and keeps a controlled generic value in sync', () => {
     const NumericSelect = () => {
-      const [value, setValue] = createSignal(1)
+      const [value, setValue] = createSignal<1 | 2>(1)
       return (
         <>
           <Select
