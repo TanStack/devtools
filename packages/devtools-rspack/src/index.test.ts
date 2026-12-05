@@ -6,6 +6,7 @@ describe('devtools-rspack entry', () => {
     const plugin = devtools({ logging: false })
     expect((plugin as any).apply).toBeTypeOf('function')
   })
+
   it('defineDevtoolsConfig is identity', () => {
     const cfg = { logging: false }
     expect(defineDevtoolsConfig(cfg)).toBe(cfg)
