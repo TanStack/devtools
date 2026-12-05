@@ -82,6 +82,18 @@ describe('createVuePlugin', () => {
     }>()
   })
 
+  it('should require the props passed by the devtools with a value they do not accept', () => {
+    const Component = defineComponent<{ theme: number; extra: string }>(
+      (props) => () => props.extra,
+    )
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{
+      theme: number
+      extra: string
+    }>()
+  })
+
   it('should infer the plugin props from the devtools props of a panel', () => {
     const [Panel] = createVuePanel(CoreClass)
     const [Plugin, NoOpPlugin] = createVuePlugin('Test', Panel)

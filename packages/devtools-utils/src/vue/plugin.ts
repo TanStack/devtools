@@ -27,14 +27,35 @@ type VueComponentProps<TComponent> = TComponent extends new (...args: any) => {
     ? TProps
     : {}
 
-type InjectedKey = keyof TanStackDevtoolsPluginProps
+/**
+ * The props of `TProps` that `@tanstack/vue-devtools` already passes from the
+ * devtools core (`theme`, `devtoolsOpen`) with a value they accept.
+ */
+type InjectedKey<TProps> = {
+  [
+    TKey in Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>
+  ]-?: TanStackDevtoolsPluginProps[TKey] extends TProps[TKey] ? TKey : never
+}[Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>]
 
 /**
- * Makes the props that `@tanstack/vue-devtools` passes from the devtools core
- * (`theme`, `devtoolsOpen`) optional, since they no longer need to be passed.
+ * Makes the props that `@tanstack/vue-devtools` already passes optional, since
+ * they only need to be passed to override them, and the ones it passes with a
+ * value they do not accept required, since they must be overridden.
  */
-type WithoutInjected<TProps> = Omit<TProps, InjectedKey> &
-  Partial<Pick<TProps, Extract<keyof TProps, InjectedKey>>>
+type WithoutInjected<TProps> = Omit<
+  TProps,
+  Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>
+> &
+  Partial<Pick<TProps, InjectedKey<TProps>>> &
+  Required<
+    Pick<
+      TProps,
+      Exclude<
+        Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>,
+        InjectedKey<TProps>
+      >
+    >
+  >
 
 type Simplify<T> = { [TKey in keyof T]: T[TKey] }
 
