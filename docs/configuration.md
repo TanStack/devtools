@@ -66,7 +66,7 @@ type ResolvableModifier = 'Control' | 'Shift' | 'Alt' | 'Meta' | 'Mod'
 If your app also uses TanStack Hotkeys, the devtools share its hotkey manager and register their hotkeys in the `tanstack-devtools` scope:
 
 - While a devtools hotkey is enabled, it runs instead of your app's global hotkey for the same key. For example, while the devtools panel is open, Escape closes the panel and your app's global `Escape` hotkey doesn't run.
-- While your app has an exclusive scope active, the devtools hotkeys don't fire. To keep them, add the devtools scope to `allow`:
+- While your app has an exclusive scope active, the devtools hotkeys don't fire, and the source inspector stays off. To keep them, add the devtools scope to `allow`:
 
 ```tsx
 <HotkeysProvider scope="editor" exclusive={{ allow: ['tanstack-devtools'] }}>

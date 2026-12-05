@@ -187,6 +187,15 @@ function DevtoolsShell() {
       )
     }
   })
+  // TanStack Hotkeys gives an Escape hotkey in a named scope the Escape of an
+  // ARIA dialog around focus, as that dialog's own close key. The devtools'
+  // Escape isn't one, so it leaves Escape to an app dialog with focus.
+  const focusInAppDialog = () => {
+    const dialog = document.activeElement?.closest(
+      '[role="dialog"], [role="alertdialog"]',
+    )
+    return !!dialog && !rootEl()?.contains(dialog)
+  }
   createHotkeys(() => [
     {
       hotkey: settings().openHotkey,
@@ -206,7 +215,9 @@ function DevtoolsShell() {
       hotkey: 'Escape',
       callback: toggleOpen,
       options: {
-        enabled: isOpen() && !hiddenInAutomation(),
+        // Read on each press, as focus moves without a signal.
+        enabled:
+          isOpen() && !hiddenInAutomation() ? () => !focusInAppDialog() : false,
         // An Escape for an open dialog or popover of the app goes to it, not
         // here. In the modal host the devtools are the topmost dialog, and only
         // a hotkey inside it keeps Escape.

@@ -1,6 +1,8 @@
 import { render } from '@solidjs/testing-library'
+import { getHotkeyManager } from '@tanstack/hotkeys'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DevtoolsProvider } from '../context/devtools-context'
+import { DEVTOOLS_HOTKEY_SCOPE } from '../utils/constants'
 import { SourceInspector } from './source-inspector'
 import type { TanStackDevtoolsConfig } from '../context/devtools-context'
 
@@ -117,5 +119,42 @@ describe('SourceInspector', () => {
     expect(writeText).toHaveBeenCalledWith(SOURCE)
     expect(openSourceUrl).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  describe('with an exclusive scope of the app', () => {
+    // The devtools activate their scope while mounted.
+    let releases: Array<() => void>
+
+    beforeEach(() => {
+      releases = [getHotkeyManager().activateScope(DEVTOOLS_HOTKEY_SCOPE)]
+    })
+
+    afterEach(() => {
+      for (const release of releases) release()
+    })
+
+    it('stays off, as the devtools hotkeys do', async () => {
+      releases.push(
+        getHotkeyManager().activateScope('editor', { exclusive: true }),
+      )
+      renderInspector()
+
+      await inspectClick()
+
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it('works when the scope allows the devtools', async () => {
+      releases.push(
+        getHotkeyManager().activateScope('editor', {
+          exclusive: { allow: [DEVTOOLS_HOTKEY_SCOPE] },
+        }),
+      )
+      renderInspector()
+
+      await inspectClick()
+
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
   })
 })

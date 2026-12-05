@@ -137,6 +137,30 @@ const toModifier = (key: unknown): ResolvableModifier | undefined => {
 }
 
 /**
+ * Named keys that older versions matched in any case, such as `enter` for
+ * Enter. TanStack Hotkeys names are case-sensitive.
+ */
+const namedKeys = new Map(
+  [
+    'Enter',
+    'Escape',
+    'Tab',
+    'Backspace',
+    'Delete',
+    'Insert',
+    'Home',
+    'End',
+    'PageUp',
+    'PageDown',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`),
+  ].map((name) => [name.toLowerCase(), name]),
+)
+
+/**
  * The open hotkey, from a hotkey string or from the array of keys older
  * versions used, such as `['Control', '~']`. An array converts only when it
  * has one key that isn't a modifier.
@@ -153,9 +177,17 @@ const toOpenHotkey = (value: unknown): Hotkey | undefined => {
       else return undefined
     }
     if (keys.length !== 1) return undefined
-    hotkey = [...modifiers, normalizeKeyName(keys[0]!)].join('+')
+    const key = keys[0]!
+    hotkey = [
+      ...modifiers,
+      namedKeys.get(key.toLowerCase()) ?? normalizeKeyName(key),
+    ].join('+')
   }
-  return typeof hotkey === 'string' && validateHotkey(hotkey).valid
+  if (typeof hotkey !== 'string') return undefined
+  // A key name it doesn't know, such as `enter`, is only a warning, but the
+  // hotkey would never fire.
+  const { valid, warnings } = validateHotkey(hotkey)
+  return valid && !warnings.some(({ reason }) => reason === 'unknown-key')
     ? (hotkey as Hotkey)
     : undefined
 }

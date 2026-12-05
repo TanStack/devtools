@@ -466,6 +466,30 @@ describe('getExistingStateFromStorage - integration tests', () => {
     },
   )
 
+  it.each([
+    [['Control', 'enter'], 'Control+Enter'],
+    [['Control', 'ARROWUP'], 'Control+ArrowUp'],
+    [['Alt', 'escape'], 'Alt+Escape'],
+    [['Shift', 'f5'], 'Shift+F5'],
+  ])(
+    'converts the old key name in %j, which matched in any case, to %s',
+    (openHotkey, expected) => {
+      const { settings } = getExistingStateFromStorage(
+        { openHotkey } as any,
+        [],
+      )
+      expect(settings.openHotkey).toBe(expected)
+    },
+  )
+
+  it('falls back to the default for an old open hotkey with a key name that no key has', () => {
+    const { settings } = getExistingStateFromStorage(
+      { openHotkey: ['Control', 'notakey'] } as any,
+      [],
+    )
+    expect(settings.openHotkey).toBe('Control+~')
+  })
+
   it('falls back to the default for an old inspect hotkey with a key that is not a modifier', () => {
     localStorage.setItem(
       TANSTACK_DEVTOOLS_SETTINGS,

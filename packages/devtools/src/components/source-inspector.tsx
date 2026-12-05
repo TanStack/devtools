@@ -1,8 +1,13 @@
 import { createEventListener } from '@solid-primitives/event-listener'
 import { createElementSize } from '@solid-primitives/resize-observer'
-import { createHeldKeys, resolveModifier } from '@tanstack/solid-hotkeys'
+import {
+  createHeldKeys,
+  createHotkeyScopesState,
+  resolveModifier,
+} from '@tanstack/solid-hotkeys'
 import { createEffect, createMemo, createSignal, createStore } from 'solid-js'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
+import { DEVTOOLS_HOTKEY_SCOPE } from '../utils/constants'
 
 export const SourceInspector = () => {
   const { settings } = createDevtoolsSettings()
@@ -29,6 +34,9 @@ export const SourceInspector = () => {
   })
 
   const heldKeys = createHeldKeys()
+  // Held keys aren't a hotkey, so the app's exclusive scope doesn't stop them.
+  // Follow it as the devtools hotkeys do.
+  const scopes = createHotkeyScopesState()
 
   const [disabledAfterClick, setDisabledAfterClick] = createSignal(false)
 
@@ -50,7 +58,10 @@ export const SourceInspector = () => {
   })
 
   const isActive = createMemo(
-    () => isHighlightingKeysHeld() && !disabledAfterClick(),
+    () =>
+      isHighlightingKeysHeld() &&
+      !disabledAfterClick() &&
+      !scopes().suspended.includes(DEVTOOLS_HOTKEY_SCOPE),
   )
 
   createEffect(isActive, (active) => {
