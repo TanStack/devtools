@@ -33,24 +33,26 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
     name:
       typeof plugin.name === 'string'
         ? plugin.name
-        : (e, theme) => {
+        : (e, props) => {
             const id = e.getAttribute('id')!
             titlesToRender.value = [
               ...replaceById(titlesToRender.value, id),
               {
                 id,
                 component: plugin.name as DefineComponent<any>,
-                props: {
-                  theme,
-                },
+                props: { ...props },
               },
             ]
           },
-    render: (e, theme) => {
+    render: (e, props) => {
       const id = e.getAttribute('id')!
       pluginsToRender.value = [
         ...replaceById(pluginsToRender.value, id),
-        { id, component: plugin.component, props: { theme, ...plugin.props } },
+        {
+          id,
+          component: plugin.component,
+          props: { ...props, ...plugin.props },
+        },
       ]
     },
     destroy: (pluginId) => {
