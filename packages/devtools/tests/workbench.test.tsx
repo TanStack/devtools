@@ -1,4 +1,5 @@
 import { render } from '@solidjs/web'
+import { devtoolsEventClient } from '@tanstack/devtools-client'
 import { ClientEventBus } from '@tanstack/devtools-event-bus/client'
 import {
   DEVTOOLS_FONT_STYLE_ID,
@@ -1507,6 +1508,32 @@ describe('workbench', { timeout: 30_000 }, () => {
     // With nothing held, Escape closes the panel.
     press('Escape')
     expect(panel).toHaveAttribute('data-open', 'false')
+  })
+
+  it('toggles once per press when the open hotkey is Escape', () => {
+    const emit = vi.spyOn(devtoolsEventClient, 'emit')
+    const toggles = () =>
+      emit.mock.calls.filter(([name]) => name === 'trigger-toggled')
+    mountWorkbench([plugin('one')], { openHotkey: 'Escape' })
+    const panel = document.querySelector(
+      '[data-testid="tanstack-devtools-panel"]',
+    )
+    const press = () => {
+      for (const type of ['keydown', 'keyup']) {
+        document.body.dispatchEvent(
+          new KeyboardEvent(type, { key: 'Escape', bubbles: true }),
+        )
+      }
+    }
+    expect(panel).toHaveAttribute('data-open', 'true')
+
+    press()
+    expect(panel).toHaveAttribute('data-open', 'false')
+    expect(toggles()).toStrictEqual([['trigger-toggled', { isOpen: false }]])
+
+    press()
+    expect(panel).toHaveAttribute('data-open', 'true')
+    expect(toggles()).toHaveLength(2)
   })
 
   it('gives three active plugins equal shares and a draggable gutter between each', () => {

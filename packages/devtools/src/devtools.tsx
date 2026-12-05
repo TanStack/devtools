@@ -1,6 +1,7 @@
 import { Portal } from '@solidjs/web'
 import { devtoolsEventClient } from '@tanstack/devtools-client'
 import { ThemeContextProvider } from '@tanstack/devtools-ui'
+import { areHotkeysEqual } from '@tanstack/hotkeys'
 import { HotkeysProvider, createHotkeys } from '@tanstack/solid-hotkeys'
 import {
   Show,
@@ -201,7 +202,11 @@ function DevtoolsShell() {
       hotkey: settings().openHotkey,
       callback: toggleOpen,
       options: {
-        enabled: !hiddenInAutomation(),
+        // Set to Escape, it leaves closing to the Escape hotkey below, so a
+        // press toggles once.
+        enabled:
+          !hiddenInAutomation() &&
+          !(isOpen() && areHotkeysEqual(settings().openHotkey, 'Escape')),
         // Never while typing in a field, whatever the hotkey.
         ignoreInputs: true,
         requireReset: true,
