@@ -73,9 +73,9 @@ type InjectedKey<TProps> = {
 }[Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>]
 
 /**
- * Makes the props that `@tanstack/vue-devtools` already passes optional, since
- * they only need to be passed to override them, and the ones it passes with a
- * value they do not accept required, since they must be overridden.
+ * Removes the props that `@tanstack/vue-devtools` already passes, since they
+ * belong to the devtools, and requires the ones it passes with a value they do
+ * not accept, since they must be overridden.
  */
 type WithoutInjected<TProps> = TProps extends unknown
   ? WithoutInjectedProps<TProps>
@@ -85,7 +85,6 @@ type WithoutInjectedProps<TProps> = Omit<
   TProps,
   Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>
 > &
-  Partial<Pick<TProps, InjectedKey<TProps>>> &
   Required<
     Pick<
       TProps,

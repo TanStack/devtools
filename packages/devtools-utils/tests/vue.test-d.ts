@@ -120,17 +120,13 @@ describe('createVuePlugin', () => {
     }>()
   })
 
-  it('should make the props passed by the devtools optional', () => {
+  it('should remove the props passed by the devtools', () => {
     const Component = defineComponent<
       TanStackDevtoolsPluginProps & { extra: string }
     >((props) => () => props.extra)
     const [Plugin] = createVuePlugin('Test', Component)
 
-    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{
-      theme?: TanStackDevtoolsPluginProps['theme']
-      devtoolsOpen?: boolean
-      extra: string
-    }>()
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
   })
 
   it('should require the props passed by the devtools with a value they do not accept', () => {
@@ -149,11 +145,7 @@ describe('createVuePlugin', () => {
     const [Panel] = createVuePanel(CoreClass)
     const [Plugin, NoOpPlugin] = createVuePlugin('Test', Panel)
 
-    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{
-      theme?: TanStackDevtoolsPluginProps['theme']
-      devtoolsOpen?: boolean
-      extra: string
-    }>()
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
     expectTypeOf(NoOpPlugin)
       .parameter(0)
       .toEqualTypeOf<Parameters<typeof Plugin>[0]>()
