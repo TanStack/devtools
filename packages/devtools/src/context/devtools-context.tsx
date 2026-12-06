@@ -1,4 +1,9 @@
 import {
+  MODIFIER_ALIASES,
+  normalizeKeyName,
+  validateHotkey,
+} from '@tanstack/hotkeys'
+import {
   createComponent,
   createContext,
   createEffect,
@@ -21,6 +26,7 @@ import {
 } from '../utils/storage'
 import { initialState } from './devtools-store'
 import type { JSX } from '@solidjs/web'
+import type { Hotkey, ResolvableModifier } from '@tanstack/hotkeys'
 import type { DevtoolsStore, TanStackDevtoolsTheme } from './devtools-store'
 
 export interface TanStackDevtoolsPluginProps {
@@ -125,12 +131,106 @@ interface ContextProps {
   ) => void
 }
 
+/**
+ * A modifier name, in the current format or the one older versions used:
+ * any case, and `CtrlOrMeta` for `Mod`.
+ */
+const toModifier = (key: unknown): ResolvableModifier | undefined => {
+  if (typeof key !== 'string') return undefined
+  if (key.toLowerCase() === 'ctrlormeta') return 'Mod'
+  return MODIFIER_ALIASES[key] ?? MODIFIER_ALIASES[key.toLowerCase()]
+}
+
+/**
+ * Named keys that older versions matched in any case, such as `enter` for
+ * Enter. TanStack Hotkeys names are case-sensitive.
+ */
+const namedKeys = new Map(
+  [
+    'Enter',
+    'Escape',
+    'Tab',
+    'Backspace',
+    'Delete',
+    'Insert',
+    'Home',
+    'End',
+    'PageUp',
+    'PageDown',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`),
+  ].map((name) => [name.toLowerCase(), name]),
+)
+
+/**
+ * The open hotkey, from a hotkey string or from the array of keys older
+ * versions used, such as `['Control', '~']`. An array converts only when it
+ * has one key that isn't a modifier.
+ */
+const toOpenHotkey = (value: unknown): Hotkey | undefined => {
+  let hotkey = value
+  if (Array.isArray(value)) {
+    const modifiers = new Set<ResolvableModifier>()
+    const keys: Array<string> = []
+    for (const key of value) {
+      const modifier = toModifier(key)
+      if (modifier) modifiers.add(modifier)
+      else if (typeof key === 'string') keys.push(key)
+      else return undefined
+    }
+    if (keys.length !== 1) return undefined
+    const key = keys[0]!
+    hotkey = [
+      ...modifiers,
+      namedKeys.get(key.toLowerCase()) ?? normalizeKeyName(key),
+    ].join('+')
+  }
+  if (typeof hotkey !== 'string') return undefined
+  // A key name it doesn't know, such as `enter`, is only a warning, but the
+  // hotkey would never fire.
+  const { valid, warnings } = validateHotkey(hotkey)
+  return valid && !warnings.some(({ reason }) => reason === 'unknown-key')
+    ? (hotkey as Hotkey)
+    : undefined
+}
+
+/** The modifiers to hold for the source inspector, if every key is one. */
+const toInspectHotkey = (
+  value: unknown,
+): Array<ResolvableModifier> | undefined => {
+  if (!Array.isArray(value) || value.length === 0) return undefined
+  const modifiers = value.map(toModifier)
+  return modifiers.every((modifier) => modifier !== undefined)
+    ? [...new Set(modifiers)]
+    : undefined
+}
+
+/**
+ * Converts keyboard settings from older versions, and drops the ones this
+ * version can't use, so the next source (the config, then the default)
+ * applies.
+ */
+const withUsableHotkeys = (
+  settings: Partial<TanStackDevtoolsConfig> | undefined,
+): Partial<DevtoolsStore['settings']> => {
+  if (!settings) return {}
+  const { openHotkey, inspectHotkey, ...rest } = settings
+  const usable: Partial<DevtoolsStore['settings']> = rest
+  const open = toOpenHotkey(openHotkey)
+  if (open) usable.openHotkey = open
+  const inspect = toInspectHotkey(inspectHotkey)
+  if (inspect) usable.inspectHotkey = inspect
+  return usable
+}
+
 const getSettings = () => {
   const settingsString = getStorageItem(TANSTACK_DEVTOOLS_SETTINGS)
-  const settings = tryParseJson<DevtoolsStore['settings']>(settingsString)
-  return {
-    ...settings,
-  }
+  return withUsableHotkeys(
+    tryParseJson<Partial<TanStackDevtoolsConfig>>(settingsString),
+  )
 }
 
 const generatePluginId = (plugin: TanStackDevtoolsPlugin, index: number) => {
@@ -213,7 +313,7 @@ export const getExistingStateFromStorage = (
     },
     settings: {
       ...initialState.settings,
-      ...config,
+      ...withUsableHotkeys(config),
       ...settings,
       // Not in the settings tab, so the config wins over a stored value.
       hideInAutomation:
@@ -223,7 +323,32 @@ export const getExistingStateFromStorage = (
   return state
 }
 
-export type TanStackDevtoolsConfig = DevtoolsStore['settings']
+export type TanStackDevtoolsConfig = Omit<
+  DevtoolsStore['settings'],
+  'openHotkey' | 'inspectHotkey'
+> & {
+  /**
+   * The hotkey that opens and closes the dev tools, in TanStack Hotkeys
+   * syntax. `Mod` is Command on macOS and Control elsewhere. The array form,
+   * such as `['Control', '~']`, is deprecated and converts to a hotkey string.
+   * @default "Control+~"
+   */
+  openHotkey: Hotkey | LegacyHotkeyKeys
+  /**
+   * The modifiers to hold for the source inspector. It is active while
+   * exactly these keys are held. `Mod` is Command on macOS and Control
+   * elsewhere. `CtrlOrMeta` is deprecated and converts to `Mod`.
+   * @default ["Shift", "Alt", "Mod"]
+   */
+  inspectHotkey: Array<ResolvableModifier | 'CtrlOrMeta'>
+}
+
+/**
+ * @deprecated The format before TanStack Hotkeys, such as
+ * `['Control', 'Shift', 'K']`. Use a hotkey string, such as
+ * `'Control+Shift+K'`.
+ */
+export type LegacyHotkeyKeys = Array<string>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

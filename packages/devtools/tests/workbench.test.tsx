@@ -1,4 +1,5 @@
 import { render } from '@solidjs/web'
+import { devtoolsEventClient } from '@tanstack/devtools-client'
 import { ClientEventBus } from '@tanstack/devtools-event-bus/client'
 import {
   DEVTOOLS_FONT_STYLE_ID,
@@ -270,7 +271,9 @@ describe('workbench', { timeout: 30_000 }, () => {
       )
       mountWorkbench([plugin('one')], { hideInAutomation: true })
 
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
 
       const stored = JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!)
       expect(stored.persistOpen).toBe(true)
@@ -1586,6 +1589,82 @@ describe('workbench', { timeout: 30_000 }, () => {
     ).toEqual(['one'])
     expect(events).toContain('render:one:dark:false')
     expect(events).not.toContain('destroy:one')
+  })
+
+  it('cancels a keyboard tab move with Escape without closing the panel', () => {
+    mountWorkbench(['one', 'two'].map(plugin))
+    for (const name of ['Plugin one', 'Plugin two']) click(name)
+    const panel = document.querySelector(
+      '[data-testid="tanstack-devtools-panel"]',
+    )
+    const tab = document.querySelector<HTMLButtonElement>(
+      '[data-testid="plugin-tab-two"]',
+    )!
+    const held = () => tab.closest('[data-tsd-held]')
+    const press = (key: string) =>
+      tab.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      )
+    tab.focus()
+
+    press('Enter')
+    expect(held()).not.toBeNull()
+    press('Escape')
+    expect(held()).toBeNull()
+    expect(panel).toHaveAttribute('data-open', 'true')
+
+    // With nothing held, Escape closes the panel.
+    press('Escape')
+    expect(panel).toHaveAttribute('data-open', 'false')
+  })
+
+  it('toggles once per press when the open hotkey is Escape', () => {
+    const emit = vi.spyOn(devtoolsEventClient, 'emit')
+    const toggles = () =>
+      emit.mock.calls.filter(([name]) => name === 'trigger-toggled')
+    mountWorkbench([plugin('one')], { openHotkey: 'Escape' })
+    const panel = document.querySelector(
+      '[data-testid="tanstack-devtools-panel"]',
+    )
+    const press = () => {
+      for (const type of ['keydown', 'keyup']) {
+        document.body.dispatchEvent(
+          new KeyboardEvent(type, { key: 'Escape', bubbles: true }),
+        )
+      }
+    }
+    expect(panel).toHaveAttribute('data-open', 'true')
+
+    press()
+    expect(panel).toHaveAttribute('data-open', 'false')
+    expect(toggles()).toStrictEqual([['trigger-toggled', { isOpen: false }]])
+
+    press()
+    expect(panel).toHaveAttribute('data-open', 'true')
+    expect(toggles()).toHaveLength(2)
+  })
+
+  it('stays closed while Escape, the open hotkey, repeats after closing the panel', () => {
+    const emit = vi.spyOn(devtoolsEventClient, 'emit')
+    const toggles = () =>
+      emit.mock.calls.filter(([name]) => name === 'trigger-toggled')
+    mountWorkbench([plugin('one')], { openHotkey: 'Escape' })
+    const panel = document.querySelector(
+      '[data-testid="tanstack-devtools-panel"]',
+    )
+    // Repeats arrive in later tasks, after Solid applies the state change.
+    const keydown = (repeat: boolean) => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true }),
+      )
+      flush()
+    }
+
+    for (const repeat of [false, true, true]) {
+      keydown(repeat)
+      expect(panel).toHaveAttribute('data-open', 'false')
+    }
+    expect(toggles()).toHaveLength(1)
   })
 
   it('gives three active plugins equal shares and a draggable gutter between each', () => {
