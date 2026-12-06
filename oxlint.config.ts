@@ -44,6 +44,11 @@ export default defineConfig({
         'testing-library/no-render-in-lifecycle': 'error',
         // Tests destructure queries from the render result instead of using `screen`
         'testing-library/prefer-screen-queries': 'off',
+        // Helpers named `expect*` (e.g. `expectRegistered`) wrap `expect` calls
+        'vitest/expect-expect': [
+          'error',
+          { assertFunctionNames: ['expect', 'expect*'] },
+        ],
         'vitest/consistent-each-for': [
           'error',
           { describe: 'each', it: 'each' },
