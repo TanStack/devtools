@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtoolsSvelteAdapter } from '../src/devtools'
 import LifecyclePanel from './LifecyclePanel.svelte'
-import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
+import type {
+  TanStackDevtoolsInit,
+  TanStackDevtoolsPlugin,
+} from '@tanstack/devtools'
 
 const { capturePlugins, captureSetConfig } = vi.hoisted(() => ({
   capturePlugins: vi.fn(),
-  captureSetConfig: vi.fn(),
+  captureSetConfig: vi.fn<(init: TanStackDevtoolsInit) => void>(),
 }))
 
 vi.mock('@tanstack/devtools', () => ({
@@ -15,7 +18,7 @@ vi.mock('@tanstack/devtools', () => ({
     }
 
     mount() {}
-    setConfig(init: unknown) {
+    setConfig(init: TanStackDevtoolsInit) {
       captureSetConfig(init)
     }
     unmount() {}
@@ -85,9 +88,7 @@ describe('TanStackDevtoolsSvelteAdapter', () => {
 
     adapter.update({ config: {} })
 
-    const { config } = captureSetConfig.mock.lastCall![0] as {
-      config: Record<string, unknown>
-    }
+    const config = captureSetConfig.mock.lastCall![0].config!
     expect(Object.hasOwn(config, 'customTrigger')).toBe(true)
     expect(config.customTrigger).toBeUndefined()
     expect(Object.hasOwn(config, 'openSourceUrl')).toBe(true)
