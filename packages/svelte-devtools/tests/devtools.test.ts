@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtoolsSvelteAdapter } from '../src/devtools'
 import LifecyclePanel from './LifecyclePanel.svelte'
-import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
+import type {
+  TanStackDevtoolsInit,
+  TanStackDevtoolsPlugin,
+} from '@tanstack/devtools'
 
-const { capturePlugins } = vi.hoisted(() => ({ capturePlugins: vi.fn() }))
+const { capturePlugins, captureSetConfig } = vi.hoisted(() => ({
+  capturePlugins: vi.fn(),
+  captureSetConfig: vi.fn<(init: TanStackDevtoolsInit) => void>(),
+}))
 
 vi.mock('@tanstack/devtools', () => ({
   TanStackDevtoolsCore: class {
@@ -12,7 +18,9 @@ vi.mock('@tanstack/devtools', () => ({
     }
 
     mount() {}
-    setConfig() {}
+    setConfig(init: TanStackDevtoolsInit) {
+      captureSetConfig(init)
+    }
     unmount() {}
   },
 }))
@@ -20,6 +28,7 @@ vi.mock('@tanstack/devtools', () => ({
 describe('TanStackDevtoolsSvelteAdapter', () => {
   beforeEach(() => {
     capturePlugins.mockReset()
+    captureSetConfig.mockReset()
   })
 
   it('updates panel props without replacing the mounted component', () => {
@@ -66,5 +75,25 @@ describe('TanStackDevtoolsSvelteAdapter', () => {
 
     adapter.destroy()
     expect(recordDestroy).toHaveBeenCalledOnce()
+  })
+
+  it('passes removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', () => {
+    const adapter = new TanStackDevtoolsSvelteAdapter()
+    adapter.mount(document.createElement('div'), {
+      config: {
+        customTrigger: () => {},
+        openSourceUrl: (source) => source,
+      },
+    })
+
+    adapter.update({ config: {} })
+
+    const config = captureSetConfig.mock.lastCall![0].config!
+    expect(Object.hasOwn(config, 'customTrigger')).toBe(true)
+    expect(config.customTrigger).toBeUndefined()
+    expect(Object.hasOwn(config, 'openSourceUrl')).toBe(true)
+    expect(config.openSourceUrl).toBeUndefined()
+
+    adapter.destroy()
   })
 })
