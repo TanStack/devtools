@@ -200,6 +200,16 @@ export type DevtoolsStore = {
   plugins?: Array<TanStackDevtoolsPlugin>
 }
 
+/**
+ * Settings that follow the config after mount. They are functions, which
+ * `JSON.stringify` drops, so local storage never holds a value that should win
+ * over them.
+ */
+export const LIVE_CONFIG_KEYS = ['customTrigger', 'openSourceUrl'] as const
+export type LiveConfig = Partial<
+  Pick<DevtoolsStore['settings'], (typeof LIVE_CONFIG_KEYS)[number]>
+>
+
 export const initialState: DevtoolsStore = {
   settings: {
     defaultOpen: false,

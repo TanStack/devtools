@@ -19,9 +19,13 @@ import {
   getStorageItem,
   setStorageItem,
 } from '../utils/storage'
-import { initialState } from './devtools-store'
+import { LIVE_CONFIG_KEYS, initialState } from './devtools-store'
 import type { JSX } from '@solidjs/web'
-import type { DevtoolsStore, TanStackDevtoolsTheme } from './devtools-store'
+import type {
+  DevtoolsStore,
+  LiveConfig,
+  TanStackDevtoolsTheme,
+} from './devtools-store'
 
 export interface TanStackDevtoolsPluginProps {
   theme: TanStackDevtoolsTheme
@@ -123,6 +127,7 @@ interface ContextProps {
   onSetPlugins?: (
     setPlugins: (plugins: Array<TanStackDevtoolsPlugin>) => void,
   ) => void
+  onSetLiveConfig?: (setLiveConfig: (config: LiveConfig) => void) => void
 }
 
 const getSettings = () => {
@@ -230,7 +235,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export const DevtoolsProvider = (props: ContextProps) => {
   // `config` and `plugins` are plain values here (initial settings; plugins
-  // update through `onSetPlugins`).
+  // update through `onSetPlugins`, live config keys through `onSetLiveConfig`).
   const initial = getExistingStateFromStorage(props.config, props.plugins)
   const [store, setStore] = createStore(initial)
 
@@ -264,6 +269,25 @@ export const DevtoolsProvider = (props: ContextProps) => {
   createEffect(
     () => props.onSetPlugins,
     (onSetPlugins) => onSetPlugins?.(updatePlugins),
+  )
+
+  // Writes the store directly rather than through `value.setStore`, which
+  // would save every current setting to local storage along the way. A key
+  // that is present but `undefined` clears the setting; a missing key is left
+  // alone.
+  const updateLiveConfig = (config: LiveConfig) => {
+    setStore((draft) => {
+      for (const key of LIVE_CONFIG_KEYS) {
+        if (key in config) {
+          Object.assign(draft.settings, { [key]: config[key] })
+        }
+      }
+    })
+  }
+
+  createEffect(
+    () => props.onSetLiveConfig,
+    (onSetLiveConfig) => onSetLiveConfig?.(updateLiveConfig),
   )
 
   const value = {
