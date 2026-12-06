@@ -1,15 +1,19 @@
-import { initialState } from './context/devtools-store'
+import { LIVE_CONFIG_KEYS, initialState } from './context/devtools-store'
 import type { ClientEventBusConfig } from '@tanstack/devtools-event-bus/client'
 import type {
   TanStackDevtoolsConfig,
   TanStackDevtoolsPlugin,
 } from './context/devtools-context'
+import type { LiveConfig } from './context/devtools-store'
 
 export interface TanStackDevtoolsInit {
   /**
    * Configuration for the devtools shell. These configuration options are used to set the
    * initial state of the devtools when it is started for the first time. Afterwards,
    * the settings are persisted in local storage and changed through the settings panel.
+   *
+   * The function-valued options, `customTrigger` and `openSourceUrl`, are never
+   * persisted, so they keep following the config after mount.
    */
   config?: Partial<TanStackDevtoolsConfig>
   /**
@@ -35,6 +39,20 @@ export interface TanStackDevtoolsInit {
   eventBusConfig?: ClientEventBusConfig
 }
 
+// Keeps only the keys present in `config`, so a key passed as `undefined`
+// clears the setting and a key left out keeps it.
+const pickLiveConfig = (
+  config: Partial<TanStackDevtoolsConfig>,
+): LiveConfig => {
+  const liveConfig: LiveConfig = {}
+  for (const key of LIVE_CONFIG_KEYS) {
+    if (key in config) {
+      Object.assign(liveConfig, { [key]: config[key] })
+    }
+  }
+  return liveConfig
+}
+
 export class TanStackDevtoolsCore {
   #config: TanStackDevtoolsConfig = {
     ...initialState.settings,
@@ -46,6 +64,7 @@ export class TanStackDevtoolsCore {
   #eventBus?: { stop: () => void }
   #eventBusConfig: ClientEventBusConfig | undefined
   #setPlugins?: (plugins: Array<TanStackDevtoolsPlugin>) => void
+  #setLiveConfig?: (config: LiveConfig) => void
 
   constructor(init: TanStackDevtoolsInit) {
     this.#plugins = init.plugins || []
@@ -79,6 +98,12 @@ export class TanStackDevtoolsCore {
           onSetPlugins: (setPlugins) => {
             this.#setPlugins = setPlugins
           },
+          onSetLiveConfig: (setLiveConfig) => {
+            this.#setLiveConfig = setLiveConfig
+            // The setter arrives from an effect, so a `setConfig` that ran
+            // since the shell read `config` has not reached the store yet.
+            setLiveConfig(pickLiveConfig(this.#config))
+          },
         })
 
         this.#dispose = result.dispose
@@ -102,14 +127,20 @@ export class TanStackDevtoolsCore {
   }
 
   /**
-   * Update the init options. `plugins` also updates a mounted shell, while
-   * `config` only takes effect if the devtools have not mounted yet.
+   * Update the init options. `plugins` also updates a mounted shell. Of
+   * `config`, only the function-valued `customTrigger` and `openSourceUrl`
+   * update a mounted shell: a key passed as `undefined` clears it, a key left
+   * out keeps its value. The other `config` settings are persisted in local
+   * storage, so they only take effect if the devtools have not mounted yet.
    * `eventBusConfig` is read from the constructor only.
    */
   setConfig({ config, plugins }: Partial<TanStackDevtoolsInit>) {
     this.#config = {
       ...this.#config,
       ...config,
+    }
+    if (config && this.#state === 'mounted' && this.#setLiveConfig) {
+      this.#setLiveConfig(pickLiveConfig(config))
     }
     if (plugins) {
       this.#plugins = plugins

@@ -21,7 +21,11 @@ import {
 } from '../utils/storage'
 import { initialState } from './devtools-store'
 import type { JSX } from '@solidjs/web'
-import type { DevtoolsStore, TanStackDevtoolsTheme } from './devtools-store'
+import type {
+  DevtoolsStore,
+  LiveConfig,
+  TanStackDevtoolsTheme,
+} from './devtools-store'
 
 export interface TanStackDevtoolsPluginProps {
   theme: TanStackDevtoolsTheme
@@ -123,6 +127,7 @@ interface ContextProps {
   onSetPlugins?: (
     setPlugins: (plugins: Array<TanStackDevtoolsPlugin>) => void,
   ) => void
+  onSetLiveConfig?: (setLiveConfig: (config: LiveConfig) => void) => void
 }
 
 const getSettings = () => {
@@ -230,7 +235,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export const DevtoolsProvider = (props: ContextProps) => {
   // `config` and `plugins` are plain values here (initial settings; plugins
-  // update through `onSetPlugins`).
+  // update through `onSetPlugins`, live config keys through `onSetLiveConfig`).
   const initial = getExistingStateFromStorage(props.config, props.plugins)
   const [store, setStore] = createStore(initial)
 
@@ -264,6 +269,20 @@ export const DevtoolsProvider = (props: ContextProps) => {
   createEffect(
     () => props.onSetPlugins,
     (onSetPlugins) => onSetPlugins?.(updatePlugins),
+  )
+
+  // Writes the store directly rather than through `value.setStore`, which
+  // would save every current setting to local storage along the way. The core
+  // passes only the keys it was given, so an `undefined` one clears the setting.
+  const updateLiveConfig = (config: LiveConfig) => {
+    setStore((draft) => {
+      Object.assign(draft.settings, config)
+    })
+  }
+
+  createEffect(
+    () => props.onSetLiveConfig,
+    (onSetLiveConfig) => onSetLiveConfig?.(updateLiveConfig),
   )
 
   const value = {

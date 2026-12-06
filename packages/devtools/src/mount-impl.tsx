@@ -9,6 +9,7 @@ import type {
   TanStackDevtoolsConfig,
   TanStackDevtoolsPlugin,
 } from './context/devtools-context'
+import type { LiveConfig } from './context/devtools-store'
 
 interface MountOptions {
   el: HTMLElement
@@ -18,6 +19,7 @@ interface MountOptions {
   onSetPlugins: (
     setPlugins: (plugins: Array<TanStackDevtoolsPlugin>) => void,
   ) => void
+  onSetLiveConfig: (setLiveConfig: (config: LiveConfig) => void) => void
 }
 
 interface MountResult {
@@ -26,7 +28,8 @@ interface MountResult {
 }
 
 export function mountDevtools(options: MountOptions): MountResult {
-  const { el, plugins, config, eventBusConfig, onSetPlugins } = options
+  const { el, plugins, config, eventBusConfig, onSetPlugins, onSetLiveConfig } =
+    options
 
   const eventBus = new ClientEventBus(eventBusConfig)
   eventBus.start()
@@ -42,6 +45,7 @@ export function mountDevtools(options: MountOptions): MountResult {
         plugins={plugins}
         config={config}
         onSetPlugins={onSetPlugins}
+        onSetLiveConfig={onSetLiveConfig}
       >
         <PiPProvider>
           <Portal mount={el}>

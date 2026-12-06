@@ -220,4 +220,150 @@ describe('TanStackDevtoolsCore.setConfig', () => {
     core.unmount()
     host.remove()
   })
+  const triggerSelector = 'button[aria-label="Open TanStack Devtools"]'
+  // Unmounted in `afterEach` so a failing test does not leave its shell
+  // listening to the next one.
+  const mountedCores: Array<() => void> = []
+  afterEach(() => {
+    mountedCores.splice(0).forEach((cleanup) => cleanup())
+  })
+  const mountCore = async (config: Partial<TanStackDevtoolsConfig>) => {
+    const core = new TanStackDevtoolsCore({ config })
+    const host = document.body.appendChild(document.createElement('div'))
+    core.mount(host)
+    mountedCores.push(() => {
+      core.unmount()
+      host.remove()
+    })
+    await vi.waitFor(() =>
+      expect(document.querySelector(triggerSelector)).not.toBeNull(),
+    )
+    return { core }
+  }
+  // The default trigger is the rainbow palm mark.
+  const defaultMark = () =>
+    document.querySelector(`${triggerSelector} svg linearGradient`)
+
+  it('swaps between the default and a custom trigger after mount', async () => {
+    const customTrigger = vi.fn((element: HTMLElement) => {
+      element.textContent = 'Custom trigger'
+    })
+    const { core } = await mountCore({ customTrigger })
+    expect(customTrigger).toHaveBeenCalledOnce()
+    expect(defaultMark()).toBeNull()
+
+    core.setConfig({ config: { customTrigger: undefined } })
+    await vi.waitFor(() => expect(defaultMark()).not.toBeNull())
+    expect(document.body).not.toHaveTextContent('Custom trigger')
+
+    const nextTrigger = vi.fn((element: HTMLElement) => {
+      element.textContent = 'Next trigger'
+    })
+    core.setConfig({ config: { customTrigger: nextTrigger } })
+    await vi.waitFor(() =>
+      expect(nextTrigger).toHaveBeenCalledWith(
+        expect.any(HTMLElement),
+        expect.objectContaining({ theme: expect.any(String) }),
+      ),
+    )
+    expect(document.querySelector(triggerSelector)).toHaveTextContent(
+      'Next trigger',
+    )
+    expect(defaultMark()).toBeNull()
+    expect(customTrigger).toHaveBeenCalledOnce()
+  })
+
+  it('gives a replacing custom trigger an empty container', async () => {
+    const first = vi.fn((element: HTMLElement) => {
+      element.textContent = 'First trigger'
+    })
+    const { core } = await mountCore({ customTrigger: first })
+
+    const second = vi.fn((element: HTMLElement) => {
+      element.append(document.createElement('span'))
+      element.lastElementChild!.textContent = 'Second trigger'
+    })
+    core.setConfig({ config: { customTrigger: second } })
+    await vi.waitFor(() => expect(second).toHaveBeenCalledOnce())
+    const container = second.mock.calls[0]![0]
+    expect(container.textContent).toBe('Second trigger')
+    expect(document.querySelector(triggerSelector)).not.toHaveTextContent(
+      'First trigger',
+    )
+  })
+
+  it('keeps a custom trigger when a later config leaves it out', async () => {
+    const customTrigger = vi.fn((element: HTMLElement) => {
+      element.textContent = 'Custom trigger'
+    })
+    const { core } = await mountCore({ customTrigger })
+
+    core.setConfig({ config: { hideUntilHover: true } })
+    await Promise.resolve()
+    expect(defaultMark()).toBeNull()
+    expect(document.querySelector(triggerSelector)).toHaveTextContent(
+      'Custom trigger',
+    )
+  })
+
+  it('uses the current openSourceUrl after mount', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response())
+    vi.stubGlobal('fetch', fetchMock)
+    const target = document.body.appendChild(document.createElement('button'))
+    target.dataset.tsdSource = 'src/example.tsx:12:4'
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn().mockReturnValue(target),
+    })
+    const inspect = () => {
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }),
+      )
+      document.dispatchEvent(
+        new MouseEvent('mousemove', { clientX: 4, clientY: 4, bubbles: true }),
+      )
+      document.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true }),
+      )
+      document.dispatchEvent(
+        new KeyboardEvent('keyup', { key: 'Shift', bubbles: true }),
+      )
+    }
+    const { core } = await mountCore({
+      inspectHotkey: ['Shift'],
+      sourceAction: 'ide-warp',
+      openSourceUrl: (source) => `/first?at=${source}`,
+    })
+
+    inspect()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(String(fetchMock.mock.calls[0]![0])).toBe(
+      `${location.origin}/first?at=src/example.tsx:12:4`,
+    )
+
+    core.setConfig({
+      config: { openSourceUrl: (source) => `/second?at=${source}` },
+    })
+    await Promise.resolve()
+    inspect()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(String(fetchMock.mock.calls[1]![0])).toBe(
+      `${location.origin}/second?at=src/example.tsx:12:4`,
+    )
+    target.remove()
+  })
+
+  it('does not overwrite a persisted setting after mount', async () => {
+    const { core } = await mountCore({ position: 'top-left' })
+
+    core.setConfig({ config: { position: 'bottom-left' } })
+    // Any settings write saves the whole settings object.
+    document.querySelector<HTMLButtonElement>(triggerSelector)!.click()
+    await vi.waitFor(() =>
+      expect(localStorage.getItem(TANSTACK_DEVTOOLS_SETTINGS)).not.toBeNull(),
+    )
+    expect(
+      JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_SETTINGS)!),
+    ).toMatchObject({ position: 'top-left' })
+  })
 })
