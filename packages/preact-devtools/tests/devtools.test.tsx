@@ -267,7 +267,7 @@ describe('TanStackDevtools (Preact adapter)', () => {
     expect(triggerEl.textContent).toBe('after')
   })
 
-  it('keeps the initial custom trigger when it is removed after the core called it', () => {
+  it('stops rendering the custom trigger when it is removed after the core called it', () => {
     act(() => {
       render(
         <TanStackDevtools
@@ -291,6 +291,169 @@ describe('TanStackDevtools (Preact adapter)', () => {
     act(() => {
       render(<TanStackDevtools config={{}} />, host)
     })
-    expect(triggerEl.textContent).toBe('initial')
+    expect(triggerEl.textContent).toBe('')
+  })
+
+  describe('live config', () => {
+    const getSetConfig = () =>
+      vi.mocked(
+        (CoreMock.mock.instances[0] as unknown as TanStackDevtoolsCore)
+          .setConfig,
+      )
+    const getLiveConfigCalls = () =>
+      getSetConfig()
+        .mock.calls.map(([init]) => init)
+        .filter((init) => init.config)
+
+    it('passes the trigger wrapper and clears it with an explicit key when `customTrigger` is removed', () => {
+      act(() => {
+        render(
+          <TanStackDevtools config={{ customTrigger: <button>t</button> }} />,
+          host,
+        )
+      })
+      const { config } = CoreMock.mock.calls[0]![0] as {
+        config: TanStackDevtoolsConfig
+      }
+      const wrapper = config.customTrigger
+      expect(wrapper).toBeTypeOf('function')
+      getSetConfig().mockClear()
+
+      act(() => {
+        render(<TanStackDevtools config={{}} />, host)
+      })
+
+      expect(getLiveConfigCalls()).toStrictEqual([
+        { config: { customTrigger: undefined, openSourceUrl: undefined } },
+      ])
+
+      getSetConfig().mockClear()
+      act(() => {
+        render(
+          <TanStackDevtools config={{ customTrigger: <button>t</button> }} />,
+          host,
+        )
+      })
+
+      expect(getLiveConfigCalls()).toStrictEqual([
+        { config: { customTrigger: wrapper, openSourceUrl: undefined } },
+      ])
+    })
+
+    it('keeps passing `openSourceUrl` when only `customTrigger` is removed', () => {
+      const openSourceUrl = (source: string) => source
+
+      act(() => {
+        render(
+          <TanStackDevtools
+            config={{ customTrigger: <button>t</button>, openSourceUrl }}
+          />,
+          host,
+        )
+      })
+      getSetConfig().mockClear()
+
+      act(() => {
+        render(<TanStackDevtools config={{ openSourceUrl }} />, host)
+      })
+
+      expect(getSetConfig()).toHaveBeenCalledTimes(1)
+      expect(getLiveConfigCalls()).toStrictEqual([
+        { config: { customTrigger: undefined, openSourceUrl } },
+      ])
+    })
+
+    it('passes the trigger wrapper when `customTrigger` is added after mount', () => {
+      act(() => {
+        render(<TanStackDevtools />, host)
+      })
+      const { config } = CoreMock.mock.calls[0]![0] as {
+        config: TanStackDevtoolsConfig
+      }
+      expect(config.customTrigger).toBeUndefined()
+      getSetConfig().mockClear()
+
+      act(() => {
+        render(
+          <TanStackDevtools config={{ customTrigger: <button>t</button> }} />,
+          host,
+        )
+      })
+
+      const calls = getLiveConfigCalls()
+      expect(calls).toHaveLength(1)
+      expect(calls[0]!.config).toStrictEqual({
+        customTrigger: expect.any(Function),
+        openSourceUrl: undefined,
+      })
+
+      const triggerEl = document.createElement('div')
+      document.body.appendChild(triggerEl)
+      act(() => {
+        calls[0]!.config!.customTrigger!(triggerEl, { theme: 'dark' })
+      })
+      expect(triggerEl.textContent).toBe('t')
+    })
+
+    it('does not call `setConfig` again when only the trigger element changes', () => {
+      act(() => {
+        render(
+          <TanStackDevtools config={{ customTrigger: <button>a</button> }} />,
+          host,
+        )
+      })
+      getSetConfig().mockClear()
+
+      act(() => {
+        render(
+          <TanStackDevtools config={{ customTrigger: <button>b</button> }} />,
+          host,
+        )
+      })
+
+      expect(getLiveConfigCalls()).toStrictEqual([])
+    })
+
+    it('passes the new `openSourceUrl` when it is swapped', () => {
+      const first = (source: string) => `/first?at=${source}`
+      const second = (source: string) => `/second?at=${source}`
+
+      act(() => {
+        render(<TanStackDevtools config={{ openSourceUrl: first }} />, host)
+      })
+      getSetConfig().mockClear()
+
+      act(() => {
+        render(<TanStackDevtools config={{ openSourceUrl: second }} />, host)
+      })
+
+      expect(getLiveConfigCalls()).toStrictEqual([
+        { config: { customTrigger: undefined, openSourceUrl: second } },
+      ])
+
+      getSetConfig().mockClear()
+      act(() => {
+        render(<TanStackDevtools config={{}} />, host)
+      })
+
+      expect(getLiveConfigCalls()).toStrictEqual([
+        { config: { customTrigger: undefined, openSourceUrl: undefined } },
+      ])
+    })
+
+    it('does not pass persisted settings', () => {
+      act(() => {
+        render(
+          <TanStackDevtools
+            config={{ position: 'top-left', defaultOpen: true }}
+          />,
+          host,
+        )
+      })
+
+      expect(getLiveConfigCalls()).toStrictEqual([
+        { config: { customTrigger: undefined, openSourceUrl: undefined } },
+      ])
+    })
   })
 })

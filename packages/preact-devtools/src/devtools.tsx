@@ -108,6 +108,9 @@ export interface TanStackDevtoolsPreactInit {
    * Configuration for the devtools shell. These configuration options are used to set the
    * initial state of the devtools when it is started for the first time. Afterwards,
    * the settings are persisted in local storage and changed through the settings panel.
+   *
+   * `customTrigger` and `openSourceUrl` are never persisted, so they keep following
+   * this prop after mount.
    */
   config?: TanStackDevtoolsPreactConfig
   /**
@@ -198,7 +201,6 @@ export const TanStackDevtools = ({
     el: HTMLElement
     props: TriggerProps
   } | null>(null)
-  const [initialCustomTrigger] = useState(() => config?.customTrigger)
 
   const [PluginComponents, setPluginComponents] = useState<
     Record<string, JSX.Element>
@@ -266,14 +268,21 @@ export const TanStackDevtools = ({
     [plugins],
   )
 
+  // Stable across renders, so the core does not re-run the trigger when only
+  // the element in `config.customTrigger` changes. A `useState` initializer is
+  // kept for the component's lifetime, unlike `useCallback`, which hot reload
+  // recreates while the core stays.
+  const [coreCustomTrigger] = useState(
+    () => (el: HTMLElement, props: TriggerProps) =>
+      setTriggerTarget({ el, props }),
+  )
+
   const [devtools] = useState(() => {
     const { customTrigger, ...coreConfig } = config || {}
     return new TanStackDevtoolsCore({
       config: {
         ...coreConfig,
-        customTrigger: customTrigger
-          ? (el, props) => setTriggerTarget({ el, props })
-          : undefined,
+        customTrigger: customTrigger ? coreCustomTrigger : undefined,
       },
       eventBusConfig,
       plugins: pluginsMap,
@@ -285,6 +294,21 @@ export const TanStackDevtools = ({
       plugins: pluginsMap,
     })
   }, [devtools, pluginsMap])
+
+  const hasCustomTrigger = Boolean(config?.customTrigger)
+  const openSourceUrl = config?.openSourceUrl
+
+  // `customTrigger` and `openSourceUrl` are never persisted, so they follow
+  // the config after mount. Both keys are always passed, because the core
+  // clears a key passed as `undefined` and keeps a key left out.
+  useEffect(() => {
+    devtools.setConfig({
+      config: {
+        customTrigger: hasCustomTrigger ? coreCustomTrigger : undefined,
+        openSourceUrl,
+      },
+    })
+  }, [devtools, coreCustomTrigger, hasCustomTrigger, openSourceUrl])
 
   useEffect(() => {
     if (devToolRef.current) {
@@ -301,10 +325,7 @@ export const TanStackDevtools = ({
     Object.values(titleContainers).length > 0 &&
     Object.values(TitleComponents).length > 0
 
-  // The core keeps its custom trigger container once it was given a
-  // `customTrigger`, so fall back to the one from construction when it is
-  // removed instead of leaving an empty trigger button.
-  const customTrigger = config?.customTrigger ?? initialCustomTrigger
+  const customTrigger = config?.customTrigger
   const triggerPortal =
     triggerTarget && customTrigger ? (
       <Portal container={triggerTarget.el}>
