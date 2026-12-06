@@ -11,14 +11,14 @@ describe('config', () => {
   const localStorageMock = (() => {
     let store: Record<string, string> = {}
     return {
-      getItem: vi.fn((key: string) => store[key] || null),
-      setItem: vi.fn((key: string, value: string) => {
+      getItem: vi.fn<Storage['getItem']>((key: string) => store[key] || null),
+      setItem: vi.fn<Storage['setItem']>((key: string, value: string) => {
         store[key] = value
       }),
-      removeItem: vi.fn((key: string) => {
+      removeItem: vi.fn<Storage['removeItem']>((key: string) => {
         delete store[key]
       }),
-      clear: vi.fn(() => {
+      clear: vi.fn<Storage['clear']>(() => {
         store = {}
       }),
     }
@@ -45,7 +45,7 @@ describe('config', () => {
   describe('loadConfig', () => {
     it('should return DEFAULT_CONFIG when localStorage is empty', () => {
       const config = loadConfig()
-      expect(config).toEqual(DEFAULT_CONFIG)
+      expect(config).toStrictEqual(DEFAULT_CONFIG)
     })
 
     it('should merge stored config with defaults', () => {
@@ -68,8 +68,11 @@ describe('config', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
       const config = loadConfig()
-      expect(config).toEqual(DEFAULT_CONFIG)
-      expect(warnSpy).toHaveBeenCalled()
+      expect(config).toStrictEqual(DEFAULT_CONFIG)
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[A11y Config] Failed to load config from localStorage:',
+        expect.any(SyntaxError),
+      )
     })
   })
 
@@ -77,7 +80,10 @@ describe('config', () => {
     it('should save config to localStorage', () => {
       saveConfig({ ruleSet: 'section508' })
 
-      expect(localStorageMock.setItem).toHaveBeenCalled()
+      expect(localStorageMock.setItem).toHaveBeenCalledWith(
+        'tanstack-devtools-a11y-config',
+        expect.any(String),
+      )
       const stored = JSON.parse(
         localStorageMock.getItem('tanstack-devtools-a11y-config') || '{}',
       )
@@ -124,7 +130,7 @@ describe('config', () => {
 
     it('should return defaults when no options provided', () => {
       const config = mergeConfig()
-      expect(config).toEqual(DEFAULT_CONFIG)
+      expect(config).toStrictEqual(DEFAULT_CONFIG)
     })
   })
 })
