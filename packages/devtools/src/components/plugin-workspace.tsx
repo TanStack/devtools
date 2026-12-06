@@ -428,6 +428,9 @@ export const PluginWorkspace = (props: {
 
   const commitDrop = (target: DropTarget, tabId: string) => {
     if (target === null) return
+    // A gesture can outlive its plugin: one removed from `plugins` mid-drag must
+    // not be dropped back into the layout as an empty pane.
+    if (pluginById(tabId) === undefined) return
     // Nothing is open, so the pane simply becomes the only one and fills the
     // workspace. Without this the drop resolved to no group and did nothing.
     if (target.groupId === null) {

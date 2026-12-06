@@ -1339,6 +1339,72 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(events).not.toContain('destroy:two')
   })
 
+  it('does not drop a plugin back into the layout after it is removed mid-drag', () => {
+    vi.useFakeTimers()
+    // jsdom has no layout engine: give the workspace a box so the drop resolves
+    // to the surviving pane instead of to nothing.
+    const nativeRect = HTMLElement.prototype.getBoundingClientRect
+    const box = { width: 1600, height: 400 }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        if (this.getAttribute('data-testid') === 'plugins-workspace') {
+          return {
+            x: 0,
+            y: 0,
+            top: 0,
+            right: box.width,
+            bottom: box.height,
+            left: 0,
+            width: box.width,
+            height: box.height,
+            toJSON: () => ({}),
+          }
+        }
+        return nativeRect.call(this)
+      },
+    )
+    let setPlugins!: (plugins: Array<TanStackDevtoolsPlugin>) => void
+    mountWorkbench([plugin('one'), plugin('two')], {}, (setter) => {
+      setPlugins = setter
+    })
+    click('Plugin one')
+    click('Plugin two')
+    flush()
+
+    const tab = document.querySelector<HTMLElement>(
+      '[data-testid="plugin-tab-one"]',
+    )!
+    tab.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        button: 0,
+        clientX: 1200,
+        clientY: 200,
+      }),
+    )
+    vi.advanceTimersByTime(500)
+    flush()
+
+    setPlugins([plugin('two')])
+    flush()
+    document.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        clientX: 1200,
+        clientY: 200,
+      }),
+    )
+    flush()
+
+    expect(document.querySelector('#plugin-container-one')).toBeNull()
+    expect(document.querySelector('[data-testid="plugin-tab-one"]')).toBeNull()
+    expect(
+      flattenTabs(
+        JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout,
+      ),
+    ).toEqual(['two'])
+  })
+
   it('refuses to open more than MAX_ACTIVE_PLUGINS without destroying any', () => {
     const ids = Array.from(
       { length: MAX_ACTIVE_PLUGINS + 1 },
