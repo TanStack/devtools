@@ -194,6 +194,8 @@ export const TanStackDevtools = ({
   eventBusConfig,
 }: TanStackDevtoolsPreactInit): JSX.Element | null => {
   const devToolRef = useRef<HTMLDivElement>(null)
+  // Pane elements by container id, so `destroy` can unmount synchronously.
+  const panesRef = useRef(new Map<string, HTMLElement>())
 
   const [pluginContainers, setPluginContainers] = useState<
     Record<string, HTMLElement>
@@ -246,6 +248,7 @@ export const TanStackDevtools = ({
             const target = e.ownerDocument.getElementById(id)
 
             if (target) {
+              panesRef.current.set(id, e)
               setPluginContainers((prev) => ({
                 ...prev,
                 [id]: e,
@@ -254,10 +257,16 @@ export const TanStackDevtools = ({
 
             convertRender(plugin.render, setPluginComponents, e, theme)
           },
-          // The shell calls this when a plugin's pane closes, so the portal into
-          // the pane element is removed and the plugin unmounts.
+          // The shell calls this when a plugin's pane closes, before detaching
+          // the pane element. The tree is unmounted right away, because the
+          // state update below only removes the portal in a later render.
           destroy: (pluginId) => {
             const id = `${PLUGIN_CONTAINER_ID}-${pluginId}`
+            const pane = panesRef.current.get(id)
+            if (pane) {
+              panesRef.current.delete(id)
+              render(null, pane)
+            }
             setPluginContainers((prev) => omitKey(prev, id))
             setPluginComponents((prev) => omitKey(prev, id))
             plugin.destroy?.(pluginId)

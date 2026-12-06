@@ -1,6 +1,6 @@
 import { TanStackDevtoolsCore } from '@tanstack/devtools'
 import { createContext, render } from 'preact'
-import { useContext, useEffect, useState } from 'preact/hooks'
+import { useContext, useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { act } from 'preact/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtools } from '../src/devtools'
@@ -128,6 +128,45 @@ describe('TanStackDevtools (Preact adapter)', () => {
       expect(cleanup).toHaveBeenCalledTimes(1)
       expect(pane.textContent).toBe('')
       expect(destroy).toHaveBeenCalledExactlyOnceWith('p')
+    })
+
+    it('unmounts the plugin before the shell detaches its pane', () => {
+      // Preact defers passive (`useEffect`) cleanups past paint even on
+      // unmount, so the synchronous part is the DOM and layout cleanups.
+      const cleanup = vi.fn<() => void>()
+      const destroy = vi.fn<(pluginId: string) => void>()
+      function Plugin() {
+        useLayoutEffect(() => cleanup, [])
+        return <span>plugin</span>
+      }
+
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[{ id: 'p', name: 'P', render: <Plugin />, destroy }]}
+          />,
+          host,
+        )
+      })
+      const [plugin] = getCorePlugins()
+      const pane = createPane('p')
+
+      act(() => {
+        plugin!.render(pane, props)
+      })
+
+      act(() => {
+        plugin!.destroy!('p')
+        // The shell detaches the pane right after `destroy` returns.
+        expect(pane.textContent).toBe('')
+        expect(cleanup).toHaveBeenCalledTimes(1)
+        pane.remove()
+      })
+
+      expect(cleanup).toHaveBeenCalledTimes(1)
+      expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(
+        destroy.mock.invocationCallOrder[0]!,
+      )
     })
 
     it('keeps other plugins mounted when one plugin is destroyed', () => {
