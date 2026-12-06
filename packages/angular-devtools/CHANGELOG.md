@@ -1,5 +1,18 @@
 # @tanstack/angular-devtools
 
+## 0.0.15
+
+### Patch Changes
+
+- [#636](https://github.com/TanStack/devtools/pull/636) [`068d785`](https://github.com/TanStack/devtools/commit/068d7854e2c82c0a017d8df2ed10268ef3521b11) - Always pass `customTrigger` and `openSourceUrl` to the devtools core when `config` changes, so removing them after mount clears them instead of keeping the previous value.
+
+- [#621](https://github.com/TanStack/devtools/pull/621) [`b8e5440`](https://github.com/TanStack/devtools/commit/b8e5440b4327054f0d6103cfd8a566fcc40a7eb5) - Spread the devtools core's plugin props (`theme`, `devtoolsOpen`) into Angular plugin title components instead of passing the whole object as the `theme` input. Title components now receive `theme` as a string and also get `devtoolsOpen`; user-provided `inputs` still take precedence.
+
+- [#623](https://github.com/TanStack/devtools/pull/623) [`02097a9`](https://github.com/TanStack/devtools/commit/02097a9fd020c49515e7854e0f634c77a51916c1) - Stop Angular plugin title components from accumulating. The devtools core renders a plugin's title again whenever `theme` or the open state changes, and when its strip entry is recreated; each render used to create another component that stayed attached until the whole devtools was torn down. The title component is now updated in place when it is rendered into the same container, and the previous one is destroyed when the container is recreated.
+
+- Updated dependencies [[`908e24a`](https://github.com/TanStack/devtools/commit/908e24a7af4e00447ab1060cb20087e80b56d929), [`70adbda`](https://github.com/TanStack/devtools/commit/70adbdab109df2dfc9f3a2b796672b33b39c2bb3), [`3041c48`](https://github.com/TanStack/devtools/commit/3041c48e3458dd10996d84a08047fc6378962144), [`0c12637`](https://github.com/TanStack/devtools/commit/0c1263722208cd97dbda060facb8412d5adbb424)]:
+  - @tanstack/devtools@0.17.1
+
 ## 0.0.14
 
 ### Patch Changes
@@ -69,6 +82,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the

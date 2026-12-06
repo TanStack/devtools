@@ -1,5 +1,14 @@
 # @tanstack/svelte-devtools
 
+## 0.1.10
+
+### Patch Changes
+
+- [#635](https://github.com/TanStack/devtools/pull/635) [`31d0385`](https://github.com/TanStack/devtools/commit/31d038505ef37728b47a4ff663433f4b76850583) - Always pass `customTrigger` and `openSourceUrl` to the devtools core when `config` changes, so removing them after mount clears them instead of keeping the previous value.
+
+- Updated dependencies [[`908e24a`](https://github.com/TanStack/devtools/commit/908e24a7af4e00447ab1060cb20087e80b56d929), [`70adbda`](https://github.com/TanStack/devtools/commit/70adbdab109df2dfc9f3a2b796672b33b39c2bb3), [`3041c48`](https://github.com/TanStack/devtools/commit/3041c48e3458dd10996d84a08047fc6378962144), [`0c12637`](https://github.com/TanStack/devtools/commit/0c1263722208cd97dbda060facb8412d5adbb424)]:
+  - @tanstack/devtools@0.17.1
+
 ## 0.1.9
 
 ### Patch Changes

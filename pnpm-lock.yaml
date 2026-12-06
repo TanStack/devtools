@@ -529,10 +529,10 @@ importers:
         specifier: ^21.2.0
         version: 21.2.12(@angular/common@21.2.12(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(@angular/platform-browser@21.2.12(@angular/common@21.2.12(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@tanstack/angular-devtools':
-        specifier: ^0.0.14
+        specifier: ^0.0.15
         version: link:../../../packages/angular-devtools
       '@tanstack/devtools-a11y':
-        specifier: ^0.3.0
+        specifier: ^0.4.0
         version: link:../../../packages/devtools-a11y
       '@tanstack/devtools-event-client':
         specifier: 0.5.1
@@ -578,7 +578,7 @@ importers:
         specifier: ^21.2.0
         version: 21.2.12(@angular/common@21.2.12(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(@angular/platform-browser@21.2.12(@angular/common@21.2.12(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@tanstack/angular-devtools':
-        specifier: ^0.0.14
+        specifier: ^0.0.15
         version: link:../../../packages/angular-devtools
       '@tanstack/devtools-event-client':
         specifier: 0.5.1
@@ -624,10 +624,10 @@ importers:
         specifier: ^21.2.0
         version: 21.2.12(@angular/common@21.2.12(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(@angular/platform-browser@21.2.12(@angular/common@21.2.12(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@tanstack/angular-devtools':
-        specifier: ^0.0.14
+        specifier: ^0.0.15
         version: link:../../../packages/angular-devtools
       '@tanstack/devtools':
-        specifier: ^0.17.0
+        specifier: ^0.17.1
         version: link:../../../packages/devtools
       '@tanstack/devtools-event-client':
         specifier: 0.5.1
@@ -681,7 +681,7 @@ importers:
         specifier: ^21.2.0
         version: 21.2.12(@angular/common@21.2.12(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(@angular/platform-browser@21.2.12(@angular/common@21.2.12(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.12(@angular/compiler@21.2.12)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@tanstack/angular-devtools':
-        specifier: ^0.0.14
+        specifier: ^0.0.15
         version: link:../../../packages/angular-devtools
       '@tanstack/devtools-event-client':
         specifier: 0.5.1
@@ -728,7 +728,7 @@ importers:
         specifier: ^2.10.3
         version: 2.10.5(@babel/core@7.29.0)(preact@11.0.1)(rollup@4.60.1)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.8.3))
       '@tanstack/devtools-ui':
-        specifier: 0.8.0
+        specifier: 0.8.1
         version: link:../../../packages/devtools-ui
       '@tanstack/devtools-vite':
         specifier: 0.8.7
@@ -799,10 +799,10 @@ importers:
   examples/react/a11y-devtools:
     dependencies:
       '@tanstack/devtools-a11y':
-        specifier: ^0.3.0
+        specifier: ^0.4.0
         version: link:../../../packages/devtools-a11y
       '@tanstack/react-devtools':
-        specifier: ^0.10.15
+        specifier: ^0.10.16
         version: link:../../../packages/react-devtools
       react:
         specifier: ^19.2.0
@@ -842,7 +842,7 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/devtools-webmcp
       '@tanstack/react-devtools':
-        specifier: ^0.10.15
+        specifier: ^0.10.16
         version: link:../../../packages/react-devtools
       '@tanstack/react-form':
         specifier: ^1.23.7
@@ -870,7 +870,7 @@ importers:
         version: 4.4.3
     devDependencies:
       '@tanstack/devtools-ui':
-        specifier: 0.8.0
+        specifier: 0.8.1
         version: link:../../../packages/devtools-ui
       '@tanstack/devtools-vite':
         specifier: 0.8.7
@@ -1051,7 +1051,7 @@ importers:
         specifier: 0.5.1
         version: link:../../../packages/event-bus-client
       '@tanstack/react-devtools':
-        specifier: ^0.10.15
+        specifier: ^0.10.16
         version: link:../../../packages/react-devtools
       react:
         specifier: ^19.2.0
@@ -1076,7 +1076,7 @@ importers:
   examples/react/drizzle:
     dependencies:
       '@tanstack/react-devtools':
-        specifier: ^0.10.15
+        specifier: ^0.10.16
         version: link:../../../packages/react-devtools
       '@tanstack/react-router':
         specifier: ^1.132.0
@@ -1131,7 +1131,7 @@ importers:
         specifier: 0.5.1
         version: link:../../../packages/event-bus-client
       '@tanstack/react-devtools':
-        specifier: ^0.10.15
+        specifier: ^0.10.16
         version: link:../../../packages/react-devtools
       '@tanstack/react-query':
         specifier: ^5.90.1
@@ -1156,7 +1156,7 @@ importers:
         version: 4.4.3
     devDependencies:
       '@tanstack/devtools-ui':
-        specifier: 0.8.0
+        specifier: 0.8.1
         version: link:../../../packages/devtools-ui
       '@tanstack/devtools-vite':
         specifier: 0.8.7
@@ -1189,7 +1189,7 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/event-bus-client
       '@tanstack/react-devtools':
-        specifier: ^0.10.15
+        specifier: ^0.10.16
         version: link:../../../packages/react-devtools
       '@tanstack/react-router':
         specifier: ^1.132.0
@@ -1375,7 +1375,7 @@ importers:
         specifier: workspace:^
         version: link:../../../packages/event-bus-client
       '@tanstack/react-devtools':
-        specifier: ^0.10.15
+        specifier: ^0.10.16
         version: link:../../../packages/react-devtools
       '@tanstack/react-query':
         specifier: ^5.90.1
@@ -1424,7 +1424,7 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/devtools-a11y
       '@tanstack/solid-devtools':
-        specifier: ^0.9.0
+        specifier: ^0.9.1
         version: link:../../../packages/solid-devtools
       solid-js:
         specifier: ^2.0.0
@@ -1449,7 +1449,7 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0(solid-js@2.0.0)
       '@tanstack/solid-devtools':
-        specifier: ^0.9.0
+        specifier: ^0.9.1
         version: link:../../../packages/solid-devtools
       '@tanstack/solid-query':
         specifier: ^6.0.0-rc.5
@@ -1486,10 +1486,10 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0(solid-js@2.0.0)
       '@tanstack/devtools-ui':
-        specifier: 0.8.0
+        specifier: 0.8.1
         version: link:../../../packages/devtools-ui
       '@tanstack/solid-devtools':
-        specifier: ^0.9.0
+        specifier: ^0.9.1
         version: link:../../../packages/solid-devtools
       solid-js:
         specifier: ^2.0.0
@@ -1511,10 +1511,10 @@ importers:
   examples/vue/basic:
     dependencies:
       '@tanstack/devtools':
-        specifier: ^0.17.0
+        specifier: ^0.17.1
         version: link:../../../packages/devtools
       '@tanstack/vue-devtools':
-        specifier: ^0.2.29
+        specifier: ^0.2.30
         version: link:../../../packages/vue-devtools
       '@tanstack/vue-query':
         specifier: ^5.90.5
