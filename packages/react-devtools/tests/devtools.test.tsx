@@ -360,4 +360,106 @@ describe('TanStackDevtools (React adapter)', () => {
       customTrigger: undefined,
     })
   })
+
+  it('should clear the custom trigger in the core via setConfig when it is removed after mount', () => {
+    const openSourceUrl = (source: string) => source
+    const { rerender } = render(
+      <TanStackDevtools
+        config={{ customTrigger: <button />, openSourceUrl }}
+      />,
+    )
+    setConfigMock.mockClear()
+
+    rerender(<TanStackDevtools config={{ openSourceUrl }} />)
+
+    expect(setConfigMock).toHaveBeenCalledTimes(1)
+    // 'toStrictEqual' keeps a key passed as 'undefined' apart from a missing key.
+    expect(setConfigMock.mock.calls[0]![0]).toStrictEqual({
+      config: { customTrigger: undefined, openSourceUrl },
+    })
+  })
+
+  it('should pass the stable custom trigger wrapper to the core via setConfig when it is added after mount', () => {
+    const { rerender } = render(<TanStackDevtools />)
+    setConfigMock.mockClear()
+
+    rerender(<TanStackDevtools config={{ customTrigger: <button /> }} />)
+
+    expect(setConfigMock).toHaveBeenCalledTimes(1)
+    const { customTrigger } = setConfigMock.mock.calls[0]![0].config!
+    expect(customTrigger).toBeTypeOf('function')
+    expect(setConfigMock.mock.calls[0]![0]).toStrictEqual({
+      config: { customTrigger, openSourceUrl: undefined },
+    })
+
+    // The wrapper sent after mount portals the current trigger like the one
+    // passed at construction.
+    rerender(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="trigger-added" /> }}
+      />,
+    )
+    const triggerEl = createContainer('div', 'trigger')
+
+    act(() => {
+      customTrigger!(triggerEl, { theme: 'dark' })
+    })
+
+    expect(within(triggerEl).getByTestId('trigger-added')).toBeInTheDocument()
+  })
+
+  it('should pass the same custom trigger wrapper that the core was constructed with', () => {
+    const { rerender } = render(
+      <TanStackDevtools config={{ customTrigger: <button /> }} />,
+    )
+    setConfigMock.mockClear()
+
+    const openSourceUrl = (source: string) => source
+    rerender(
+      <TanStackDevtools
+        config={{ customTrigger: <button />, openSourceUrl }}
+      />,
+    )
+
+    expect(setConfigMock).toHaveBeenCalledTimes(1)
+    expect(setConfigMock.mock.calls[0]![0]).toStrictEqual({
+      config: {
+        customTrigger: getCoreInit().config!.customTrigger,
+        openSourceUrl,
+      },
+    })
+  })
+
+  it('should forward a swapped openSourceUrl to the core via setConfig after mount', () => {
+    const openSourceUrlA = (source: string) => `a:${source}`
+    const openSourceUrlB = (source: string) => `b:${source}`
+    const { rerender } = render(
+      <TanStackDevtools config={{ openSourceUrl: openSourceUrlA }} />,
+    )
+    setConfigMock.mockClear()
+
+    rerender(<TanStackDevtools config={{ openSourceUrl: openSourceUrlB }} />)
+
+    expect(setConfigMock).toHaveBeenCalledTimes(1)
+    expect(setConfigMock.mock.calls[0]![0]).toStrictEqual({
+      config: { customTrigger: undefined, openSourceUrl: openSourceUrlB },
+    })
+  })
+
+  it('should not call setConfig when only the custom trigger element changes', () => {
+    const { rerender } = render(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="a" /> }}
+      />,
+    )
+    setConfigMock.mockClear()
+
+    rerender(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="b" /> }}
+      />,
+    )
+
+    expect(setConfigMock).not.toHaveBeenCalled()
+  })
 })
