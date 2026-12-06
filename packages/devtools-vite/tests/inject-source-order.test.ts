@@ -48,7 +48,7 @@ describe('inject-source order', () => {
   })
 
   afterAll(async () => {
-    await server?.close()
+    await server.close()
     rmSync(root, { recursive: true, force: true })
   })
 
