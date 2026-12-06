@@ -39,6 +39,20 @@ export interface TanStackDevtoolsInit {
   eventBusConfig?: ClientEventBusConfig
 }
 
+// Keeps only the keys present in `config`, so a key passed as `undefined`
+// clears the setting and a key left out keeps it.
+const pickLiveConfig = (
+  config: Partial<TanStackDevtoolsConfig>,
+): LiveConfig => {
+  const liveConfig: LiveConfig = {}
+  for (const key of LIVE_CONFIG_KEYS) {
+    if (key in config) {
+      Object.assign(liveConfig, { [key]: config[key] })
+    }
+  }
+  return liveConfig
+}
+
 export class TanStackDevtoolsCore {
   #config: TanStackDevtoolsConfig = {
     ...initialState.settings,
@@ -88,7 +102,7 @@ export class TanStackDevtoolsCore {
             this.#setLiveConfig = setLiveConfig
             // The setter arrives from an effect, so a `setConfig` that ran
             // since the shell read `config` has not reached the store yet.
-            setLiveConfig(this.#pickLiveConfig(this.#config))
+            setLiveConfig(pickLiveConfig(this.#config))
           },
         })
 
@@ -100,18 +114,6 @@ export class TanStackDevtoolsCore {
         this.#state = 'unmounted'
         console.error('[TanStack Devtools] Failed to load:', err)
       })
-  }
-
-  // Keeps only the keys present in `config`, so a key passed as `undefined`
-  // clears the setting and a key left out keeps it.
-  #pickLiveConfig(config: Partial<TanStackDevtoolsConfig>): LiveConfig {
-    const liveConfig: LiveConfig = {}
-    for (const key of LIVE_CONFIG_KEYS) {
-      if (key in config) {
-        Object.assign(liveConfig, { [key]: config[key] })
-      }
-    }
-    return liveConfig
   }
 
   unmount() {
@@ -138,7 +140,7 @@ export class TanStackDevtoolsCore {
       ...config,
     }
     if (config && this.#state === 'mounted' && this.#setLiveConfig) {
-      this.#setLiveConfig(this.#pickLiveConfig(config))
+      this.#setLiveConfig(pickLiveConfig(config))
     }
     if (plugins) {
       this.#plugins = plugins

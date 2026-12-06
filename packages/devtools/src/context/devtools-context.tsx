@@ -19,7 +19,7 @@ import {
   getStorageItem,
   setStorageItem,
 } from '../utils/storage'
-import { LIVE_CONFIG_KEYS, initialState } from './devtools-store'
+import { initialState } from './devtools-store'
 import type { JSX } from '@solidjs/web'
 import type {
   DevtoolsStore,
@@ -272,16 +272,11 @@ export const DevtoolsProvider = (props: ContextProps) => {
   )
 
   // Writes the store directly rather than through `value.setStore`, which
-  // would save every current setting to local storage along the way. A key
-  // that is present but `undefined` clears the setting; a missing key is left
-  // alone.
+  // would save every current setting to local storage along the way. The core
+  // passes only the keys it was given, so an `undefined` one clears the setting.
   const updateLiveConfig = (config: LiveConfig) => {
     setStore((draft) => {
-      for (const key of LIVE_CONFIG_KEYS) {
-        if (key in config) {
-          Object.assign(draft.settings, { [key]: config[key] })
-        }
-      }
+      Object.assign(draft.settings, config)
     })
   }
 
