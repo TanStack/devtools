@@ -1,4 +1,4 @@
-import { TanStackDevtoolsCore } from '@tanstack/devtools'
+import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
@@ -133,15 +133,10 @@ const convertRender = (
   }))
 }
 
-const convertTrigger = (
-  Component: TriggerRender,
-  setComponent: React.Dispatch<React.SetStateAction<JSX.Element | null>>,
-  e: HTMLElement,
-  props: TriggerProps,
-) => {
-  const element =
-    typeof Component === 'function' ? Component(e, props) : Component
-  setComponent(element)
+const omitKey = <T,>(record: Record<string, T>, key: string) => {
+  if (!(key in record)) return record
+  const { [key]: _, ...rest } = record
+  return rest
 }
 
 export const TanStackDevtools = ({
@@ -157,9 +152,12 @@ export const TanStackDevtools = ({
   const [titleContainers, setTitleContainers] = useState<
     Record<string, HTMLElement>
   >({})
-  const [triggerContainer, setTriggerContainer] = useState<HTMLElement | null>(
-    null,
-  )
+  // The core calls `customTrigger` with its element and props. The element
+  // itself is derived from the current `config.customTrigger` at render time.
+  const [triggerTarget, setTriggerTarget] = useState<{
+    el: HTMLElement
+    props: TriggerProps
+  } | null>(null)
 
   const [PluginComponents, setPluginComponents] = useState<
     Record<string, JSX.Element>
@@ -167,9 +165,6 @@ export const TanStackDevtools = ({
   const [TitleComponents, setTitleComponents] = useState<
     Record<string, JSX.Element>
   >({})
-  const [TriggerComponent, setTriggerComponent] = useState<JSX.Element | null>(
-    null,
-  )
 
   const pluginsMap: Array<TanStackDevtoolsPlugin> = useMemo(
     () =>
@@ -210,6 +205,14 @@ export const TanStackDevtools = ({
 
             convertRender(plugin.render, setPluginComponents, e, theme)
           },
+          // The core calls this when a plugin's pane closes, so the portal into
+          // the pane element is removed and the plugin unmounts.
+          destroy: (pluginId) => {
+            const id = `${PLUGIN_CONTAINER_ID}-${pluginId}`
+            setPluginContainers((prev) => omitKey(prev, id))
+            setPluginComponents((prev) => omitKey(prev, id))
+            plugin.destroy?.(pluginId)
+          },
         }
       }) ?? [],
     [plugins],
@@ -221,10 +224,7 @@ export const TanStackDevtools = ({
       config: {
         ...coreConfig,
         customTrigger: customTrigger
-          ? (el, props) => {
-              setTriggerContainer(el)
-              convertTrigger(customTrigger, setTriggerComponent, el, props)
-            }
+          ? (el, props) => setTriggerTarget({ el, props })
           : undefined,
       },
       eventBusConfig,
@@ -253,25 +253,34 @@ export const TanStackDevtools = ({
     Object.values(titleContainers).length > 0 &&
     Object.values(TitleComponents).length > 0
 
+  const customTrigger = config?.customTrigger
+  const triggerPortal =
+    triggerTarget && customTrigger
+      ? createPortal(
+          typeof customTrigger === 'function'
+            ? customTrigger(triggerTarget.el, triggerTarget.props)
+            : customTrigger,
+          triggerTarget.el,
+        )
+      : null
+
   return (
     <>
       <div style={{ position: 'absolute' }} ref={devToolRef} />
 
       {hasPlugins
         ? Object.entries(pluginContainers).map(([key, pluginContainer]) =>
-            createPortal(<>{PluginComponents[key]}</>, pluginContainer),
+            createPortal(<>{PluginComponents[key]}</>, pluginContainer, key),
           )
         : null}
 
       {hasTitles
         ? Object.entries(titleContainers).map(([key, titleContainer]) =>
-            createPortal(<>{TitleComponents[key]}</>, titleContainer),
+            createPortal(<>{TitleComponents[key]}</>, titleContainer, key),
           )
         : null}
 
-      {triggerContainer && TriggerComponent
-        ? createPortal(<>{TriggerComponent}</>, triggerContainer)
-        : null}
+      {triggerPortal}
     </>
   )
 }
