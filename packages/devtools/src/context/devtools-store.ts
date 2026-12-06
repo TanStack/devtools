@@ -211,6 +211,8 @@ export type LiveConfig = Partial<
 >
 
 export const initialState: DevtoolsStore = {
+  // List every settings key, even optional ones as `undefined`: stored settings
+  // keep only the keys found here.
   settings: {
     defaultOpen: false,
     hideUntilHover: false,
