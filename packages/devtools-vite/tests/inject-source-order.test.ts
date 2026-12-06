@@ -10,7 +10,8 @@ import type { ViteDevServer } from 'vite'
 
 describe('inject-source order', () => {
   let root: string
-  let server: ViteDevServer
+  // Stays `undefined` if `createServer` rejects, so `afterAll` must guard it
+  let server: ViteDevServer | undefined
 
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), 'tsd-inject-order-'))
@@ -48,13 +49,13 @@ describe('inject-source order', () => {
   })
 
   afterAll(async () => {
-    await server.close()
+    await server?.close()
     rmSync(root, { recursive: true, force: true })
   })
 
   it('injects the same source location on the client and the server', async () => {
-    const client = await server.transformRequest('/App.tsx')
-    const ssr = await server.transformRequest('/App.tsx', { ssr: true })
+    const client = await server!.transformRequest('/App.tsx')
+    const ssr = await server!.transformRequest('/App.tsx', { ssr: true })
     const sourceOf = (code = '') => code.match(/App\.tsx:\d+:\d+/)?.[0]
 
     expect(sourceOf(client?.code)).toBe('App.tsx:2:10')
