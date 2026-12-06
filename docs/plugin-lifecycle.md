@@ -67,7 +67,7 @@ The `render` function is called:
 
 ### `destroy` (optional)
 
-Called when the plugin is removed from the active set (e.g., the user deactivates the tab) or when the devtools unmount entirely. It receives the `pluginId` as its argument. Use this for cleanup - cancelling timers, closing WebSocket connections, removing event listeners, etc.
+Called when the plugin is removed from the active set (e.g., the user deactivates the tab), when an open plugin is removed from `plugins` while the devtools are running, or when the devtools unmount entirely. It receives the `pluginId` as its argument. Use this for cleanup - cancelling timers, closing WebSocket connections, removing event listeners, etc.
 
 Most plugins don't need to implement `destroy` because framework adapters handle cleanup automatically.
 
@@ -229,7 +229,7 @@ Key behaviors:
 - **Maximum 3 visible plugins** - At most 3 plugin panels can be displayed simultaneously. Activating a 4th plugin deactivates the earliest one.
 - **`defaultOpen` vs. saved state** - If `defaultOpen: true` is set on a plugin and no saved state exists in localStorage, the plugin opens on first load. Once the user changes the selection, their preference takes precedence.
 - **Single-plugin auto-open** - If only one plugin is registered, it opens automatically regardless of `defaultOpen` or saved state.
-- **Stale plugin cleanup** - When the devtools load, any plugin IDs in the saved state that no longer match a registered plugin are automatically removed.
+- **Stale plugin cleanup** - When the devtools load, any plugin IDs in the saved state that no longer match a registered plugin are automatically removed. The same happens while the devtools are running: when a plugin is removed from `plugins` (for example with `setConfig({ plugins })`), its pane is closed, `destroy` is called, and its ID is dropped from the saved state.
 
 ## Cleanup
 
