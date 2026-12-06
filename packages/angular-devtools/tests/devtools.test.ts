@@ -237,4 +237,27 @@ describe('TanStackDevtools', () => {
 
     expect(onTitleDestroy).toHaveBeenCalledTimes(1)
   })
+
+  it('should pass removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', async () => {
+    await renderDevtools([])
+
+    // JIT can't see the `config` signal input either, so write it directly.
+    const node = devtoolsRef.instance.config[SIGNAL]
+    node.applyValueToInputSignal(node, {
+      customTrigger: () => {},
+      openSourceUrl: (source) => source,
+    })
+    await appRef.whenStable()
+
+    node.applyValueToInputSignal(node, {})
+    await appRef.whenStable()
+
+    const setConfig = vi.mocked(TanStackDevtoolsCore.prototype.setConfig)
+    const config = setConfig.mock.lastCall![0].config!
+
+    expect(Object.hasOwn(config, 'customTrigger')).toBe(true)
+    expect(config.customTrigger).toBeUndefined()
+    expect(Object.hasOwn(config, 'openSourceUrl')).toBe(true)
+    expect(config.openSourceUrl).toBeUndefined()
+  })
 })
