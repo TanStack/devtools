@@ -254,11 +254,14 @@ export const TanStackDevtools = ({
     Object.values(TitleComponents).length > 0
 
   const customTrigger = config?.customTrigger
-  const TriggerComponent =
+  const triggerPortal =
     triggerTarget && customTrigger
-      ? typeof customTrigger === 'function'
-        ? customTrigger(triggerTarget.el, triggerTarget.props)
-        : customTrigger
+      ? createPortal(
+          typeof customTrigger === 'function'
+            ? customTrigger(triggerTarget.el, triggerTarget.props)
+            : customTrigger,
+          triggerTarget.el,
+        )
       : null
 
   return (
@@ -277,9 +280,7 @@ export const TanStackDevtools = ({
           )
         : null}
 
-      {triggerTarget && TriggerComponent
-        ? createPortal(<>{TriggerComponent}</>, triggerTarget.el)
-        : null}
+      {triggerPortal}
     </>
   )
 }
