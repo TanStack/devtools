@@ -208,8 +208,9 @@ export const TanStackDevtools = ({
 
             convertRender(plugin.render, setPluginComponents, e, theme)
           },
-          // The core calls this when a plugin's pane closes, so the portal into
-          // the pane element is removed and the plugin unmounts.
+          // The core calls this when a plugin's pane closes. Dropping the
+          // container and component state unmounts the portal on the next React
+          // commit, which may land after the core has detached the pane element.
           destroy: (pluginId) => {
             const id = `${PLUGIN_CONTAINER_ID}-${pluginId}`
             setPluginContainers((prev) => omitKey(prev, id))

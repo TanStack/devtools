@@ -176,9 +176,15 @@ describe('TanStackDevtools (React adapter)', () => {
   })
 
   it('should mount the plugin again when the core renders its pane after destroying it', () => {
+    const cleanup = vi.fn<() => void>()
+    const Plugin = () => {
+      useEffect(() => cleanup, [])
+      return <div data-testid="plugin" />
+    }
+
     render(
       <TanStackDevtools
-        plugins={[{ id: 'p', name: 'P', render: <div data-testid="plugin" /> }]}
+        plugins={[{ id: 'p', name: 'P', render: <Plugin /> }]}
       />,
     )
 
@@ -193,6 +199,8 @@ describe('TanStackDevtools (React adapter)', () => {
       getCorePlugin().destroy!('p')
     })
 
+    expect(cleanup).toHaveBeenCalledTimes(1)
+
     // Reopening a pane gives the plugin a new element with the same id.
     containers.splice(0).forEach((el) => el.remove())
     const pluginEl = createContainer('div', 'plugin-container-p')
@@ -202,6 +210,7 @@ describe('TanStackDevtools (React adapter)', () => {
     })
 
     expect(within(pluginEl).getByTestId('plugin')).toBeInTheDocument()
+    expect(cleanup).toHaveBeenCalledTimes(1)
   })
 
   it('should keep other plugins mounted when one plugin is destroyed', () => {
