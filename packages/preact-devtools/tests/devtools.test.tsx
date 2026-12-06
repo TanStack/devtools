@@ -1,6 +1,6 @@
 import { TanStackDevtoolsCore } from '@tanstack/devtools'
 import { createContext, render } from 'preact'
-import { useContext, useState } from 'preact/hooks'
+import { useContext, useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { act } from 'preact/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtools } from '../src/devtools'
@@ -8,6 +8,7 @@ import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
 
 // The real core does a full Solid mount. The adapter only needs these methods.
 vi.mock('@tanstack/devtools', () => ({
+  PLUGIN_CONTAINER_ID: 'plugin-container',
   TanStackDevtoolsCore: vi.fn(
     class {
       mount = vi.fn()
@@ -18,6 +19,12 @@ vi.mock('@tanstack/devtools', () => ({
 }))
 
 const CoreMock = vi.mocked(TanStackDevtoolsCore)
+
+const props = { theme: 'dark' as const, devtoolsOpen: true }
+
+const getCorePlugins = () =>
+  (CoreMock.mock.calls[0]![0] as { plugins: Array<TanStackDevtoolsPlugin> })
+    .plugins
 
 const AppContext = createContext('default')
 
@@ -77,5 +84,153 @@ describe('TanStackDevtools (Preact adapter)', () => {
       render(null, host)
     })
     expect(container.textContent).toBe('')
+  })
+
+  describe('destroy', () => {
+    // The shell renders each plugin into a pane with this id.
+    const createPane = (pluginId: string) => {
+      const el = document.createElement('div')
+      el.id = `plugin-container-${pluginId}`
+      document.body.appendChild(el)
+      return el
+    }
+
+    it('unmounts the plugin when the shell destroys its pane and calls the plugin destroy', () => {
+      const cleanup = vi.fn<() => void>()
+      const destroy = vi.fn<(pluginId: string) => void>()
+      function Plugin() {
+        useEffect(() => cleanup, [])
+        return <span>plugin</span>
+      }
+
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[{ id: 'p', name: 'P', render: <Plugin />, destroy }]}
+          />,
+          host,
+        )
+      })
+      const [plugin] = getCorePlugins()
+      const pane = createPane('p')
+
+      act(() => {
+        plugin!.render(pane, props)
+      })
+      expect(pane.textContent).toBe('plugin')
+
+      // What the shell does when a pane closes: destroy, then detach.
+      act(() => {
+        plugin!.destroy!('p')
+        pane.remove()
+      })
+
+      expect(cleanup).toHaveBeenCalledTimes(1)
+      expect(pane.textContent).toBe('')
+      expect(destroy).toHaveBeenCalledExactlyOnceWith('p')
+    })
+
+    it('unmounts the plugin before the shell detaches its pane', () => {
+      // Preact defers passive (`useEffect`) cleanups past paint even on
+      // unmount, so the synchronous part is the DOM and layout cleanups.
+      const cleanup = vi.fn<() => void>()
+      const destroy = vi.fn<(pluginId: string) => void>()
+      function Plugin() {
+        useLayoutEffect(() => cleanup, [])
+        return <span>plugin</span>
+      }
+
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[{ id: 'p', name: 'P', render: <Plugin />, destroy }]}
+          />,
+          host,
+        )
+      })
+      const [plugin] = getCorePlugins()
+      const pane = createPane('p')
+
+      act(() => {
+        plugin!.render(pane, props)
+      })
+
+      act(() => {
+        plugin!.destroy!('p')
+        // The shell detaches the pane right after `destroy` returns.
+        expect(pane.textContent).toBe('')
+        expect(cleanup).toHaveBeenCalledTimes(1)
+        pane.remove()
+      })
+
+      expect(cleanup).toHaveBeenCalledTimes(1)
+      expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(
+        destroy.mock.invocationCallOrder[0]!,
+      )
+    })
+
+    it('keeps other plugins mounted when one plugin is destroyed', () => {
+      const cleanup = vi.fn<() => void>()
+      function Plugin() {
+        useEffect(() => cleanup, [])
+        return <span>q</span>
+      }
+
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[
+              { id: 'p', name: 'P', render: <span>p</span> },
+              { id: 'q', name: 'Q', render: <Plugin /> },
+            ]}
+          />,
+          host,
+        )
+      })
+      const [pluginP, pluginQ] = getCorePlugins()
+      const paneQ = createPane('q')
+
+      act(() => {
+        pluginP!.render(createPane('p'), props)
+        pluginQ!.render(paneQ, props)
+      })
+
+      act(() => {
+        pluginP!.destroy!('p')
+      })
+
+      expect(cleanup).not.toHaveBeenCalled()
+      expect(paneQ.textContent).toBe('q')
+    })
+
+    it('renders the plugin once into a new pane with the same id after destroy', () => {
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[{ id: 'p', name: 'P', render: <span>plugin</span> }]}
+          />,
+          host,
+        )
+      })
+      const [plugin] = getCorePlugins()
+      const first = createPane('p')
+
+      act(() => {
+        plugin!.render(first, props)
+      })
+      act(() => {
+        plugin!.destroy!('p')
+        first.remove()
+      })
+
+      const second = createPane('p')
+      act(() => {
+        plugin!.render(second, props)
+      })
+
+      expect(first.textContent).toBe('')
+      expect(second.textContent).toBe('plugin')
+      expect(document.querySelectorAll('span')).toHaveLength(1)
+    })
   })
 })
