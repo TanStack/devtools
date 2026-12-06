@@ -1,4 +1,4 @@
-import { TanStackDevtoolsCore } from '@tanstack/devtools'
+import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import { render } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type {
@@ -171,6 +171,12 @@ const convertRender = (
   }))
 }
 
+const omitKey = <T,>(record: Record<string, T>, key: string) => {
+  if (!(key in record)) return record
+  const { [key]: _, ...rest } = record
+  return rest
+}
+
 const convertTrigger = (
   Component: TriggerRender,
   setComponent: (component: JSX.Element | null) => void,
@@ -247,6 +253,14 @@ export const TanStackDevtools = ({
             }
 
             convertRender(plugin.render, setPluginComponents, e, theme)
+          },
+          // The shell calls this when a plugin's pane closes, before detaching
+          // the pane element, so the portal into it is unmounted with it.
+          destroy: (pluginId) => {
+            const id = `${PLUGIN_CONTAINER_ID}-${pluginId}`
+            setPluginContainers((prev) => omitKey(prev, id))
+            setPluginComponents((prev) => omitKey(prev, id))
+            plugin.destroy?.(pluginId)
           },
         }
       }) ?? [],
