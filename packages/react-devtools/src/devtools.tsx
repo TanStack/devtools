@@ -1,4 +1,4 @@
-import { TanStackDevtoolsCore } from '@tanstack/devtools'
+import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
@@ -133,6 +133,12 @@ const convertRender = (
   }))
 }
 
+const omitKey = <T,>(record: Record<string, T>, key: string) => {
+  if (!(key in record)) return record
+  const { [key]: _, ...rest } = record
+  return rest
+}
+
 const convertTrigger = (
   Component: TriggerRender,
   setComponent: React.Dispatch<React.SetStateAction<JSX.Element | null>>,
@@ -210,6 +216,14 @@ export const TanStackDevtools = ({
 
             convertRender(plugin.render, setPluginComponents, e, theme)
           },
+          // The core calls this when a plugin's pane closes, so the portal into
+          // the pane element is removed and the plugin unmounts.
+          destroy: (pluginId) => {
+            const id = `${PLUGIN_CONTAINER_ID}-${pluginId}`
+            setPluginContainers((prev) => omitKey(prev, id))
+            setPluginComponents((prev) => omitKey(prev, id))
+            plugin.destroy?.(pluginId)
+          },
         }
       }) ?? [],
     [plugins],
@@ -259,13 +273,13 @@ export const TanStackDevtools = ({
 
       {hasPlugins
         ? Object.entries(pluginContainers).map(([key, pluginContainer]) =>
-            createPortal(<>{PluginComponents[key]}</>, pluginContainer),
+            createPortal(<>{PluginComponents[key]}</>, pluginContainer, key),
           )
         : null}
 
       {hasTitles
         ? Object.entries(titleContainers).map(([key, titleContainer]) =>
-            createPortal(<>{TitleComponents[key]}</>, titleContainer),
+            createPortal(<>{TitleComponents[key]}</>, titleContainer, key),
           )
         : null}
 
