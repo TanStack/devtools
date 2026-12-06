@@ -4,7 +4,10 @@ import { useContext, useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { act } from 'preact/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtools } from '../src/devtools'
-import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
+import type {
+  TanStackDevtoolsConfig,
+  TanStackDevtoolsPlugin,
+} from '@tanstack/devtools'
 
 // The real core does a full Solid mount. The adapter only needs these methods.
 vi.mock('@tanstack/devtools', () => ({
@@ -232,5 +235,35 @@ describe('TanStackDevtools (Preact adapter)', () => {
       expect(second.textContent).toBe('plugin')
       expect(document.querySelectorAll('span')).toHaveLength(1)
     })
+  })
+
+  it('renders the current custom trigger when it changes after the core called it', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          config={{ customTrigger: <button>before</button> }}
+        />,
+        host,
+      )
+    })
+
+    const { config } = CoreMock.mock.calls[0]![0] as {
+      config: TanStackDevtoolsConfig
+    }
+    const triggerEl = document.createElement('div')
+    document.body.appendChild(triggerEl)
+
+    act(() => {
+      config.customTrigger!(triggerEl, { theme: 'dark' })
+    })
+    expect(triggerEl.textContent).toBe('before')
+
+    act(() => {
+      render(
+        <TanStackDevtools config={{ customTrigger: <button>after</button> }} />,
+        host,
+      )
+    })
+    expect(triggerEl.textContent).toBe('after')
   })
 })

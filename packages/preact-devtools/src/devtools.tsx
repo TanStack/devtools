@@ -177,17 +177,6 @@ const omitKey = <T,>(record: Record<string, T>, key: string) => {
   return rest
 }
 
-const convertTrigger = (
-  Component: TriggerRender,
-  setComponent: (component: JSX.Element | null) => void,
-  e: HTMLElement,
-  props: TriggerProps,
-) => {
-  const element =
-    typeof Component === 'function' ? Component(e, props) : Component
-  setComponent(element)
-}
-
 export const TanStackDevtools = ({
   plugins,
   config,
@@ -203,9 +192,12 @@ export const TanStackDevtools = ({
   const [titleContainers, setTitleContainers] = useState<
     Record<string, HTMLElement>
   >({})
-  const [triggerContainer, setTriggerContainer] = useState<HTMLElement | null>(
-    null,
-  )
+  // The core calls `customTrigger` with its element and props. The element
+  // itself is derived from the current `config.customTrigger` at render time.
+  const [triggerTarget, setTriggerTarget] = useState<{
+    el: HTMLElement
+    props: TriggerProps
+  } | null>(null)
 
   const [PluginComponents, setPluginComponents] = useState<
     Record<string, JSX.Element>
@@ -213,9 +205,6 @@ export const TanStackDevtools = ({
   const [TitleComponents, setTitleComponents] = useState<
     Record<string, JSX.Element>
   >({})
-  const [TriggerComponent, setTriggerComponent] = useState<JSX.Element | null>(
-    null,
-  )
 
   const pluginsMap: Array<TanStackDevtoolsPlugin> = useMemo(
     () =>
@@ -282,10 +271,7 @@ export const TanStackDevtools = ({
       config: {
         ...coreConfig,
         customTrigger: customTrigger
-          ? (el, props) => {
-              setTriggerContainer(el)
-              convertTrigger(customTrigger, setTriggerComponent, el, props)
-            }
+          ? (el, props) => setTriggerTarget({ el, props })
           : undefined,
       },
       eventBusConfig,
@@ -314,6 +300,14 @@ export const TanStackDevtools = ({
     Object.values(titleContainers).length > 0 &&
     Object.values(TitleComponents).length > 0
 
+  const customTrigger = config?.customTrigger
+  const TriggerComponent =
+    triggerTarget && customTrigger
+      ? typeof customTrigger === 'function'
+        ? customTrigger(triggerTarget.el, triggerTarget.props)
+        : customTrigger
+      : null
+
   return (
     <>
       <div style={{ position: 'absolute' }} ref={devToolRef} />
@@ -340,8 +334,8 @@ export const TanStackDevtools = ({
           })
         : null}
 
-      {triggerContainer && TriggerComponent ? (
-        <Portal container={triggerContainer}>{TriggerComponent}</Portal>
+      {triggerTarget && TriggerComponent ? (
+        <Portal container={triggerTarget.el}>{TriggerComponent}</Portal>
       ) : null}
     </>
   )
