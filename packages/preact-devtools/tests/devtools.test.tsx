@@ -340,6 +340,29 @@ describe('TanStackDevtools (Preact adapter)', () => {
       ])
     })
 
+    it('keeps passing `openSourceUrl` when only `customTrigger` is removed', () => {
+      const openSourceUrl = (source: string) => source
+
+      act(() => {
+        render(
+          <TanStackDevtools
+            config={{ customTrigger: <button>t</button>, openSourceUrl }}
+          />,
+          host,
+        )
+      })
+      getSetConfig().mockClear()
+
+      act(() => {
+        render(<TanStackDevtools config={{ openSourceUrl }} />, host)
+      })
+
+      expect(getSetConfig()).toHaveBeenCalledTimes(1)
+      expect(getLiveConfigCalls()).toStrictEqual([
+        { config: { customTrigger: undefined, openSourceUrl } },
+      ])
+    })
+
     it('passes the trigger wrapper when `customTrigger` is added after mount', () => {
       act(() => {
         render(<TanStackDevtools />, host)

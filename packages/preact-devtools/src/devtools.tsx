@@ -268,21 +268,21 @@ export const TanStackDevtools = ({
     [plugins],
   )
 
-  // One stable wrapper, so the core only hears about `customTrigger` when it
-  // is added or removed, not on every new element.
-  const [renderTrigger] = useState(
+  // Stable across renders, so the core does not re-run the trigger when only
+  // the element in `config.customTrigger` changes. A `useState` initializer is
+  // kept for the component's lifetime, unlike `useCallback`, which hot reload
+  // recreates while the core stays.
+  const [coreCustomTrigger] = useState(
     () => (el: HTMLElement, props: TriggerProps) =>
       setTriggerTarget({ el, props }),
   )
-  const hasCustomTrigger = !!config?.customTrigger
-  const openSourceUrl = config?.openSourceUrl
 
   const [devtools] = useState(() => {
     const { customTrigger, ...coreConfig } = config || {}
     return new TanStackDevtoolsCore({
       config: {
         ...coreConfig,
-        customTrigger: customTrigger ? renderTrigger : undefined,
+        customTrigger: customTrigger ? coreCustomTrigger : undefined,
       },
       eventBusConfig,
       plugins: pluginsMap,
@@ -295,17 +295,20 @@ export const TanStackDevtools = ({
     })
   }, [devtools, pluginsMap])
 
-  // `customTrigger` and `openSourceUrl` are not persisted, so the core keeps
-  // following them after mount. Both keys are always passed: a key set to
-  // `undefined` clears the setting, while a missing key would keep it.
+  const hasCustomTrigger = Boolean(config?.customTrigger)
+  const openSourceUrl = config?.openSourceUrl
+
+  // `customTrigger` and `openSourceUrl` are never persisted, so they follow
+  // the config after mount. Both keys are always passed, because the core
+  // clears a key passed as `undefined` and keeps a key left out.
   useEffect(() => {
     devtools.setConfig({
       config: {
-        customTrigger: hasCustomTrigger ? renderTrigger : undefined,
+        customTrigger: hasCustomTrigger ? coreCustomTrigger : undefined,
         openSourceUrl,
       },
     })
-  }, [devtools, renderTrigger, hasCustomTrigger, openSourceUrl])
+  }, [devtools, coreCustomTrigger, hasCustomTrigger, openSourceUrl])
 
   useEffect(() => {
     if (devToolRef.current) {
