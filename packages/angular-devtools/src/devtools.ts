@@ -93,7 +93,13 @@ export class TanStackDevtools {
       this.#destroyAllComponents()
 
       devtools.setConfig({
-        config,
+        // Always pass the function-valued keys, so removing one from `config`
+        // clears it in the core instead of keeping the previous value.
+        config: {
+          ...config,
+          customTrigger: config?.customTrigger,
+          openSourceUrl: config?.openSourceUrl,
+        },
         eventBusConfig,
         plugins: plugins?.map((p) => this.convertPlugin(p)) ?? [],
       })
