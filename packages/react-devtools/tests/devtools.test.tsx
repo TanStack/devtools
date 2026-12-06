@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { TanStackDevtoolsCore } from '@tanstack/devtools'
 import { act, render, within } from '@testing-library/react'
-import React from 'react'
+import React, { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtools } from '../src/devtools'
 import type {
@@ -19,6 +19,7 @@ const setConfigMock = vi.fn<TanStackDevtoolsCore['setConfig']>()
 // unmount + setConfig), so we can drive the portal wiring in isolation.
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- the mocked core class has '#private' fields, so it is replaced with a plain constructor instead of a typed partial module
 vi.mock('@tanstack/devtools', () => ({
+  PLUGIN_CONTAINER_ID: 'plugin-container',
   // Vitest 4 constructs mocks with `new`. Arrow functions are not constructors.
   TanStackDevtoolsCore: vi.fn<(this: TanStackDevtoolsCore) => void>(function (
     this: TanStackDevtoolsCore,
@@ -141,6 +142,69 @@ describe('TanStackDevtools (React adapter)', () => {
 
     expect(renderFn).toHaveBeenCalledExactlyOnceWith(pluginEl, props)
     expect(within(pluginEl).getByTestId('render-fn')).toBeInTheDocument()
+  })
+
+  it('should unmount the plugin when the core destroys its pane and forward the plugin destroy', () => {
+    const cleanup = vi.fn<() => void>()
+    const destroy = vi.fn<(pluginId: string) => void>()
+    const Plugin = () => {
+      useEffect(() => cleanup, [])
+      return <div data-testid="plugin" />
+    }
+
+    render(
+      <TanStackDevtools
+        plugins={[{ id: 'p', name: 'P', render: <Plugin />, destroy }]}
+      />,
+    )
+
+    const pluginEl = createContainer('div', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugin().render(pluginEl, props)
+    })
+
+    expect(within(pluginEl).getByTestId('plugin')).toBeInTheDocument()
+
+    act(() => {
+      getCorePlugin().destroy!('p')
+    })
+
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(within(pluginEl).queryByTestId('plugin')).not.toBeInTheDocument()
+    expect(destroy).toHaveBeenCalledExactlyOnceWith('p')
+  })
+
+  it('should keep other plugins mounted when one plugin is destroyed', () => {
+    const cleanup = vi.fn<() => void>()
+    const Plugin = () => {
+      useEffect(() => cleanup, [])
+      return <div data-testid="q" />
+    }
+
+    render(
+      <TanStackDevtools
+        plugins={[
+          { id: 'p', name: 'P', render: <div /> },
+          { id: 'q', name: 'Q', render: <Plugin /> },
+        ]}
+      />,
+    )
+
+    const [pluginP, pluginQ] = getCoreInit().plugins!
+    const pluginQEl = createContainer('div', 'plugin-container-q')
+
+    act(() => {
+      pluginP!.render(createContainer('div', 'plugin-container-p'), props)
+      pluginQ!.render(pluginQEl, props)
+    })
+
+    act(() => {
+      pluginP!.destroy!('p')
+    })
+
+    expect(cleanup).not.toHaveBeenCalled()
+    expect(within(pluginQEl).getByTestId('q')).toBeInTheDocument()
   })
 
   it('should pass a string name through to the core unchanged', () => {
