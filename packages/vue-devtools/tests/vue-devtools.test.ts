@@ -4,9 +4,12 @@ import {
   TanStackDevtoolsCore,
 } from '@tanstack/devtools'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue'
 import { TanStackDevtools } from '../src'
-import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
+import type {
+  TanStackDevtoolsConfig,
+  TanStackDevtoolsPlugin,
+} from '@tanstack/devtools'
 import type { App } from 'vue'
 
 const Probe = defineComponent({
@@ -131,5 +134,27 @@ describe('TanStackDevtools', () => {
       theme: 'dark',
       devtoolsOpen: false,
     })
+  })
+
+  it('should pass removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', async () => {
+    const config = shallowRef<Partial<TanStackDevtoolsConfig>>({
+      customTrigger: () => {},
+      openSourceUrl: (source) => source,
+    })
+    app = createApp({
+      render: () => h(TanStackDevtools, { config: config.value }),
+    })
+    app.mount(root)
+
+    config.value = {}
+    await nextTick()
+
+    const setConfig = vi.mocked(TanStackDevtoolsCore.prototype.setConfig)
+    const lastConfig = setConfig.mock.lastCall![0].config!
+
+    expect(Object.hasOwn(lastConfig, 'customTrigger')).toBe(true)
+    expect(lastConfig.customTrigger).toBeUndefined()
+    expect(Object.hasOwn(lastConfig, 'openSourceUrl')).toBe(true)
+    expect(lastConfig.openSourceUrl).toBeUndefined()
   })
 })
