@@ -488,6 +488,35 @@ describe('saving to localStorage', () => {
     unmount()
   })
 
+  it('drops stored keys that are not settings and saves the cleaned settings', () => {
+    localStorage.setItem(
+      TANSTACK_DEVTOOLS_SETTINGS,
+      JSON.stringify({
+        panelLocation: 'top',
+        plugins: [{ id: 'stale' }],
+        config: { theme: 'dark' },
+        eventBusConfig: { debug: true },
+        unknown: 1,
+      }),
+    )
+    const { context, unmount } = mountProvider()
+    expect(context.store.settings.panelLocation).toBe('top')
+    for (const key of ['plugins', 'config', 'eventBusConfig', 'unknown']) {
+      expect(context.store.settings).not.toHaveProperty(key)
+    }
+    context.setStore((prev) => ({
+      settings: { ...prev.settings, position: 'top-left' },
+    }))
+    flush()
+    expect(saved(TANSTACK_DEVTOOLS_SETTINGS)).toStrictEqual(
+      expect.objectContaining({ panelLocation: 'top', position: 'top-left' }),
+    )
+    for (const key of ['plugins', 'config', 'eventBusConfig', 'unknown']) {
+      expect(saved(TANSTACK_DEVTOOLS_SETTINGS)).not.toHaveProperty(key)
+    }
+    unmount()
+  })
+
   it('saves the new layout from replaceLayout', () => {
     const { context, unmount } = mountProvider()
     context.replaceLayout(null)

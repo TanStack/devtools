@@ -130,12 +130,17 @@ interface ContextProps {
   onSetLiveConfig?: (setLiveConfig: (config: LiveConfig) => void) => void
 }
 
+const SETTINGS_KEYS = new Set(Object.keys(initialState.settings))
+
 const getSettings = () => {
   const settingsString = getStorageItem(TANSTACK_DEVTOOLS_SETTINGS)
   const settings = tryParseJson<DevtoolsStore['settings']>(settingsString)
-  return {
-    ...settings,
-  }
+  // Keep only known settings keys. Older versions saved the whole init object
+  // (`plugins`, `config`, `eventBusConfig`) here; dropping them on load also
+  // drops them from the next save, which writes the store's settings back.
+  return Object.fromEntries(
+    Object.entries(settings ?? {}).filter(([key]) => SETTINGS_KEYS.has(key)),
+  ) as Partial<DevtoolsStore['settings']>
 }
 
 const generatePluginId = (plugin: TanStackDevtoolsPlugin, index: number) => {
