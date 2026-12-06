@@ -305,12 +305,14 @@ export const TanStackDevtools = ({
   // `customTrigger`, so fall back to the one from construction when it is
   // removed instead of leaving an empty trigger button.
   const customTrigger = config?.customTrigger ?? initialCustomTrigger
-  const TriggerComponent =
-    triggerTarget && customTrigger
-      ? typeof customTrigger === 'function'
-        ? customTrigger(triggerTarget.el, triggerTarget.props)
-        : customTrigger
-      : null
+  const triggerPortal =
+    triggerTarget && customTrigger ? (
+      <Portal container={triggerTarget.el}>
+        {typeof customTrigger === 'function'
+          ? customTrigger(triggerTarget.el, triggerTarget.props)
+          : customTrigger}
+      </Portal>
+    ) : null
 
   return (
     <>
@@ -338,9 +340,7 @@ export const TanStackDevtools = ({
           })
         : null}
 
-      {triggerTarget && TriggerComponent ? (
-        <Portal container={triggerTarget.el}>{TriggerComponent}</Portal>
-      ) : null}
+      {triggerPortal}
     </>
   )
 }
