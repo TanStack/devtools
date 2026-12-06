@@ -101,16 +101,21 @@ export class TanStackDevtoolsCore {
     this.#state = 'unmounted'
   }
 
-  setConfig(config: Partial<TanStackDevtoolsInit>) {
+  /**
+   * Update the init options. `plugins` also updates a mounted shell, while
+   * `config` only takes effect if the devtools have not mounted yet.
+   * `eventBusConfig` is read from the constructor only.
+   */
+  setConfig({ config, plugins }: Partial<TanStackDevtoolsInit>) {
     this.#config = {
       ...this.#config,
       ...config,
     }
-    if (config.plugins) {
-      this.#plugins = config.plugins
+    if (plugins) {
+      this.#plugins = plugins
       // Update the reactive store if mounted
       if (this.#state === 'mounted' && this.#setPlugins) {
-        this.#setPlugins(config.plugins)
+        this.#setPlugins(plugins)
       }
     }
   }

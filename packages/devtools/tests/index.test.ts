@@ -6,6 +6,7 @@ import { PiPProvider } from '../src/context/pip-context'
 import { TanStackDevtoolsCore } from '../src/core'
 import DevTools from '../src/devtools'
 import * as mountImpl from '../src/mount-impl'
+import { TANSTACK_DEVTOOLS_SETTINGS } from '../src/utils/storage'
 import type { TanStackDevtoolsConfig } from '../src/context/devtools-context'
 
 const shellDisposers = new Map<HTMLElement, () => void>()
@@ -161,5 +162,62 @@ describe('devtools core boundaries', () => {
     await vi.waitFor(() => expect(mockedMount).toHaveBeenCalledTimes(2))
     expect(error).toHaveBeenCalledTimes(2)
     expect(() => failing.unmount()).toThrow('Devtools is not mounted')
+  })
+})
+
+describe('TanStackDevtoolsCore.setConfig', () => {
+  const plugin = { id: 'one', name: 'One', render: () => {} }
+
+  it('keeps plugins and init keys out of the settings passed to mount', async () => {
+    const mockedMount = vi.spyOn(mountImpl, 'mountDevtools').mockReturnValue({
+      dispose: vi.fn(),
+      eventBus: { stop: vi.fn() },
+    })
+    const core = new TanStackDevtoolsCore({ config: { position: 'top-left' } })
+    // Adapters pass the whole init object, often before the async mount lands.
+    core.setConfig({
+      config: { hideUntilHover: true },
+      eventBusConfig: { debug: true },
+      plugins: [plugin],
+    })
+    core.mount(document.createElement('div'))
+    await vi.waitFor(() => expect(mockedMount).toHaveBeenCalledOnce())
+
+    const options = mockedMount.mock.calls[0]![0]
+    expect(options.config).not.toHaveProperty('plugins')
+    expect(options.config).not.toHaveProperty('config')
+    expect(options.config).not.toHaveProperty('eventBusConfig')
+    expect(options.config).toMatchObject({
+      position: 'top-left',
+      hideUntilHover: true,
+    })
+    expect(options.plugins).toEqual([plugin])
+    core.unmount()
+  })
+
+  it('does not persist plugins into the stored settings', async () => {
+    const core = new TanStackDevtoolsCore({})
+    core.setConfig({ plugins: [plugin] })
+    const host = document.body.appendChild(document.createElement('div'))
+    core.mount(host)
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('[aria-label="Open TanStack Devtools"]'),
+      ).not.toBeNull(),
+    )
+    // Any settings write saves the whole settings object.
+    document
+      .querySelector<HTMLButtonElement>(
+        '[aria-label="Open TanStack Devtools"]',
+      )!
+      .click()
+    await vi.waitFor(() =>
+      expect(localStorage.getItem(TANSTACK_DEVTOOLS_SETTINGS)).not.toBeNull(),
+    )
+    expect(
+      JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_SETTINGS)!),
+    ).not.toHaveProperty('plugins')
+    core.unmount()
+    host.remove()
   })
 })
