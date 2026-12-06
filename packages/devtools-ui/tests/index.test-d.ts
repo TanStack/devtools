@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import { CopiedCopier } from '../src/components/icons'
 import type { TanStackDevtoolsTheme } from '../src'
+import type { CopiedCopier } from '../src/components/icons'
 
 describe('CopiedCopier', () => {
   it('keeps theme required', () => {

@@ -33,32 +33,32 @@ function renderTree<TData, TName extends CollapsiblePaths<TData>>(
   return container
 }
 
-afterEach(() => {
-  vi.restoreAllMocks()
-  dispose()
-  container.remove()
-})
-
 describe('JsonTree', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    dispose()
+    container.remove()
+  })
+
   it.each(['light', 'dark'] as const)(
     'operates %s expanders from focus with Enter and Space',
     (theme) => {
       const el = renderTree({ nested: { value: 1 } }, { theme })
       const expander = el.querySelector<HTMLElement>('[aria-expanded]')!
-      expect(expander.getAttribute('role')).toBe('button')
+      expect(expander).toHaveAttribute('role', 'button')
       expect(expander.tabIndex).toBe(0)
-      expect(expander.getAttribute('aria-label')).toBeTruthy()
-      expect(expander.getAttribute('data-tsd-selected')).toBeNull()
+      expect(expander).toHaveAccessibleName()
+      expect(expander).not.toHaveAttribute('data-tsd-selected')
       expander.focus()
-      expect(document.activeElement).toBe(expander)
+      expect(expander).toHaveFocus()
       expander.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
       )
-      expect(expander.getAttribute('aria-expanded')).toBe('false')
+      expect(expander).toHaveAttribute('aria-expanded', 'false')
       expander.dispatchEvent(
         new KeyboardEvent('keydown', { key: ' ', bubbles: true }),
       )
-      expect(expander.getAttribute('aria-expanded')).toBe('true')
+      expect(expander).toHaveAttribute('aria-expanded', 'true')
     },
   )
 
@@ -66,7 +66,9 @@ describe('JsonTree', () => {
     'uses %s semantic current-color copy success and error states',
     async (theme) => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
-      const writeText = vi.fn().mockResolvedValue(undefined)
+      const writeText = vi
+        .fn<Clipboard['writeText']>()
+        .mockResolvedValue(undefined)
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
         value: { writeText },
@@ -79,7 +81,7 @@ describe('JsonTree', () => {
       await Promise.resolve()
       // The clipboard promise settles after the click's flush.
       flush()
-      expect(copy.getAttribute('data-copy-state')).toBe('SuccessCopy')
+      expect(copy).toHaveAttribute('data-copy-state', 'SuccessCopy')
       expect(copy.querySelector('path')?.getAttribute('stroke')).toBe(
         'currentColor',
       )
@@ -92,12 +94,13 @@ describe('JsonTree', () => {
       await Promise.resolve()
       // The clipboard promise settles after the click's flush.
       flush()
-      expect(second.getAttribute('data-copy-state')).toBe('ErrorCopy')
+      expect(second).toHaveAttribute('data-copy-state', 'ErrorCopy')
       expect(second.querySelector('path')?.getAttribute('stroke')).toBe(
         'currentColor',
       )
     },
   )
+
   describe('string', () => {
     it('renders a string value wrapped in quotes', () => {
       const el = renderTree('hello world')
@@ -291,12 +294,13 @@ describe('JsonTree', () => {
       )
       const syntax = [...el.querySelectorAll('[data-tsd-syntax]')]
       expect(syntax.length).toBeGreaterThan(0)
-      expect(syntax.every((node) => node.textContent?.trim())).toBe(true)
+      expect(syntax.every((node) => node.textContent.trim())).toBe(true)
       const selectedStates = [...el.querySelectorAll('[data-tsd-control]')].map(
         (node) => node.getAttribute('data-tsd-selected'),
       )
       expect(selectedStates.every((state) => state === null)).toBe(true)
     })
+
     it('renders quoted key names for primitive values', () => {
       const el = renderTree({ count: 5, label: 'test' })
       expect(el.textContent).toContain('"count"')
