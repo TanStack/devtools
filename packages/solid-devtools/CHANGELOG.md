@@ -1,5 +1,14 @@
 # @tanstack/solid-devtools
 
+## 0.9.1
+
+### Patch Changes
+
+- [#637](https://github.com/TanStack/devtools/pull/637) [`8622233`](https://github.com/TanStack/devtools/commit/8622233b7fa6984a245cba4e66a204c5f330cfcc) - Always pass `openSourceUrl` to the devtools core when `config` changes, so removing it after mount clears it instead of keeping the previous value.
+
+- Updated dependencies [[`908e24a`](https://github.com/TanStack/devtools/commit/908e24a7af4e00447ab1060cb20087e80b56d929), [`70adbda`](https://github.com/TanStack/devtools/commit/70adbdab109df2dfc9f3a2b796672b33b39c2bb3), [`3041c48`](https://github.com/TanStack/devtools/commit/3041c48e3458dd10996d84a08047fc6378962144), [`0c12637`](https://github.com/TanStack/devtools/commit/0c1263722208cd97dbda060facb8412d5adbb424)]:
+  - @tanstack/devtools@0.17.1
+
 ## 0.9.0
 
 ### Minor Changes
@@ -82,6 +91,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the
