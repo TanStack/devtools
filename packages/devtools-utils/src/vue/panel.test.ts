@@ -26,4 +26,30 @@ describe('createVuePanel', () => {
     app.unmount()
     expect(unmount).toHaveBeenCalledTimes(1)
   })
+
+  it('unmounts a core devtools class that uses private fields', () => {
+    const unmount = vi.fn<(el: HTMLElement | null) => void>()
+    const [Panel] = createVuePanel(
+      class {
+        #el: HTMLElement | null = null
+        mount(el: HTMLElement) {
+          this.#el = el
+        }
+        unmount() {
+          unmount(this.#el)
+        }
+      },
+    )
+    const host = document.createElement('div')
+
+    const app = createApp({
+      render: () =>
+        h(Panel, { devtoolsProps: { theme: 'dark', devtoolsOpen: true } }),
+    })
+    app.mount(host)
+
+    app.unmount()
+    expect(unmount).toHaveBeenCalledTimes(1)
+    expect(unmount).toHaveBeenCalledWith(expect.any(HTMLDivElement))
+  })
 })
