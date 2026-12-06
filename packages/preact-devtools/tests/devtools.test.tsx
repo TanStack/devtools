@@ -266,4 +266,31 @@ describe('TanStackDevtools (Preact adapter)', () => {
     })
     expect(triggerEl.textContent).toBe('after')
   })
+
+  it('keeps the initial custom trigger when it is removed after the core called it', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          config={{ customTrigger: <button>initial</button> }}
+        />,
+        host,
+      )
+    })
+
+    const { config } = CoreMock.mock.calls[0]![0] as {
+      config: TanStackDevtoolsConfig
+    }
+    const triggerEl = document.createElement('div')
+    document.body.appendChild(triggerEl)
+
+    act(() => {
+      config.customTrigger!(triggerEl, { theme: 'dark' })
+    })
+    expect(triggerEl.textContent).toBe('initial')
+
+    act(() => {
+      render(<TanStackDevtools config={{}} />, host)
+    })
+    expect(triggerEl.textContent).toBe('initial')
+  })
 })

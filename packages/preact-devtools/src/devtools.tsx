@@ -198,6 +198,7 @@ export const TanStackDevtools = ({
     el: HTMLElement
     props: TriggerProps
   } | null>(null)
+  const [initialCustomTrigger] = useState(() => config?.customTrigger)
 
   const [PluginComponents, setPluginComponents] = useState<
     Record<string, JSX.Element>
@@ -300,7 +301,10 @@ export const TanStackDevtools = ({
     Object.values(titleContainers).length > 0 &&
     Object.values(TitleComponents).length > 0
 
-  const customTrigger = config?.customTrigger
+  // The core keeps its custom trigger container once it was given a
+  // `customTrigger`, so fall back to the one from construction when it is
+  // removed instead of leaving an empty trigger button.
+  const customTrigger = config?.customTrigger ?? initialCustomTrigger
   const TriggerComponent =
     triggerTarget && customTrigger
       ? typeof customTrigger === 'function'
