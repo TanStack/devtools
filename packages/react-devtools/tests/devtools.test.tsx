@@ -326,6 +326,32 @@ describe('TanStackDevtools (React adapter)', () => {
     expect(within(triggerEl).getByTestId('trigger-element')).toBeInTheDocument()
   })
 
+  it('should portal the current custom trigger when it changes after the core called it', () => {
+    const { rerender } = render(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="trigger-before" /> }}
+      />,
+    )
+
+    const { customTrigger } = getCoreInit().config!
+    const triggerEl = createContainer('div', 'trigger')
+
+    act(() => {
+      customTrigger!(triggerEl, { theme: 'dark' })
+    })
+
+    rerender(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="trigger-after" /> }}
+      />,
+    )
+
+    expect(within(triggerEl).getByTestId('trigger-after')).toBeInTheDocument()
+    expect(
+      within(triggerEl).queryByTestId('trigger-before'),
+    ).not.toBeInTheDocument()
+  })
+
   it('should pass an undefined custom trigger to the core when none is configured', () => {
     render(<TanStackDevtools config={{ hideUntilHover: true }} />)
 
