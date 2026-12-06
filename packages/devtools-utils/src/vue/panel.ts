@@ -28,17 +28,18 @@ export function createVuePanel<
 
       onMounted(() => {
         const instance = new CoreClass(config.devtoolsProps as TComponentProps)
-        devtools.value = instance
 
         if (devToolRef.value) {
           instance.mount(devToolRef.value, config.props)
+          devtools.value = instance
         }
       })
 
       onUnmounted(() => {
-        if (devToolRef.value && devtools.value) {
-          devtools.value.unmount()
-        }
+        // Vue nulls template refs before 'onUnmounted' runs, so track the
+        // mounted instance instead of checking 'devToolRef'.
+        devtools.value?.unmount()
+        devtools.value = null
       })
 
       return () => {
