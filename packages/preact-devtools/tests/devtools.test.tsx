@@ -2,32 +2,54 @@ import { TanStackDevtoolsCore } from '@tanstack/devtools'
 import { createContext, render } from 'preact'
 import { useContext, useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { act } from 'preact/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtools } from '../src/devtools'
 import type {
   TanStackDevtoolsConfig,
   TanStackDevtoolsPlugin,
+  TanStackDevtoolsPluginProps,
+  TanStackDevtoolsTheme,
 } from '@tanstack/devtools'
+import type { JSX } from 'preact'
+
+const mountMock = vi.fn<TanStackDevtoolsCore['mount']>()
+const unmountMock = vi.fn<TanStackDevtoolsCore['unmount']>()
+const setConfigMock = vi.fn<TanStackDevtoolsCore['setConfig']>()
 
 // The real core does a full Solid mount. The adapter only needs these methods.
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- the mocked core class has '#private' fields, so it is replaced with a plain constructor instead of a typed partial module
 vi.mock('@tanstack/devtools', () => ({
   PLUGIN_CONTAINER_ID: 'plugin-container',
-  TanStackDevtoolsCore: vi.fn(
-    class {
-      mount = vi.fn()
-      unmount = vi.fn()
-      setConfig = vi.fn()
-    },
-  ),
+  // Vitest 4 constructs mocks with `new`. Arrow functions are not constructors.
+  TanStackDevtoolsCore: vi.fn<(this: TanStackDevtoolsCore) => void>(function (
+    this: TanStackDevtoolsCore,
+  ) {
+    this.mount = mountMock
+    this.unmount = unmountMock
+    this.setConfig = setConfigMock
+  }),
 }))
 
 const CoreMock = vi.mocked(TanStackDevtoolsCore)
 
 const props = { theme: 'dark' as const, devtoolsOpen: true }
 
+const getCoreInit = () => CoreMock.mock.calls[0]![0]
+
 const getCorePlugins = () =>
   (CoreMock.mock.calls[0]![0] as { plugins: Array<TanStackDevtoolsPlugin> })
     .plugins
+
+// The adapter only portals into containers it can find by id.
+const createContainer = <TTagName extends keyof HTMLElementTagNameMap>(
+  tagName: TTagName,
+  id: string,
+) => {
+  const el = document.createElement(tagName)
+  el.id = id
+  document.body.appendChild(el)
+  return el
+}
 
 const AppContext = createContext('default')
 
@@ -38,12 +60,197 @@ function Consumer() {
 describe('TanStackDevtools (Preact adapter)', () => {
   const host = document.createElement('div')
 
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
   afterEach(() => {
     act(() => {
       render(null, host)
     })
     document.body.innerHTML = ''
-    CoreMock.mockClear()
+  })
+
+  it('constructs the core only once across re-renders', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'p', name: 'P', render: <div /> }]}
+        />,
+        host,
+      )
+    })
+
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'q', name: 'Q', render: <div /> }]}
+        />,
+        host,
+      )
+    })
+
+    expect(CoreMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('mounts the core into the rendered div', () => {
+    act(() => {
+      render(<TanStackDevtools />, host)
+    })
+
+    expect(mountMock).toHaveBeenCalledExactlyOnceWith(
+      expect.any(HTMLDivElement),
+    )
+  })
+
+  it('passes a plugins change to the core via `setConfig` after mount', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'p', name: 'P', render: <div /> }]}
+        />,
+        host,
+      )
+    })
+    setConfigMock.mockClear()
+
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'q', name: 'Q', render: <div /> }]}
+        />,
+        host,
+      )
+    })
+
+    expect(setConfigMock).toHaveBeenCalledExactlyOnceWith({
+      plugins: [expect.objectContaining({ id: 'q', name: 'Q' })],
+    })
+  })
+
+  it('unmounts the core when the component unmounts', () => {
+    act(() => {
+      render(<TanStackDevtools />, host)
+    })
+
+    act(() => {
+      render(null, host)
+    })
+
+    expect(unmountMock).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it('calls a function render with the container and plugin props and renders its result', () => {
+    const renderFn = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element
+    >(() => <span>render fn</span>)
+
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'p', name: 'P', render: renderFn }]}
+        />,
+        host,
+      )
+    })
+    const pluginEl = createContainer('div', 'p')
+
+    act(() => {
+      getCorePlugins()[0]!.render(pluginEl, props)
+    })
+
+    expect(renderFn).toHaveBeenCalledExactlyOnceWith(pluginEl, props)
+    expect(pluginEl.textContent).toBe('render fn')
+  })
+
+  it('passes a string name through to the core unchanged', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'p', name: 'P', render: <div /> }]}
+        />,
+        host,
+      )
+    })
+
+    expect(getCorePlugins()[0]!.name).toBe('P')
+  })
+
+  it('renders an element name into the title container', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[
+            { id: 'p', name: <span>title element</span>, render: <div /> },
+          ]}
+        />,
+        host,
+      )
+    })
+    const { name } = getCorePlugins()[0]!
+    const titleEl = createContainer('h3', 'title-p')
+
+    act(() => {
+      ;(name as Exclude<typeof name, string>)(titleEl, props)
+    })
+
+    expect(titleEl.textContent).toBe('title element')
+  })
+
+  it('calls a function name with the title container and plugin props and renders its result', () => {
+    const nameFn = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element
+    >(() => <span>title fn</span>)
+
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'p', name: nameFn, render: <div /> }]}
+        />,
+        host,
+      )
+    })
+    const { name } = getCorePlugins()[0]!
+    const titleEl = createContainer('h3', 'title-p')
+
+    act(() => {
+      ;(name as Exclude<typeof name, string>)(titleEl, props)
+    })
+
+    expect(nameFn).toHaveBeenCalledExactlyOnceWith(titleEl, props)
+    expect(titleEl.textContent).toBe('title fn')
+  })
+
+  it('passes the trigger element and props to a function custom trigger and renders its result', () => {
+    const triggerFn = vi.fn<
+      (el: HTMLElement, props: { theme: TanStackDevtoolsTheme }) => JSX.Element
+    >(() => <button>trigger fn</button>)
+
+    act(() => {
+      render(<TanStackDevtools config={{ customTrigger: triggerFn }} />, host)
+    })
+    const { customTrigger } = getCoreInit().config!
+    const triggerEl = createContainer('div', 'trigger')
+
+    act(() => {
+      customTrigger!(triggerEl, { theme: 'light' })
+    })
+
+    expect(triggerFn).toHaveBeenCalledExactlyOnceWith(triggerEl, {
+      theme: 'light',
+    })
+    expect(triggerEl.textContent).toBe('trigger fn')
+  })
+
+  it('passes an undefined custom trigger to the core when none is configured', () => {
+    act(() => {
+      render(<TanStackDevtools config={{ hideUntilHover: true }} />, host)
+    })
+
+    expect(getCoreInit().config).toStrictEqual({
+      hideUntilHover: true,
+      customTrigger: undefined,
+    })
   })
 
   it('renders plugins with the context of the app', () => {
@@ -295,11 +502,7 @@ describe('TanStackDevtools (Preact adapter)', () => {
   })
 
   describe('live config', () => {
-    const getSetConfig = () =>
-      vi.mocked(
-        (CoreMock.mock.instances[0] as unknown as TanStackDevtoolsCore)
-          .setConfig,
-      )
+    const getSetConfig = () => setConfigMock
     const getLiveConfigCalls = () =>
       getSetConfig()
         .mock.calls.map(([init]) => init)
