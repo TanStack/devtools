@@ -267,10 +267,10 @@ Framework adapters handle their own cleanup automatically:
 - **Solid** disposes of the Portal's reactive scope, running any `onCleanup` callbacks.
 - **Svelte** calls `unmount()` for the mounted component, running its cleanup lifecycle.
 
-React and Preact also implement `destroy` themselves: when a plugin's pane closes, the adapter unmounts that plugin's tree right away, and then calls your own `destroy` if you provided one.
+React and Preact also implement `destroy` themselves, and call your own `destroy` if you provided one. When a plugin's pane closes, Preact unmounts that plugin's tree right away. React only queues the removal of the portal, so the tree unmounts in a later render and its cleanup may not have run yet when your `destroy` is called.
 
 You typically do **not** need to implement `destroy` unless your plugin has manual subscriptions, timers, WebSocket connections, or other resources that aren't tied to your framework's lifecycle. If all your cleanup is handled by framework hooks (like `useEffect` cleanup in React or `onCleanup` in Solid), the adapter takes care of it for you.
 
 ## Config Updates After Mount
 
-The devtools shell reads most `config` options once, and then persists them in `localStorage`, so changing them after mount has no effect. The exceptions are the function-valued `customTrigger` and `openSourceUrl`, which are never persisted. The framework adapters forward both to the core with `setConfig` after mount, so changing or removing either one updates the mounted shell. Changing `plugins` also updates a mounted shell. `eventBusConfig` is read only when the core is created.
+The devtools shell reads most `config` options once, and then persists them in `localStorage`, so changing them after mount has no effect. The exceptions are the function-valued `customTrigger` and `openSourceUrl`, which are never persisted. The framework adapters forward both to the core with `setConfig` after mount, so changing or removing either one updates the mounted shell. Changing `plugins` also updates a mounted shell. To remove all plugins, pass an empty array: in the Vue and Solid adapters, setting `plugins` to `undefined` leaves the existing plugins mounted. `eventBusConfig` is read only when the core is created.
