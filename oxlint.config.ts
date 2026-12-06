@@ -106,6 +106,8 @@ export default defineConfig({
       rules: {
         // Type tests narrow results with `if` to check the type of each state
         'vitest-js/no-conditional-in-test': 'off',
+        // Type tests can assert only through `@ts-expect-error`, which has no runtime `expect`
+        'vitest/expect-expect': 'off',
       },
     },
   ],
