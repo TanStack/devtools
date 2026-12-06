@@ -221,20 +221,24 @@ describe('TanStackDevtoolsCore.setConfig', () => {
     host.remove()
   })
   const triggerSelector = 'button[aria-label="Open TanStack Devtools"]'
+  // Unmounted in `afterEach` so a failing test does not leave its shell
+  // listening to the next one.
+  const mountedCores: Array<() => void> = []
+  afterEach(() => {
+    mountedCores.splice(0).forEach((cleanup) => cleanup())
+  })
   const mountCore = async (config: Partial<TanStackDevtoolsConfig>) => {
     const core = new TanStackDevtoolsCore({ config })
     const host = document.body.appendChild(document.createElement('div'))
     core.mount(host)
+    mountedCores.push(() => {
+      core.unmount()
+      host.remove()
+    })
     await vi.waitFor(() =>
       expect(document.querySelector(triggerSelector)).not.toBeNull(),
     )
-    return {
-      core,
-      cleanup: () => {
-        core.unmount()
-        host.remove()
-      },
-    }
+    return { core }
   }
   // The default trigger is the rainbow palm mark.
   const defaultMark = () =>
@@ -244,7 +248,7 @@ describe('TanStackDevtoolsCore.setConfig', () => {
     const customTrigger = vi.fn((element: HTMLElement) => {
       element.textContent = 'Custom trigger'
     })
-    const { core, cleanup } = await mountCore({ customTrigger })
+    const { core } = await mountCore({ customTrigger })
     expect(customTrigger).toHaveBeenCalledOnce()
     expect(defaultMark()).toBeNull()
 
@@ -267,14 +271,32 @@ describe('TanStackDevtoolsCore.setConfig', () => {
     )
     expect(defaultMark()).toBeNull()
     expect(customTrigger).toHaveBeenCalledOnce()
-    cleanup()
+  })
+
+  it('gives a replacing custom trigger an empty container', async () => {
+    const first = vi.fn((element: HTMLElement) => {
+      element.textContent = 'First trigger'
+    })
+    const { core } = await mountCore({ customTrigger: first })
+
+    const second = vi.fn((element: HTMLElement) => {
+      element.append(document.createElement('span'))
+      element.lastElementChild!.textContent = 'Second trigger'
+    })
+    core.setConfig({ config: { customTrigger: second } })
+    await vi.waitFor(() => expect(second).toHaveBeenCalledOnce())
+    const container = second.mock.calls[0]![0]
+    expect(container.textContent).toBe('Second trigger')
+    expect(document.querySelector(triggerSelector)).not.toHaveTextContent(
+      'First trigger',
+    )
   })
 
   it('keeps a custom trigger when a later config leaves it out', async () => {
     const customTrigger = vi.fn((element: HTMLElement) => {
       element.textContent = 'Custom trigger'
     })
-    const { core, cleanup } = await mountCore({ customTrigger })
+    const { core } = await mountCore({ customTrigger })
 
     core.setConfig({ config: { hideUntilHover: true } })
     await Promise.resolve()
@@ -282,7 +304,6 @@ describe('TanStackDevtoolsCore.setConfig', () => {
     expect(document.querySelector(triggerSelector)).toHaveTextContent(
       'Custom trigger',
     )
-    cleanup()
   })
 
   it('uses the current openSourceUrl after mount', async () => {
@@ -308,7 +329,7 @@ describe('TanStackDevtoolsCore.setConfig', () => {
         new KeyboardEvent('keyup', { key: 'Shift', bubbles: true }),
       )
     }
-    const { core, cleanup } = await mountCore({
+    const { core } = await mountCore({
       inspectHotkey: ['Shift'],
       sourceAction: 'ide-warp',
       openSourceUrl: (source) => `/first?at=${source}`,
@@ -329,12 +350,11 @@ describe('TanStackDevtoolsCore.setConfig', () => {
     expect(String(fetchMock.mock.calls[1]![0])).toBe(
       `${location.origin}/second?at=src/example.tsx:12:4`,
     )
-    cleanup()
     target.remove()
   })
 
   it('does not overwrite a persisted setting after mount', async () => {
-    const { core, cleanup } = await mountCore({ position: 'top-left' })
+    const { core } = await mountCore({ position: 'top-left' })
 
     core.setConfig({ config: { position: 'bottom-left' } })
     // Any settings write saves the whole settings object.
@@ -345,6 +365,5 @@ describe('TanStackDevtoolsCore.setConfig', () => {
     expect(
       JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_SETTINGS)!),
     ).toMatchObject({ position: 'top-left' })
-    cleanup()
   })
 })
