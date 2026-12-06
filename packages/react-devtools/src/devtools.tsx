@@ -1,5 +1,5 @@
 import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   ClientEventBusConfig,
@@ -222,10 +222,12 @@ export const TanStackDevtools = ({
   )
 
   // Stable across renders, so the core does not re-run the trigger when only
-  // the element in `config.customTrigger` changes.
-  const coreCustomTrigger = useCallback(
-    (el: HTMLElement, props: TriggerProps) => setTriggerTarget({ el, props }),
-    [],
+  // the element in `config.customTrigger` changes. A `useState` initializer is
+  // kept for the component's lifetime, unlike `useCallback`, which hot reload
+  // recreates while the core stays.
+  const [coreCustomTrigger] = useState(
+    () => (el: HTMLElement, props: TriggerProps) =>
+      setTriggerTarget({ el, props }),
   )
 
   const [devtools] = useState(() => {
