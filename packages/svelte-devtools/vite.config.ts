@@ -12,6 +12,7 @@ const config = defineConfig({
     dir: './tests',
     watch: false,
     environment: 'jsdom',
+    typecheck: { enabled: true },
     globals: true,
   },
 })

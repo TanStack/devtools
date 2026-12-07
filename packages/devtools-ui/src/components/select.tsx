@@ -9,8 +9,8 @@ interface SelectOption<T extends string | number> {
 interface SelectProps<T extends string | number> {
   label?: string
   options: Array<SelectOption<T>>
-  value?: T
-  onChange?: (value: T) => void
+  value?: NoInfer<T>
+  onChange?: (value: NoInfer<T>) => void
   description?: string
 }
 

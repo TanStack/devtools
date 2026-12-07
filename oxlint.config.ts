@@ -28,6 +28,7 @@ export default defineConfig({
     {
       files: ['**/*.spec.ts*', '**/*.test.ts*', '**/*.test-d.ts*'],
       jsPlugins: [
+        { name: 'vitest-js', specifier: '@vitest/eslint-plugin' },
         { name: 'jest-dom', specifier: 'eslint-plugin-jest-dom' },
         { name: 'testing-library', specifier: 'eslint-plugin-testing-library' },
       ],
@@ -43,6 +44,11 @@ export default defineConfig({
         'testing-library/no-render-in-lifecycle': 'error',
         // Tests destructure queries from the render result instead of using `screen`
         'testing-library/prefer-screen-queries': 'off',
+        // Helpers named `expect*` (e.g. `expectRegistered`) wrap `expect` calls
+        'vitest/expect-expect': [
+          'error',
+          { assertFunctionNames: ['expect', 'expect*'] },
+        ],
         'vitest/consistent-each-for': [
           'error',
           { describe: 'each', it: 'each' },
@@ -90,6 +96,23 @@ export default defineConfig({
         'vitest/require-mock-type-parameters': 'error',
         'vitest/require-to-throw-message': 'error',
         'vitest/require-top-level-describe': 'error',
+        'vitest-js/no-conditional-in-test': 'error',
+        'vitest-js/padding-around-after-all-blocks': 'error',
+        'vitest-js/padding-around-after-each-blocks': 'error',
+        'vitest-js/padding-around-before-all-blocks': 'error',
+        'vitest-js/padding-around-before-each-blocks': 'error',
+        'vitest-js/padding-around-describe-blocks': 'error',
+        'vitest-js/padding-around-test-blocks': 'error',
+        'vitest-js/prefer-vi-mocked': 'error',
+      },
+    },
+    {
+      files: ['**/*.test-d.ts*'],
+      rules: {
+        // Type tests narrow results with `if` to check the type of each state
+        'vitest-js/no-conditional-in-test': 'off',
+        // Type tests can assert only through `@ts-expect-error`, which has no runtime `expect`
+        'vitest/expect-expect': 'off',
       },
     },
   ],

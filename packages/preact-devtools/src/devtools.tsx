@@ -1,4 +1,4 @@
-import { TanStackDevtoolsCore } from '@tanstack/devtools'
+import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import { render } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type {
@@ -108,6 +108,9 @@ export interface TanStackDevtoolsPreactInit {
    * Configuration for the devtools shell. These configuration options are used to set the
    * initial state of the devtools when it is started for the first time. Afterwards,
    * the settings are persisted in local storage and changed through the settings panel.
+   *
+   * `customTrigger` and `openSourceUrl` are never persisted, so they keep following
+   * this prop after mount.
    */
   config?: TanStackDevtoolsPreactConfig
   /**
@@ -171,15 +174,10 @@ const convertRender = (
   }))
 }
 
-const convertTrigger = (
-  Component: TriggerRender,
-  setComponent: (component: JSX.Element | null) => void,
-  e: HTMLElement,
-  props: TriggerProps,
-) => {
-  const element =
-    typeof Component === 'function' ? Component(e, props) : Component
-  setComponent(element)
+const omitKey = <T,>(record: Record<string, T>, key: string) => {
+  if (!(key in record)) return record
+  const { [key]: _, ...rest } = record
+  return rest
 }
 
 export const TanStackDevtools = ({
@@ -188,6 +186,8 @@ export const TanStackDevtools = ({
   eventBusConfig,
 }: TanStackDevtoolsPreactInit): JSX.Element | null => {
   const devToolRef = useRef<HTMLDivElement>(null)
+  // Pane elements by container id, so `destroy` can unmount synchronously.
+  const panesRef = useRef(new Map<string, HTMLElement>())
 
   const [pluginContainers, setPluginContainers] = useState<
     Record<string, HTMLElement>
@@ -195,9 +195,12 @@ export const TanStackDevtools = ({
   const [titleContainers, setTitleContainers] = useState<
     Record<string, HTMLElement>
   >({})
-  const [triggerContainer, setTriggerContainer] = useState<HTMLElement | null>(
-    null,
-  )
+  // The core calls `customTrigger` with its element and props. The element
+  // itself is derived from the current `config.customTrigger` at render time.
+  const [triggerTarget, setTriggerTarget] = useState<{
+    el: HTMLElement
+    props: TriggerProps
+  } | null>(null)
 
   const [PluginComponents, setPluginComponents] = useState<
     Record<string, JSX.Element>
@@ -205,9 +208,6 @@ export const TanStackDevtools = ({
   const [TitleComponents, setTitleComponents] = useState<
     Record<string, JSX.Element>
   >({})
-  const [TriggerComponent, setTriggerComponent] = useState<JSX.Element | null>(
-    null,
-  )
 
   const pluginsMap: Array<TanStackDevtoolsPlugin> = useMemo(
     () =>
@@ -240,6 +240,7 @@ export const TanStackDevtools = ({
             const target = e.ownerDocument.getElementById(id)
 
             if (target) {
+              panesRef.current.set(id, e)
               setPluginContainers((prev) => ({
                 ...prev,
                 [id]: e,
@@ -248,9 +249,32 @@ export const TanStackDevtools = ({
 
             convertRender(plugin.render, setPluginComponents, e, theme)
           },
+          // The shell calls this when a plugin's pane closes, before detaching
+          // the pane element. The tree is unmounted right away, because the
+          // state update below only removes the portal in a later render.
+          destroy: (pluginId) => {
+            const id = `${PLUGIN_CONTAINER_ID}-${pluginId}`
+            const pane = panesRef.current.get(id)
+            if (pane) {
+              panesRef.current.delete(id)
+              render(null, pane)
+            }
+            setPluginContainers((prev) => omitKey(prev, id))
+            setPluginComponents((prev) => omitKey(prev, id))
+            plugin.destroy?.(pluginId)
+          },
         }
       }) ?? [],
     [plugins],
+  )
+
+  // Stable across renders, so the core does not re-run the trigger when only
+  // the element in `config.customTrigger` changes. A `useState` initializer is
+  // kept for the component's lifetime, unlike `useCallback`, which hot reload
+  // recreates while the core stays.
+  const [coreCustomTrigger] = useState(
+    () => (el: HTMLElement, props: TriggerProps) =>
+      setTriggerTarget({ el, props }),
   )
 
   const [devtools] = useState(() => {
@@ -258,12 +282,7 @@ export const TanStackDevtools = ({
     return new TanStackDevtoolsCore({
       config: {
         ...coreConfig,
-        customTrigger: customTrigger
-          ? (el, props) => {
-              setTriggerContainer(el)
-              convertTrigger(customTrigger, setTriggerComponent, el, props)
-            }
-          : undefined,
+        customTrigger: customTrigger ? coreCustomTrigger : undefined,
       },
       eventBusConfig,
       plugins: pluginsMap,
@@ -275,6 +294,21 @@ export const TanStackDevtools = ({
       plugins: pluginsMap,
     })
   }, [devtools, pluginsMap])
+
+  const hasCustomTrigger = Boolean(config?.customTrigger)
+  const openSourceUrl = config?.openSourceUrl
+
+  // `customTrigger` and `openSourceUrl` are never persisted, so they follow
+  // the config after mount. Both keys are always passed, because the core
+  // clears a key passed as `undefined` and keeps a key left out.
+  useEffect(() => {
+    devtools.setConfig({
+      config: {
+        customTrigger: hasCustomTrigger ? coreCustomTrigger : undefined,
+        openSourceUrl,
+      },
+    })
+  }, [devtools, coreCustomTrigger, hasCustomTrigger, openSourceUrl])
 
   useEffect(() => {
     if (devToolRef.current) {
@@ -290,6 +324,16 @@ export const TanStackDevtools = ({
   const hasTitles =
     Object.values(titleContainers).length > 0 &&
     Object.values(TitleComponents).length > 0
+
+  const customTrigger = config?.customTrigger
+  const triggerPortal =
+    triggerTarget && customTrigger ? (
+      <Portal container={triggerTarget.el}>
+        {typeof customTrigger === 'function'
+          ? customTrigger(triggerTarget.el, triggerTarget.props)
+          : customTrigger}
+      </Portal>
+    ) : null
 
   return (
     <>
@@ -317,9 +361,7 @@ export const TanStackDevtools = ({
           })
         : null}
 
-      {triggerContainer && TriggerComponent ? (
-        <Portal container={triggerContainer}>{TriggerComponent}</Portal>
-      ) : null}
+      {triggerPortal}
     </>
   )
 }

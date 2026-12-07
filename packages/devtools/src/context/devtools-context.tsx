@@ -6,7 +6,12 @@ import {
   reconcile,
 } from 'solid-js'
 import { getDefaultActivePlugins } from '../utils/get-default-active-plugins'
-import { flattenTabs, repairLayout, singleGroup } from '../utils/layout-tree'
+import {
+  closeTab,
+  flattenTabs,
+  repairLayout,
+  singleGroup,
+} from '../utils/layout-tree'
 import { tryParseJson } from '../utils/sanitize'
 import {
   TANSTACK_DEVTOOLS_SETTINGS,
@@ -16,7 +21,11 @@ import {
 } from '../utils/storage'
 import { initialState } from './devtools-store'
 import type { JSX } from '@solidjs/web'
-import type { DevtoolsStore, TanStackDevtoolsTheme } from './devtools-store'
+import type {
+  DevtoolsStore,
+  LiveConfig,
+  TanStackDevtoolsTheme,
+} from './devtools-store'
 
 export interface TanStackDevtoolsPluginProps {
   theme: TanStackDevtoolsTheme
@@ -118,14 +127,20 @@ interface ContextProps {
   onSetPlugins?: (
     setPlugins: (plugins: Array<TanStackDevtoolsPlugin>) => void,
   ) => void
+  onSetLiveConfig?: (setLiveConfig: (config: LiveConfig) => void) => void
 }
+
+const SETTINGS_KEYS = new Set(Object.keys(initialState.settings))
 
 const getSettings = () => {
   const settingsString = getStorageItem(TANSTACK_DEVTOOLS_SETTINGS)
   const settings = tryParseJson<DevtoolsStore['settings']>(settingsString)
-  return {
-    ...settings,
-  }
+  // Keep only known settings keys. Older versions saved the whole init object
+  // (`plugins`, `config`, `eventBusConfig`) here; dropping them on load also
+  // drops them from the next save, which writes the store's settings back.
+  return Object.fromEntries(
+    Object.entries(settings ?? {}).filter(([key]) => SETTINGS_KEYS.has(key)),
+  ) as Partial<DevtoolsStore['settings']>
 }
 
 const generatePluginId = (plugin: TanStackDevtoolsPlugin, index: number) => {
@@ -225,7 +240,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export const DevtoolsProvider = (props: ContextProps) => {
   // `config` and `plugins` are plain values here (initial settings; plugins
-  // update through `onSetPlugins`).
+  // update through `onSetPlugins`, live config keys through `onSetLiveConfig`).
   const initial = getExistingStateFromStorage(props.config, props.plugins)
   const [store, setStore] = createStore(initial)
 
@@ -241,6 +256,15 @@ export const DevtoolsProvider = (props: ContextProps) => {
       }
     })
 
+    // Close the panes of plugins that are gone, the same as closing their tabs,
+    // so the workspace tears them down and the saved layout forgets them.
+    const known = new Set(pluginsWithIds.map((plugin) => plugin.id))
+    const current = store.state.layout
+    const layout = flattenTabs(current)
+      .filter((id) => !known.has(id))
+      .reduce((tree, id) => closeTab(tree, id), current)
+    if (layout !== current) value.replaceLayout(layout)
+
     setStore((draft) => {
       draft.plugins = pluginsWithIds
     })
@@ -250,6 +274,20 @@ export const DevtoolsProvider = (props: ContextProps) => {
   createEffect(
     () => props.onSetPlugins,
     (onSetPlugins) => onSetPlugins?.(updatePlugins),
+  )
+
+  // Writes the store directly rather than through `value.setStore`, which
+  // would save every current setting to local storage along the way. The core
+  // passes only the keys it was given, so an `undefined` one clears the setting.
+  const updateLiveConfig = (config: LiveConfig) => {
+    setStore((draft) => {
+      Object.assign(draft.settings, config)
+    })
+  }
+
+  createEffect(
+    () => props.onSetLiveConfig,
+    (onSetLiveConfig) => onSetLiveConfig?.(updateLiveConfig),
   )
 
   const value = {

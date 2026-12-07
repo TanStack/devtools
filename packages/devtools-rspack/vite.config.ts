@@ -9,6 +9,7 @@ const config = defineConfig({
     dir: './',
     watch: false,
     environment: 'happy-dom',
+    typecheck: { enabled: true },
     globals: true,
   },
 })

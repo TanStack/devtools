@@ -1,7 +1,7 @@
 import * as Devtools from './A11yDevtools'
 import * as plugin from './plugin'
 
-export const A11yDevtools =
+export const A11yDevtoolsPanel =
   process.env.NODE_ENV !== 'development'
     ? Devtools.A11yDevtoolsPanelNoOp
     : Devtools.A11yDevtoolsPanel
