@@ -1,7 +1,7 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import { registerDevtoolsTools } from '../src'
-import { registerDevtoolsTools as registerDevtoolsToolsProduction } from '../src/production'
 import type { DevtoolsTool } from '../src'
+import type { registerDevtoolsTools as registerDevtoolsToolsProduction } from '../src/production'
 
 describe('registerDevtoolsTools', () => {
   it('should expose the same type from the root and production entries', () => {

@@ -9,11 +9,6 @@ import type { TanStackDevtoolsConfig } from '../src/context/devtools-context'
 
 const disposers: Array<() => void> = []
 
-afterEach(() => {
-  while (disposers.length) disposers.pop()!()
-  document.body.replaceChildren()
-})
-
 const resolvedCssColor = (color: string) => {
   const probe = document.body.appendChild(document.createElement('span'))
   probe.style.color = color
@@ -42,6 +37,11 @@ const mountSeo = (theme: TanStackDevtoolsTheme) => {
 }
 
 describe.each(['light', 'dark'] as const)('%s SEO workbench', (theme) => {
+  afterEach(() => {
+    while (disposers.length) disposers.pop()!()
+    document.body.replaceChildren()
+  })
+
   it('uses shared filled tabs and semantic preview title foregrounds', () => {
     const host = mountSeo(theme)
     const semantic = resolveSemanticTheme(theme)

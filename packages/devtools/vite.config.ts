@@ -14,7 +14,7 @@ const config = defineConfig({
     typecheck: { enabled: true },
     setupFiles: ['./tests/test-setup.ts'],
     globals: true,
-    // Component tests render the full Solid + goober tree (see src/**/*.test.tsx).
+    // Component tests render the full Solid + goober tree (see tests/**/*.test.tsx).
     // These take 1-4s locally but run on shared CI runners that are ~4x slower,
     // pushing individual tests past vitest's default 5s timeout and causing
     // flaky `test:lib` failures. Give them headroom; fast tests are unaffected.

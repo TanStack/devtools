@@ -4,7 +4,7 @@ import { DRAG_HOLD_MS, DevtoolsPage } from '@tanstack/devtools-e2e'
 /**
  * These cover the parts jsdom cannot: real rects, real pointer drags, and whether
  * a pane's DOM survives a layout change. The tree maths itself is unit tested in
- * `packages/devtools/src/utils/layout-tree.test.ts`, where no browser is needed.
+ * `packages/devtools/tests/utils/layout-tree.test.ts`, where no browser is needed.
  */
 
 const DEMO = 'demo'
