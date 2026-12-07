@@ -229,8 +229,11 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
       typeof Trigger === 'function' ? Trigger(el, triggerProps) : Trigger,
     )
   }
+  // `customTrigger` and `openSourceUrl` are always passed, so removing one
+  // from `config` clears it in the core instead of keeping the previous value.
   const shellConfig = (): Partial<TanStackDevtoolsConfig> => ({
     ...props.config,
+    openSourceUrl: props.config?.openSourceUrl,
     customTrigger: props.config?.customTrigger
       ? (el, triggerProps) => convertTrigger(el, triggerProps)
       : undefined,

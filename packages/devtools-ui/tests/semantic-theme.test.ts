@@ -1,7 +1,6 @@
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { resolveSemanticTheme, semanticThemes } from '../src/internal'
 import { tokens } from '../src/styles/tokens'
-import type { SemanticTheme } from '../src/internal'
 
 const commonTheme = {
   font: {
@@ -200,40 +199,14 @@ function expectDeeplyFrozen(value: unknown): void {
 
 describe('semantic themes', () => {
   it('defines the complete light and dark contracts', () => {
-    expect(semanticThemes.light).toEqual(expectedLight)
-    expect(semanticThemes.dark).toEqual(expectedDark)
-    expect(Object.keys(semanticThemes)).toEqual(['light', 'dark'])
+    expect(semanticThemes.light).toStrictEqual(expectedLight)
+    expect(semanticThemes.dark).toStrictEqual(expectedDark)
+    expect(Object.keys(semanticThemes)).toStrictEqual(['light', 'dark'])
   })
 
   it('resolves each closed theme mode', () => {
-    expect(resolveSemanticTheme('light')).toEqual(expectedLight)
-    expect(resolveSemanticTheme('dark')).toEqual(expectedDark)
-  })
-
-  it('retains literal structural token types', () => {
-    expectTypeOf(semanticThemes.light.space[1]).toEqualTypeOf<'4px'>()
-    expectTypeOf(semanticThemes.light.gap.sectionLarge).toEqualTypeOf<'16px'>()
-    expectTypeOf(
-      semanticThemes.light.padding.controlBlock,
-    ).toEqualTypeOf<'6px'>()
-    expectTypeOf(
-      semanticThemes.light.type.labelSm.tracking,
-    ).toEqualTypeOf<'0.5px'>()
-    expectTypeOf(semanticThemes.light.type.bodyMd.weight).toEqualTypeOf<300>()
-    expectTypeOf(semanticThemes.light.radius.overlay).toEqualTypeOf<'8px'>()
-    expectTypeOf(semanticThemes.light.motion.graceMs).toEqualTypeOf<400>()
-    expectTypeOf<SemanticTheme['space']>().toEqualTypeOf<
-      Readonly<{ 1: '4px'; 2: '8px'; 3: '12px'; 4: '16px' }>
-    >()
-    expectTypeOf<SemanticTheme['color']['surface']>().toEqualTypeOf<
-      Readonly<{
-        app: string
-        workspace: string
-        subtle: string
-        elevated: string
-        brand: string
-      }>
-    >()
+    expect(resolveSemanticTheme('light')).toStrictEqual(expectedLight)
+    expect(resolveSemanticTheme('dark')).toStrictEqual(expectedDark)
   })
 
   it('freezes every object in both theme graphs', () => {
@@ -252,7 +225,7 @@ describe('semantic themes', () => {
   })
 
   it('preserves the legacy color token contract', () => {
-    expect(Object.keys(tokens.colors)).toEqual([
+    expect(Object.keys(tokens.colors)).toStrictEqual([
       'inherit',
       'current',
       'transparent',

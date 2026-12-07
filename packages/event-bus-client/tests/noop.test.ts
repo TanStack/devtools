@@ -17,7 +17,7 @@ describe('EventClientNoOp', () => {
 
   it('on/onAll/onAllPluginEvents return a callable no-op cleanup and never invoke the callback', () => {
     const client = new EventClientNoOp<TestEvents>({ pluginId: 'test' })
-    const cb = vi.fn()
+    const cb = vi.fn<(event: unknown) => void>()
 
     const off = client.on('event', cb)
     const offAll = client.onAll(cb)
@@ -44,7 +44,7 @@ describe('EventClientNoOp', () => {
 
   it('createEventPayload returns the namespaced payload object', () => {
     const client = new EventClientNoOp<TestEvents>({ pluginId: 'test' })
-    expect(client.createEventPayload('event', { foo: 'bar' })).toEqual({
+    expect(client.createEventPayload('event', { foo: 'bar' })).toStrictEqual({
       type: 'test:event',
       payload: { foo: 'bar' },
       pluginId: 'test',
@@ -83,7 +83,9 @@ describe('root export (resolver) in development', () => {
     client.emit('event', { foo: 'bar' })
     // The real client lazily dispatches a 'tanstack-connect' CustomEvent on the
     // first emit; the no-op never touches window.
-    expect(dispatchSpy).toHaveBeenCalled()
+    expect(dispatchSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'tanstack-connect' }),
+    )
 
     dispatchSpy.mockRestore()
     vi.unstubAllEnvs()

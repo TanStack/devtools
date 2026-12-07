@@ -33,13 +33,13 @@ function expectRegistered(calls: Array<SeenTool>, name: string) {
   expect(calls[0]?.annotations?.debugging).toBe(true)
 }
 
-afterEach(() => {
-  vi.unstubAllEnvs()
-  vi.resetModules()
-  delete document.modelContext
-})
-
 describe('registerDevtoolsTools', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+    delete document.modelContext
+  })
+
   it('returns a cleanup function and does not call registerTool when NODE_ENV is test', () => {
     const calls = installDocumentContext()
 
@@ -50,7 +50,7 @@ describe('registerDevtoolsTools', () => {
 
     expect(stop).toBeTypeOf('function')
     stop()
-    expect(calls).toEqual([])
+    expect(calls).toStrictEqual([])
   })
 
   it('calls registerTool from the root import when NODE_ENV is development', async () => {

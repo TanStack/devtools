@@ -33,24 +33,26 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
     name:
       typeof plugin.name === 'string'
         ? plugin.name
-        : (e, theme) => {
+        : (e, props) => {
             const id = e.getAttribute('id')!
             titlesToRender.value = [
               ...replaceById(titlesToRender.value, id),
               {
                 id,
                 component: plugin.name as DefineComponent<any>,
-                props: {
-                  theme,
-                },
+                props: { ...props },
               },
             ]
           },
-    render: (e, theme) => {
+    render: (e, props) => {
       const id = e.getAttribute('id')!
       pluginsToRender.value = [
         ...replaceById(pluginsToRender.value, id),
-        { id, component: plugin.component, props: { theme, ...plugin.props } },
+        {
+          id,
+          component: plugin.component,
+          props: { ...props, ...plugin.props },
+        },
       ]
     },
     destroy: (pluginId) => {
@@ -69,7 +71,13 @@ const devtools = new TanStackDevtoolsCore({
 
 watchEffect(() => {
   devtools.setConfig({
-    config: props.config,
+    // Always pass the function-valued keys, so removing one from `config`
+    // clears it in the core instead of keeping the previous value.
+    config: {
+      ...props.config,
+      customTrigger: props.config?.customTrigger,
+      openSourceUrl: props.config?.openSourceUrl,
+    },
     eventBusConfig: props.eventBusConfig,
     plugins: props.plugins?.map(getPlugin),
   })
