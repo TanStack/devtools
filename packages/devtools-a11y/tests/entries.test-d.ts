@@ -1,4 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
+import * as angular from '../src/angular'
+import * as angularProduction from '../src/angular/production'
 import * as core from '../src/core'
 import * as react from '../src/react'
 import * as solid from '../src/solid'
@@ -28,6 +30,15 @@ describe('entries', () => {
     >()
     expectTypeOf(solid.a11yDevtoolsPlugin).toEqualTypeOf<
       typeof solidProduction.a11yDevtoolsPlugin
+    >()
+  })
+
+  it('should expose the same angular types from the root and production entries', () => {
+    expectTypeOf(angular.A11yDevtoolsPanel).toEqualTypeOf<
+      typeof angularProduction.A11yDevtoolsPanel
+    >()
+    expectTypeOf(angular.a11yDevtoolsPlugin).toEqualTypeOf<
+      typeof angularProduction.a11yDevtoolsPlugin
     >()
   })
 })

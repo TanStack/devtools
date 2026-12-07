@@ -1,4 +1,5 @@
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
+import type { TanStackDevtoolsAngularPluginRenderFn } from './plugin'
 
 export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {
   [key: string]: any
@@ -18,6 +19,9 @@ type CoreClassConstructor<
   TCoreDevtoolsClass extends BaseCorePanelClass,
 > = new (props: TComponentProps) => TCoreDevtoolsClass
 
+type AngularPanel<TComponentProps extends DevtoolsPanelProps> =
+  () => TanStackDevtoolsAngularPluginRenderFn<TComponentProps>
+
 function isPanelClassConstructor<
   TComponentProps extends DevtoolsPanelProps,
   TCoreDevtoolsClass extends BaseCorePanelClass,
@@ -34,7 +38,7 @@ export function createAngularPanel<
     | (() => Promise<
         CoreClassConstructor<TanStackDevtoolsPluginProps, TCoreDevtoolsClass>
       >),
-) {
+): readonly [AngularPanel<TComponentProps>, AngularPanel<TComponentProps>] {
   return [
     () =>
       (inputs: () => TComponentProps, host: HTMLElement): (() => void) => {

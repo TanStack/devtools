@@ -15,10 +15,21 @@ export type TanStackDevtoolsAngularPluginRenderFn<
 export type TanStackDevtoolsAngularPluginRender<
   T extends DevtoolsPluginProps,
 > =
+  | null
   | Type<any>
   | (() =>
       | TanStackDevtoolsAngularPluginRenderFn<T>
       | Promise<TanStackDevtoolsAngularPluginRenderFn<T>>)
+
+type AngularPlugin<T extends DevtoolsPluginProps> = (
+  inputs?: T | (() => T),
+) => {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  render: TanStackDevtoolsAngularPluginRender<T>
+  inputs?: T | (() => T)
+}
 
 export function createAngularPlugin<T extends DevtoolsPluginProps>({
   render,
@@ -27,8 +38,8 @@ export function createAngularPlugin<T extends DevtoolsPluginProps>({
   name: string
   id?: string
   defaultOpen?: boolean
-  render: TanStackDevtoolsAngularPluginRender<T>
-}) {
+  render: NonNullable<TanStackDevtoolsAngularPluginRender<T>>
+}): readonly [AngularPlugin<T>, AngularPlugin<T>] {
   function Plugin(inputs?: T | (() => T)) {
     return {
       ...config,
@@ -37,7 +48,7 @@ export function createAngularPlugin<T extends DevtoolsPluginProps>({
     }
   }
 
-  function NoOpPlugin() {
+  function NoOpPlugin(_inputs?: T | (() => T)) {
     return {
       ...config,
       render: null,
