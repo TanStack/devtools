@@ -28,7 +28,24 @@ interface TanStackDevtoolsPlugin {
 
 ### `id` (optional)
 
-A unique identifier for the plugin. If you omit it, the core generates one from the `name` string (lowercased, spaces replaced with dashes, suffixed with the plugin's index). Providing an explicit `id` is useful when you need a stable identifier across page reloads - for example, to persist which plugins the user had open.
+A unique identifier for the plugin. If you omit it, the core generates one from the `name` string (lowercased, whitespace replaced with dashes, suffixed with the plugin's index in `plugins`), or uses the index alone when `name` is a function. Providing an explicit `id` is useful when you need a stable identifier across page reloads - for example, to persist which plugins the user had open.
+
+Set `id` on every plugin when the `plugins` list can change while the devtools are running, such as plugins that are added or removed conditionally. A generated `id` depends on the plugin's position, so adding, removing, or reordering a plugin changes the generated ids of the plugins after it. The core then treats an open plugin whose id changed as removed: its pane is closed, `destroy` is called with its old id, and it is dropped from the saved layout.
+
+```ts
+// Without ids, removing "Alpha" turns "Beta" from `beta-1` into `beta-0`,
+// so an open "Beta" panel is closed and destroyed.
+const withoutIds = [
+  ...(showAlpha ? [{ name: 'Alpha', render: renderAlpha }] : []),
+  { name: 'Beta', render: renderBeta },
+]
+
+// With ids, "Beta" keeps its id and stays open.
+const withIds = [
+  ...(showAlpha ? [{ id: 'alpha', name: 'Alpha', render: renderAlpha }] : []),
+  { id: 'beta', name: 'Beta', render: renderBeta },
+]
+```
 
 ### `name` (required)
 
