@@ -149,8 +149,10 @@ const generatePluginId = (plugin: TanStackDevtoolsPlugin, index: number) => {
     return plugin.id
   }
   if (typeof plugin.name === 'string') {
-    // if name is a string, use it to generate an id
-    return `${plugin.name.toLowerCase().replace(' ', '-')}-${index}`
+    // if name is a string, use it to generate an id. Every run of whitespace
+    // becomes a dash, since Vue's `Teleport` finds the plugin's container by
+    // an `#id` selector, which a space would break.
+    return `${plugin.name.toLowerCase().replace(/\s+/g, '-')}-${index}`
   }
   // Name is JSX? return the index as a string
   return index.toString()
