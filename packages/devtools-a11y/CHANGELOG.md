@@ -1,5 +1,18 @@
 # @tanstack/devtools-a11y
 
+## 0.4.0
+
+### Minor Changes
+
+- [#617](https://github.com/TanStack/devtools/pull/617) [`bba2053`](https://github.com/TanStack/devtools/commit/bba20532e71eff165caef18427404b7af4f60b20) - Rename the Solid panel export from `A11yDevtools` to `A11yDevtoolsPanel`.
+
+  Breaking for `@tanstack/devtools-a11y/solid`: `A11yDevtools` is no longer exported. Import `A11yDevtoolsPanel` instead. The root entry now uses the same name as `@tanstack/devtools-a11y/solid/production` and the React and Angular entries, so switching between the root and production entries no longer breaks the import. `@tanstack/devtools-a11y/solid/production` also now takes the panel from its own production module, like the other frameworks.
+
+### Patch Changes
+
+- Updated dependencies [[`fd69f70`](https://github.com/TanStack/devtools/commit/fd69f706e08e29ee1adc21cab6a79a8f61df359f)]:
+  - @tanstack/devtools-ui@0.8.1
+
 ## 0.3.0
 
 ### Minor Changes
@@ -90,6 +103,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the
