@@ -1,6 +1,7 @@
 import { render } from '@solidjs/testing-library'
 import { createComponent, createEffect, flush, useContext } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PLUGIN_CONTAINER_ID } from '../../src/constants'
 import {
   DevtoolsContext,
   DevtoolsProvider,
@@ -423,6 +424,23 @@ describe('provider resilience', () => {
       { id: 'duplicate', name: 'B', render: () => {} },
     ]).plugins!.map((entry) => entry.id)
     expect(explicit).toStrictEqual(['duplicate', 'duplicate'])
+  })
+
+  it('replaces every whitespace run in a generated ID so it works as an ID selector', () => {
+    const ids = getExistingStateFromStorage(undefined, [
+      { name: 'My Cool Plugin', render: () => {} },
+      { name: 'Tab\tand  Spaces', render: () => {} },
+    ]).plugins!.map((entry) => entry.id)
+    expect(ids).toStrictEqual(['my-cool-plugin-0', 'tab-and-spaces-1'])
+
+    for (const id of ids) {
+      const container = document.body.appendChild(document.createElement('div'))
+      container.id = `${PLUGIN_CONTAINER_ID}-${id}`
+      expect(document.querySelector(`#${PLUGIN_CONTAINER_ID}-${id}`)).toBe(
+        container,
+      )
+      container.remove()
+    }
   })
 
   it('reactively replaces plugins through the existing onSetPlugins callback', async () => {
