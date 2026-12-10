@@ -303,6 +303,30 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
     isNew: true,
     tags: ['TanStack', 'React', 'Inertia', 'Laravel'],
   },
+
+  // Paul Livingstone — SWR Devtools for React
+  'swr-devtools-react': {
+    packageName: 'swr-devtools-react',
+    title: 'SWR Devtools',
+    description:
+      'Inspect, search, revalidate, edit and delete SWR cache keys in React and Next.js apps.',
+    requires: {
+      packageName: 'swr',
+      minVersion: '2.0.0',
+    },
+    pluginImport: {
+      importName: 'swrDevtoolsPlugin',
+      type: 'function',
+    },
+    pluginId: 'swr',
+    logoUrl: 'https://swr-devtools-react.theflyer1983.dev/favicon.svg',
+    docsUrl: 'https://swr-devtools-react.theflyer1983.dev/tanstack-devtools/',
+    repoUrl: 'https://github.com/TheFlyer1983/swr-devtools-react',
+    author: 'Paul Livingstone',
+    framework: 'react',
+    isNew: true,
+    tags: ['SWR', 'data-fetching', 'caching', 'React', 'Next.js', 'TanStack'],
+  },
 }
 
 /**
