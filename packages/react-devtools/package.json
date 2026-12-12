@@ -54,13 +54,13 @@
     "@tanstack/devtools": "workspace:*"
   },
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "^5.28.8",
-    "@testing-library/react": "^16.2.0",
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
-    "@vitejs/plugin-react": "^6.0.1",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "@eslint-react/eslint-plugin": "^5.30.9",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "peerDependencies": {
     "@types/react": ">=16.8",
