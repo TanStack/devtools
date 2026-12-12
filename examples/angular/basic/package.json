@@ -9,23 +9,23 @@
     "test": "ng test"
   },
   "private": true,
-  "packageManager": "pnpm@11.1.1",
+  "packageManager": "pnpm@11.29.1",
   "dependencies": {
     "@angular/common": "^21.2.0",
     "@angular/compiler": "^21.2.0",
     "@angular/core": "^21.2.0",
-    "@angular/forms": "^21.2.0",
-    "@angular/platform-browser": "^21.2.0",
+    "@angular/forms": "^21.2.27",
+    "@angular/platform-browser": "^21.2.27",
     "@angular/router": "^21.2.0",
     "@tanstack/angular-devtools": "^0.0.14",
     "@tanstack/devtools-event-client": "0.5.1",
-    "rxjs": "~7.8.0",
-    "tslib": "^2.3.0"
+    "rxjs": "~7.8.2",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
-    "@angular/build": "^21.2.0",
-    "@angular/cli": "^21.2.0",
-    "@angular/compiler-cli": "^21.2.0",
-    "typescript": "~5.9.2"
+    "@angular/build": "^21.2.33",
+    "@angular/cli": "^21.2.33",
+    "@angular/compiler-cli": "^21.2.27",
+    "typescript": "~5.9.3"
   }
 }
