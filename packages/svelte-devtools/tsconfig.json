@@ -4,7 +4,7 @@
   "include": [
     "src",
     "tests",
-    "eslint.config.js",
+    "oxlint.config.ts",
     "vite.config.ts",
     "**/*.svelte"
   ],

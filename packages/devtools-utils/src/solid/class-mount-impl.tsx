@@ -1,11 +1,10 @@
 /** @jsxImportSource @solidjs/web - we use Solid.js as JSX here */
 
+import { render } from '@solidjs/web'
 import { Show, createComponent, createSignal } from 'solid-js'
-import { Portal, render } from '@solidjs/web'
-
-import type { Component } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
+import type { Component } from 'solid-js'
 
 export function __mountComponent(
   el: HTMLElement,
@@ -28,14 +27,12 @@ export function __mountComponent(
 
   return render(
     () => (
-      <Portal mount={el}>
-        <div style={{ height: '100%' }}>
-          {/* Set once, when the chunk arrives. */}
-          <Show when={panel()} keyed>
-            {(Panel) => createComponent(Panel, props)}
-          </Show>
-        </div>
-      </Portal>
+      <div style={{ height: '100%' }}>
+        {/* Set once, when the chunk arrives. */}
+        <Show when={panel()} keyed>
+          {(Panel) => createComponent(Panel, props)}
+        </Show>
+      </div>
     ),
     el,
   )

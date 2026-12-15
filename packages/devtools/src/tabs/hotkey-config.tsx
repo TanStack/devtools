@@ -1,8 +1,7 @@
-import { Show } from 'solid-js'
 import { Button, Input } from '@tanstack/devtools-ui'
-
-import { uppercaseFirstLetter } from '../utils/sanitize'
+import { Show } from 'solid-js'
 import { createStyles } from '../styles/use-styles'
+import { uppercaseFirstLetter } from '../utils/sanitize'
 import type { KeyboardKey } from '../context/devtools-store'
 
 interface HotkeyConfigProps {

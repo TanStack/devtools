@@ -42,8 +42,8 @@
   ],
   "scripts": {
     "clean": "premove ./build ./dist",
-    "lint:fix": "eslint ./src --fix",
-    "test:eslint": "eslint ./src",
+    "lint:fix": "oxlint ./src ./tests --fix",
+    "test:oxlint": "oxlint ./src ./tests",
     "test:lib": "vitest",
     "test:lib:dev": "pnpm test:lib --watch",
     "test:types": "tsc",
@@ -61,6 +61,6 @@
   },
   "devDependencies": {
     "@types/picomatch": "^4.0.2",
-    "happy-dom": "^20.0.0"
+    "happy-dom": "^21.0.0"
   }
 }

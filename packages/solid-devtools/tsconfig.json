@@ -4,5 +4,5 @@
     "jsx": "preserve",
     "jsxImportSource": "@solidjs/web"
   },
-  "include": ["src", "eslint.config.js", "vite.config.ts", "tests"]
+  "include": ["src", "oxlint.config.ts", "vite.config.ts", "tests"]
 }

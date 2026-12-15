@@ -60,3 +60,9 @@ HTMLElement.prototype.click = function () {
     if (--dispatchDepth === 0) flush()
   }
 }
+
+// jsdom does not implement pointer capture, which the floating trigger and the
+// workspace splitters use while dragging.
+Element.prototype.setPointerCapture = () => {}
+Element.prototype.releasePointerCapture = () => {}
+Element.prototype.hasPointerCapture = () => false
