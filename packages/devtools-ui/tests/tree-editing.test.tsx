@@ -1,5 +1,5 @@
 import { render } from '@solidjs/web'
-import { createSignal } from 'solid-js'
+import { createEffect, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThemeContextProvider } from '../src/components/theme'
 import { JsonTree } from '../src/components/tree'
@@ -195,6 +195,37 @@ describe('JsonTree edits', () => {
   )
 
   it.each(['Edit', 'Bulk edit'])(
+    'respects permission revoked during the first %s read',
+    (action) => {
+      const [permitted, setPermitted] = createSignal(true)
+      const save = vi.fn<() => void>()
+      let submitting = false
+      const value = new Proxy(
+        { age: 1 },
+        {
+          get(target, key) {
+            if (submitting && key === 'age') setPermitted(false)
+            return Reflect.get(target, key)
+          },
+        },
+      )
+      mount(() => (
+        <JsonTree
+          value={value}
+          onEdit={save}
+          onBulkEdit={save}
+          canEdit={permitted}
+        />
+      ))
+      start('2', action)
+      submitting = true
+      button('Save').click()
+      expect(permitted()).toBe(false)
+      expect(save).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['Edit', 'Bulk edit'])(
     'honors cancellation during the first %s read',
     (action) => {
       const save = vi.fn<() => void>()
@@ -253,6 +284,81 @@ describe('JsonTree edits', () => {
       start('2', action)
       submitting = true
       button('Save').click()
+      expect(save).not.toHaveBeenCalled()
+      expect(container.querySelector('textarea')).toBeNull()
+    },
+  )
+
+  it.each(['Edit', 'Bulk edit'])(
+    'closes %s before a staged effect fails',
+    (action) => {
+      const [saved, setSaved] = createSignal(false)
+      const failure = new Error('host effect')
+      const errors: Array<unknown> = []
+      let open = true
+      function save() {
+        setSaved(true)
+      }
+      mount(() => {
+        createEffect(
+          () => {
+            if (saved()) throw failure
+          },
+          {
+            effect() {},
+            error(error) {
+              errors.push(error)
+              open = !!container.querySelector('textarea')
+            },
+          },
+        )
+        return <JsonTree value={{ age: 1 }} onEdit={save} onBulkEdit={save} />
+      })
+      start('2', action)
+      button('Save').click()
+      flush()
+      expect(errors).toStrictEqual([failure])
+      expect(open).toBe(false)
+      expect(container.querySelector('textarea')).toBeNull()
+    },
+  )
+
+  it.each(['Edit', 'Bulk edit'])(
+    'rejects a staged value change during %s validation',
+    (action) => {
+      const [changed, setChanged] = createSignal(false)
+      const save = vi.fn<() => void>()
+      const backing = { age: 1 }
+      let submitting = false
+      let armed = false
+      const value = new Proxy(backing, {
+        get(target, key) {
+          const result = Reflect.get(target, key)
+          if (armed && key === 'age') setChanged(true)
+          return result
+        },
+      })
+      mount(() => {
+        createEffect(changed, (change) => {
+          if (change) backing.age = 3
+        })
+        return (
+          <JsonTree
+            value={value}
+            onEdit={save}
+            onBulkEdit={save}
+            canEdit={() => {
+              armed = submitting
+              return true
+            }}
+          />
+        )
+      })
+      start('2', action)
+      submitting = true
+      button('Save').click()
+      flush()
+      expect(backing.age).toBe(3)
       expect(save).not.toHaveBeenCalled()
       expect(container.querySelector('textarea')).toBeNull()
     },

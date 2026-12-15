@@ -1,6 +1,6 @@
 ﻿import { render } from '@solidjs/web'
 import { createSignal, flush } from 'solid-js'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThemeContextProvider } from '../src/components/theme'
 import { JsonTree } from '../src/components/tree'
 import type { JSX } from '@solidjs/web'
@@ -323,6 +323,41 @@ describe('Tree search', () => {
     expect(host.textContent).toContain('item201')
     expect(seen).toStrictEqual(Array.from({ length: 202 }, (_, i) => i))
     expect(buttons('Show more')).toHaveLength(0)
+  })
+
+  it('borrows a generator before search pauses at its first pull', async () => {
+    function* items() {
+      yield 'needle-first'
+      yield 'needle-second'
+      yield 'needle-third'
+      yield 'needle-fourth'
+    }
+    const iterator = items()
+    const close = vi.spyOn(iterator, 'return')
+    const next = vi.spyOn(iterator, 'next')
+    const [value, setValue] = createSignal<unknown>({
+      [Symbol.iterator]: () => iterator,
+    })
+    mount(() => <JsonTree value={value()} search="needle" pageSize={1} />)
+    expect(next).toHaveBeenCalledTimes(2)
+    setValue([...Array.from({ length: 199 }, () => 'skip'), iterator])
+    flush()
+    await Promise.resolve()
+    expect(next).toHaveBeenCalledTimes(2)
+    expect(close).not.toHaveBeenCalled()
+    buttons()[0]!.click()
+    flush()
+    expect(host.textContent).toContain('needle-first')
+    buttons('Show more')[0]!.click()
+    flush()
+    expect(host.textContent).toContain('needle-second')
+    buttons('Show more')[0]!.click()
+    flush()
+    expect(host.textContent).toContain('needle-third')
+    setValue(null)
+    flush()
+    await Promise.resolve()
+    expect(close).not.toHaveBeenCalled()
   })
 
   it('keeps a paused sibling search when the user opens another page', () => {

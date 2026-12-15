@@ -668,13 +668,13 @@ function Actions(props: {
   }
   function save(current: Draft, input: string) {
     const version = revision
-    const active = () => {
-      // Apply host updates before checking whether this editor still owns the draft.
-      flush()
-      return !disposed && revision === version && draft() === current
-    }
+    const active = () =>
+      !disposed && revision === version && draft() === current
+    flush()
     if (!active()) return
     const valid = isCurrent(current, active)
+    // Reading the target can revoke permission or replace the draft.
+    flush()
     if (!active()) return
     if (!valid) {
       closeDraft()
@@ -696,11 +696,18 @@ function Actions(props: {
       return
     }
     const path = [...current.node.path]
-    if (allowed(current.bulk ? 'bulk' : 'edit') && active()) {
+    const permitted = allowed(current.bulk ? 'bulk' : 'edit')
+    flush()
+    if (permitted && active()) {
       const callback = current.bulk ? opts.onBulkEdit : opts.onEdit
+      flush()
       if (!active()) return
       try {
-        if (!isCurrent(current, active) || !active()) return
+        if (!isCurrent(current, active)) return
+        // Reading a proxy can stage another host update. Check the live value
+        // again after it runs, then dispatch without flushing in between.
+        flush()
+        if (!active() || !isCurrent(current, active)) return
         callback?.(path, next)
       } finally {
         if (active()) closeDraft(current.button)

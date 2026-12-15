@@ -127,8 +127,9 @@ export function createReader() {
   const streams = new WeakMap<Iterator<unknown>, Stream>()
   const pending = new Set<Iterator<unknown>>()
   function close(iterator: Iterator<unknown>) {
-    if (!pending.delete(iterator)) return
     const stream = streams.get(iterator)
+    streams.delete(iterator)
+    if (!pending.delete(iterator)) return
     if (stream) stream.done = true
     try {
       const finish = iterator.return
@@ -258,6 +259,27 @@ export function createReader() {
           limit: batch,
         }
         cursors.set(value, cursor)
+        // Search can pause before the first pull. Claim the iterator now so
+        // retiring another cursor cannot close it during that pause.
+        try {
+          const iterator = value[Symbol.iterator]()
+          const shared = streams.get(iterator)
+          if (shared) {
+            cursor.stream = shared
+            shared.cursors++
+          } else {
+            streams.set(iterator, cursor.stream)
+            cursor.stream.iterator = iterator
+            pending.add(iterator)
+          }
+          if (Object.is(iterator, value)) {
+            cursor.stream.borrowed = true
+            pending.delete(iterator)
+          }
+        } catch {
+          cursor.stream.failed = true
+          cursor.stream.done = true
+        }
       }
       if (cursor.batch !== batch) {
         cursor.batch = batch
@@ -281,25 +303,7 @@ export function createReader() {
       const pull = () => {
         const stream = current.stream
         try {
-          if (!stream.iterator) {
-            const iterator = value[Symbol.iterator]()
-            const shared = streams.get(iterator)
-            if (shared) {
-              current.stream = shared
-              shared.cursors++
-              if (Object.is(iterator, value)) {
-                shared.borrowed = true
-                pending.delete(iterator)
-              }
-              // The caller starts at index zero and can reuse the buffered page.
-              return
-            }
-            streams.set(iterator, stream)
-            stream.iterator = iterator
-            stream.borrowed = Object.is(iterator, value)
-            if (!stream.borrowed) pending.add(iterator)
-          }
-          const next = stream.iterator.next()
+          const next = stream.iterator!.next()
           if (!next.done) {
             stream.items.push(next.value)
             return

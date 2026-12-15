@@ -185,6 +185,41 @@ describe('JsonTree', () => {
     },
   )
 
+  it.each(['unfinished', 'finished', 'failed'])(
+    'starts fresh after the %s factory stream retires',
+    async (state) => {
+      let session = 'first'
+      let index = 0
+      const iterator = {
+        next() {
+          if (index++ > 0) {
+            if (state === 'failed') throw new Error('failed')
+            if (state === 'finished')
+              return { done: true as const, value: undefined }
+          }
+          return { done: false as const, value: session }
+        },
+      }
+      const child = {
+        [Symbol.iterator]() {
+          index = 0
+          return iterator
+        },
+      }
+      const [value, setValue] = createSignal<unknown>(child)
+      mount(() => <JsonTree value={value()} pageSize={1} />)
+      expect(container.textContent).toContain('first')
+      setValue(null)
+      flush()
+      await Promise.resolve()
+      session = 'second'
+      setValue(child)
+      flush()
+      expect(container.textContent).toContain('second')
+      expect(container.textContent).not.toContain('first')
+    },
+  )
+
   it('reads an iterator return getter once and preserves its receiver', async () => {
     const close = vi.fn<() => void>()
     const get = vi.fn<() => typeof close>(() => close)
