@@ -91,6 +91,22 @@ describe('createVuePlugin', () => {
     expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
   })
 
+  it('requires props for either possible component at runtime', () => {
+    type A = FunctionalComponent<{ extra: string; a: string }>
+    type B = FunctionalComponent<{ extra: string; b: number }>
+    const [Plugin] = createVuePlugin('Test', {} as A | B)
+    expectTypeOf(Plugin)
+      .parameter(0)
+      .toEqualTypeOf<{ extra: string; a: string; b: number }>()
+  })
+
+  it('keeps the explicit props type argument', () => {
+    type Props = { extra: string }
+    const component = {} as DefineComponent<Props, {}, unknown>
+    const [Plugin] = createVuePlugin<Props>('Test', component)
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<Props>()
+  })
+
   it('should keep each member of a union of props', () => {
     const Component: FunctionalComponent<
       { kind: 'a'; a: string } | { kind: 'b'; b: number }

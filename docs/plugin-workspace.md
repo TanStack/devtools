@@ -101,7 +101,8 @@ element for as long as the plugin is open, whatever you do to the layout, so an
 drags panes around.
 
 `destroy` is called when the plugin closes, once, and before its mount node is
-removed — so the node is still there if you need to clean up inside it. Moving,
+removed — so the node is still there if you need to clean up inside it. Removing
+an open plugin from `plugins` closes it the same way. Moving,
 splitting, resizing and switching destinations do not call it. Navigating to
 Marketplace, SEO or Settings leaves your pane mounted and hidden.
 

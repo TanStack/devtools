@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { devtools } from '../src/plugin'
-import type * as Core from '@tanstack/devtools-bundler-core'
 import type { Plugin } from 'vite'
 
 let capturedOnConsolePipe: ((entries: Array<any>) => void) | undefined
 
-vi.mock('@tanstack/devtools-bundler-core', async (importOriginal) => {
-  const actual = await importOriginal<typeof Core>()
+vi.mock(import('@tanstack/devtools-bundler-core'), async (importOriginal) => {
+  const actual = await importOriginal()
   return {
     ...actual,
-    handleDevToolsRequest: vi.fn(
+    handleDevToolsRequest: vi.fn<typeof actual.handleDevToolsRequest>(
       (_req: any, _res: any, _next: any, handlers: any) => {
         if (typeof handlers === 'object' && handlers?.onConsolePipe) {
           capturedOnConsolePipe = handlers.onConsolePipe
@@ -43,11 +42,11 @@ function createMockServer(
       mode: 'development',
     },
     httpServer: options.httpServer ?? {
-      on: vi.fn(),
-      address: vi.fn().mockReturnValue({ port: 5173 }),
+      on: vi.fn<(event: string, listener: () => void) => void>(),
+      address: vi.fn<() => { port: number }>().mockReturnValue({ port: 5173 }),
     },
     middlewares: {
-      use: vi.fn(),
+      use: vi.fn<(handler: unknown) => void>(),
     },
   }
 }
@@ -209,9 +208,11 @@ describe('devtools plugin', () => {
       expect(connectionPlugin).toBeDefined()
 
       const mockHttpServer = {
-        on: vi.fn(),
-        address: vi.fn().mockReturnValue({ port: 5173 }),
-        listenerCount: vi.fn().mockReturnValue(0),
+        on: vi.fn<(event: string, listener: () => void) => void>(),
+        address: vi
+          .fn<() => { port: number }>()
+          .mockReturnValue({ port: 5173 }),
+        listenerCount: vi.fn<(event: string) => number>().mockReturnValue(0),
       }
 
       const server = createMockServer({
@@ -346,8 +347,7 @@ describe('devtools plugin', () => {
     let originalLog: typeof console.log
     // Vitest 4 types a bare `vi.fn()` as a constructor too. Give the spy
     // the console.log signature so it can replace the live method.
-    const createLogSpy = () =>
-      vi.fn((..._data: Parameters<typeof console.log>) => {})
+    const createLogSpy = () => vi.fn<typeof console.log>(() => {})
     let beforeWrapSpy: ReturnType<typeof createLogSpy>
     let afterWrapSpy: ReturnType<typeof createLogSpy>
 
@@ -368,7 +368,7 @@ describe('devtools plugin', () => {
       const server = {
         ...createMockServer(),
         middlewares: {
-          use: vi.fn((handler: any) => {
+          use: vi.fn<(handler: any) => void>((handler) => {
             handler({ url: '/not-a-tsd-route', socket: {} }, {}, vi.fn())
           }),
         },
@@ -399,6 +399,7 @@ describe('devtools plugin', () => {
       expect(beforeWrapSpy).toHaveBeenCalledTimes(1)
       expect(afterWrapSpy).not.toHaveBeenCalled()
     })
+
     it('falls back to captured originalConsole.log for an unknown level, not the live console.log', () => {
       expect(capturedOnConsolePipe).toBeDefined()
       beforeWrapSpy.mockClear()

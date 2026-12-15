@@ -97,3 +97,28 @@ h6 {
   font-family: Arial;
   color: var(--app-heading-color);
 }
+
+.panel-example {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--app-card-border);
+  border-radius: 10px;
+  background: var(--app-card-bg);
+  font:
+    13px/1.45 system-ui,
+    sans-serif;
+}
+
+.query-example {
+  height: clamp(360px, 55vh, 560px);
+}
+
+@media (max-width: 700px) {
+  .app-shell {
+    padding: 4px;
+  }
+
+  .query-example {
+    height: 75vh;
+  }
+}

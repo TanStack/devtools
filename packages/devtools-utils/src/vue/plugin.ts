@@ -4,8 +4,8 @@ import type {
   AllowedComponentProps,
   Component,
   ComponentCustomProps,
+  DefineComponent,
   EmitsOptions,
-  EmitsToProps,
   ExtractDefaultPropTypes,
   ExtractPropTypes,
   VNodeProps,
@@ -18,8 +18,10 @@ import type {
  */
 type VueComponentProps<TComponent> =
   UnionToIntersection<
-    TComponent extends unknown ? [ComponentMemberProps<TComponent>] : never
-  > extends [infer TProps]
+    TComponent extends unknown
+      ? { props: ComponentMemberProps<TComponent> }
+      : never
+  > extends { props: infer TProps }
     ? TProps
     : never
 
@@ -28,6 +30,18 @@ type UnionToIntersection<TUnion> = (
 ) extends (value: infer TIntersection) => void
   ? TIntersection
   : never
+
+// Vue 3.2 keeps EmitsToProps private.
+type ListenerProps<T extends EmitsOptions> =
+  T extends Array<infer E extends string>
+    ? { [K in E as `on${Capitalize<K>}`]?: (...args: Array<any>) => any }
+    : {
+        [K in keyof T & string as `on${Capitalize<K>}`]?: T[K] extends (
+          ...args: infer A
+        ) => any
+          ? (...args: A) => any
+          : (...args: Array<any>) => any
+      }
 
 type ComponentMemberProps<TComponent> = TComponent extends new (
   ...args: any
@@ -47,7 +61,7 @@ type ComponentMemberProps<TComponent> = TComponent extends new (
               Partial<ExtractDefaultPropTypes<TPropsOptions>>
         : {}) &
         (TComponent extends { emits: infer TEmits extends EmitsOptions }
-          ? EmitsToProps<TEmits>
+          ? ListenerProps<TEmits>
           : {})
 
 type WithoutVNodeProps<TProps> = TProps extends unknown
@@ -115,6 +129,24 @@ type PluginProps<TProps> = TProps extends unknown
     >
   : never
 
+type PluginFactories<TComponent, TProps> = readonly [
+  (props: TProps) => { name: string; component: TComponent; props: TProps },
+  (props: TProps) => {
+    name: string
+    component: typeof Fragment
+    props: TProps
+  },
+]
+
+export function createVuePlugin<TComponent extends Component>(
+  name: string,
+  component: TComponent,
+): PluginFactories<TComponent, VuePluginProps<TComponent>>
+// Keep calls that explicitly specify the component props working.
+export function createVuePlugin<TProps extends Record<string, any>>(
+  name: string,
+  component: DefineComponent<TProps, {}, unknown>,
+): PluginFactories<DefineComponent<TProps, {}, unknown>, TProps>
 export function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,

@@ -71,7 +71,13 @@ const devtools = new TanStackDevtoolsCore({
 
 watchEffect(() => {
   devtools.setConfig({
-    config: props.config,
+    // Always pass the function-valued keys, so removing one from `config`
+    // clears it in the core instead of keeping the previous value.
+    config: {
+      ...props.config,
+      customTrigger: props.config?.customTrigger,
+      openSourceUrl: props.config?.openSourceUrl,
+    },
     eventBusConfig: props.eventBusConfig,
     plugins: props.plugins?.map(getPlugin),
   })

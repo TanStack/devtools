@@ -199,14 +199,14 @@ function expectDeeplyFrozen(value: unknown): void {
 
 describe('semantic themes', () => {
   it('defines the complete light and dark contracts', () => {
-    expect(semanticThemes.light).toEqual(expectedLight)
-    expect(semanticThemes.dark).toEqual(expectedDark)
-    expect(Object.keys(semanticThemes)).toEqual(['light', 'dark'])
+    expect(semanticThemes.light).toStrictEqual(expectedLight)
+    expect(semanticThemes.dark).toStrictEqual(expectedDark)
+    expect(Object.keys(semanticThemes)).toStrictEqual(['light', 'dark'])
   })
 
   it('resolves each closed theme mode', () => {
-    expect(resolveSemanticTheme('light')).toEqual(expectedLight)
-    expect(resolveSemanticTheme('dark')).toEqual(expectedDark)
+    expect(resolveSemanticTheme('light')).toStrictEqual(expectedLight)
+    expect(resolveSemanticTheme('dark')).toStrictEqual(expectedDark)
   })
 
   it('freezes every object in both theme graphs', () => {
@@ -225,7 +225,7 @@ describe('semantic themes', () => {
   })
 
   it('preserves the legacy color token contract', () => {
-    expect(Object.keys(tokens.colors)).toEqual([
+    expect(Object.keys(tokens.colors)).toStrictEqual([
       'inherit',
       'current',
       'transparent',

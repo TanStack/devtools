@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import { EventClient } from '../src'
-import { EventClient as ProductionEventClient } from '../src/production'
+import type { EventClient as ProductionEventClient } from '../src/production'
 import type { TanStackDevtoolsEvent } from '../src/types'
 
 type TestEvents = {

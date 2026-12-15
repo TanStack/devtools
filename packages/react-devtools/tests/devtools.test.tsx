@@ -1,103 +1,474 @@
 import '@testing-library/jest-dom/vitest'
 import { TanStackDevtoolsCore } from '@tanstack/devtools'
-import { act, render } from '@testing-library/react'
-import React from 'react'
+import { act, render, within } from '@testing-library/react'
+import React, { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtools } from '../src/devtools'
 import type {
-  TanStackDevtoolsPlugin,
   TanStackDevtoolsPluginProps,
+  TanStackDevtoolsTheme,
 } from '@tanstack/devtools'
+import type { JSX } from 'react'
+
+const mountMock = vi.fn<TanStackDevtoolsCore['mount']>()
+const unmountMock = vi.fn<TanStackDevtoolsCore['unmount']>()
+const setConfigMock = vi.fn<TanStackDevtoolsCore['setConfig']>()
 
 // The real core does a full Solid DOM mount which is heavy in jsdom. Mock it
 // down to the methods the React adapter actually calls (constructor + mount +
 // unmount + setConfig), so we can drive the portal wiring in isolation.
-vi.mock('@tanstack/devtools', () => {
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- the mocked core class has '#private' fields, so it is replaced with a plain constructor instead of a typed partial module
+vi.mock('@tanstack/devtools', () => ({
+  PLUGIN_CONTAINER_ID: 'plugin-container',
   // Vitest 4 constructs mocks with `new`. Arrow functions are not constructors.
-  const TanStackDevtoolsCore = vi.fn(
-    class {
-      mount = vi.fn()
-      unmount = vi.fn()
-      setConfig = vi.fn()
-    },
-  )
-  return { TanStackDevtoolsCore }
-})
+  TanStackDevtoolsCore: vi.fn<(this: TanStackDevtoolsCore) => void>(function (
+    this: TanStackDevtoolsCore,
+  ) {
+    this.mount = mountMock
+    this.unmount = unmountMock
+    this.setConfig = setConfigMock
+  }),
+}))
 
 const CoreMock = vi.mocked(TanStackDevtoolsCore)
 
 describe('TanStackDevtools (React adapter)', () => {
+  const props: TanStackDevtoolsPluginProps = {
+    theme: 'dark',
+    devtoolsOpen: true,
+  }
+  const containers: Array<HTMLElement> = []
+
+  // The adapter only registers a container that is findable by its id in the
+  // owner document, so every container carries an id and lives in the document.
+  const createContainer = <TTagName extends keyof HTMLElementTagNameMap>(
+    tagName: TTagName,
+    id: string,
+  ) => {
+    const el = document.createElement(tagName)
+    el.setAttribute('id', id)
+    document.body.appendChild(el)
+    containers.push(el)
+    return el
+  }
+
+  const getCoreInit = () => CoreMock.mock.calls[0]![0]
+
+  const getCorePlugin = () => getCoreInit().plugins![0]!
+
   beforeEach(() => {
-    CoreMock.mockClear()
+    vi.clearAllMocks()
   })
 
   afterEach(() => {
-    document.querySelectorAll('#p').forEach((el) => el.remove())
+    containers.splice(0).forEach((el) => el.remove())
   })
 
-  it('constructs the core, mounts into the ref div, portals the plugin element, and unmounts', () => {
-    let unmount: () => void = () => {}
+  it('should construct the core only once across re-renders', () => {
+    const { rerender } = render(
+      <TanStackDevtools plugins={[{ id: 'p', name: 'P', render: <div /> }]} />,
+    )
+
+    rerender(
+      <TanStackDevtools plugins={[{ id: 'q', name: 'Q', render: <div /> }]} />,
+    )
+
+    expect(CoreMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('should mount the core into the rendered div', () => {
+    render(<TanStackDevtools />)
+
+    expect(mountMock).toHaveBeenCalledExactlyOnceWith(
+      expect.any(HTMLDivElement),
+    )
+  })
+
+  it('should forward a plugins change to the core via setConfig after mount', () => {
+    const { rerender } = render(
+      <TanStackDevtools plugins={[{ id: 'p', name: 'P', render: <div /> }]} />,
+    )
+    setConfigMock.mockClear()
+
+    rerender(
+      <TanStackDevtools plugins={[{ id: 'q', name: 'Q', render: <div /> }]} />,
+    )
+
+    expect(setConfigMock).toHaveBeenCalledExactlyOnceWith({
+      plugins: [expect.objectContaining({ id: 'q', name: 'Q' })],
+    })
+  })
+
+  it('should call unmount on the core when the component unmounts', () => {
+    const { unmount } = render(<TanStackDevtools />)
+
+    unmount()
+
+    expect(unmountMock).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it('should portal a JSX element render into the plugin container', () => {
+    render(
+      <TanStackDevtools
+        plugins={[{ id: 'p', name: 'P', render: <div data-testid="x" /> }]}
+      />,
+    )
+
+    expect(getCorePlugin().id).toBe('p')
+
+    const pluginEl = createContainer('div', 'p')
 
     act(() => {
-      const result = render(
-        <TanStackDevtools
-          plugins={[{ id: 'p', name: 'P', render: <div data-testid="x" /> }]}
-        />,
-      )
-      unmount = result.unmount
+      getCorePlugin().render(pluginEl, props)
     })
 
-    // Constructed exactly once.
-    expect(CoreMock).toHaveBeenCalledTimes(1)
+    expect(within(pluginEl).getByTestId('x')).toBeInTheDocument()
+  })
 
-    const coreInstance = CoreMock.mock.results[0]!.value as {
-      mount: ReturnType<typeof vi.fn>
-      unmount: ReturnType<typeof vi.fn>
-      setConfig: ReturnType<typeof vi.fn>
-    }
+  it('should call a function render with the container and plugin props and portal its result', () => {
+    const renderFn = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element
+    >(() => <div data-testid="render-fn" />)
 
-    // mount() was called with the ref div the adapter renders.
-    expect(coreInstance.mount).toHaveBeenCalledTimes(1)
-    const mountTarget = coreInstance.mount.mock.calls[0]![0] as HTMLElement
-    expect(mountTarget).toBeInstanceOf(HTMLDivElement)
+    render(
+      <TanStackDevtools plugins={[{ id: 'p', name: 'P', render: renderFn }]} />,
+    )
 
-    // Grab the plugins the adapter passed to the core constructor.
-    const ctorArg = CoreMock.mock.calls[0]![0] as {
-      plugins: Array<TanStackDevtoolsPlugin>
-    }
-    const corePlugin = ctorArg.plugins[0]!
-    expect(corePlugin.id).toBe('p')
+    const pluginEl = createContainer('div', 'p')
 
-    // The container is only registered if the element is findable by id in the
-    // owner document (adapter does `e.ownerDocument.getElementById(id)`), so the
-    // fake element must carry id='p' and live in the document.
-    const fakeEl = document.createElement('div')
-    fakeEl.setAttribute('id', 'p')
-    document.body.appendChild(fakeEl)
-
-    const props: TanStackDevtoolsPluginProps = {
-      theme: 'dark',
-      devtoolsOpen: true,
-    }
-
-    // Drive the adapter's render callback: convertRender -> setPluginContainers
-    // + setPluginComponents, which then portals the React element into fakeEl.
     act(() => {
-      ;(corePlugin.render as (el: HTMLElement, props: any) => void)(
-        fakeEl,
+      getCorePlugin().render(pluginEl, props)
+    })
+
+    expect(renderFn).toHaveBeenCalledExactlyOnceWith(pluginEl, props)
+    expect(within(pluginEl).getByTestId('render-fn')).toBeInTheDocument()
+  })
+
+  it('should unmount the plugin when the core destroys its pane and forward the plugin destroy', () => {
+    const cleanup = vi.fn<() => void>()
+    const destroy = vi.fn<(pluginId: string) => void>()
+    const Plugin = () => {
+      useEffect(() => cleanup, [])
+      return <div data-testid="plugin" />
+    }
+
+    render(
+      <TanStackDevtools
+        plugins={[{ id: 'p', name: 'P', render: <Plugin />, destroy }]}
+      />,
+    )
+
+    const pluginEl = createContainer('div', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugin().render(pluginEl, props)
+    })
+
+    expect(within(pluginEl).getByTestId('plugin')).toBeInTheDocument()
+
+    act(() => {
+      getCorePlugin().destroy!('p')
+    })
+
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(within(pluginEl).queryByTestId('plugin')).not.toBeInTheDocument()
+    expect(destroy).toHaveBeenCalledExactlyOnceWith('p')
+  })
+
+  it('should mount the plugin again when the core renders its pane after destroying it', () => {
+    const cleanup = vi.fn<() => void>()
+    const Plugin = () => {
+      useEffect(() => cleanup, [])
+      return <div data-testid="plugin" />
+    }
+
+    render(
+      <TanStackDevtools
+        plugins={[{ id: 'p', name: 'P', render: <Plugin /> }]}
+      />,
+    )
+
+    act(() => {
+      getCorePlugin().render(
+        createContainer('div', 'plugin-container-p'),
         props,
       )
     })
 
-    // The plugin React element is portaled into the core-provided container.
-    expect(fakeEl.querySelector('[data-testid="x"]')).toBeInTheDocument()
+    act(() => {
+      getCorePlugin().destroy!('p')
+    })
 
-    // Unmounting tears down the core and throws nothing.
-    expect(() => {
-      act(() => {
-        unmount()
-      })
-    }).not.toThrow()
-    expect(coreInstance.unmount).toHaveBeenCalledTimes(1)
+    expect(cleanup).toHaveBeenCalledTimes(1)
+
+    // Reopening a pane gives the plugin a new element with the same id.
+    containers.splice(0).forEach((el) => el.remove())
+    const pluginEl = createContainer('div', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugin().render(pluginEl, props)
+    })
+
+    expect(within(pluginEl).getByTestId('plugin')).toBeInTheDocument()
+    expect(cleanup).toHaveBeenCalledTimes(1)
+  })
+
+  it('should keep other plugins mounted when one plugin is destroyed', () => {
+    const cleanup = vi.fn<() => void>()
+    const Plugin = () => {
+      useEffect(() => cleanup, [])
+      return <div data-testid="q" />
+    }
+
+    render(
+      <TanStackDevtools
+        plugins={[
+          { id: 'p', name: 'P', render: <div /> },
+          { id: 'q', name: 'Q', render: <Plugin /> },
+        ]}
+      />,
+    )
+
+    const [pluginP, pluginQ] = getCoreInit().plugins!
+    const pluginQEl = createContainer('div', 'plugin-container-q')
+
+    act(() => {
+      pluginP!.render(createContainer('div', 'plugin-container-p'), props)
+      pluginQ!.render(pluginQEl, props)
+    })
+
+    act(() => {
+      pluginP!.destroy!('p')
+    })
+
+    expect(cleanup).not.toHaveBeenCalled()
+    expect(within(pluginQEl).getByTestId('q')).toBeInTheDocument()
+  })
+
+  it('should pass a string name through to the core unchanged', () => {
+    render(
+      <TanStackDevtools plugins={[{ id: 'p', name: 'P', render: <div /> }]} />,
+    )
+
+    expect(getCorePlugin().name).toBe('P')
+  })
+
+  it('should portal a JSX element name into the title container', () => {
+    render(
+      <TanStackDevtools
+        plugins={[
+          {
+            id: 'p',
+            name: <span data-testid="title-element" />,
+            render: <div />,
+          },
+        ]}
+      />,
+    )
+
+    const { name } = getCorePlugin()
+    const titleEl = createContainer('h3', 'title-p')
+
+    act(() => {
+      ;(name as Exclude<typeof name, string>)(titleEl, props)
+    })
+
+    expect(within(titleEl).getByTestId('title-element')).toBeInTheDocument()
+  })
+
+  it('should call a function name with the title container and plugin props and portal its result', () => {
+    const nameFn = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element
+    >(() => <span data-testid="title-fn" />)
+
+    render(
+      <TanStackDevtools
+        plugins={[{ id: 'p', name: nameFn, render: <div /> }]}
+      />,
+    )
+
+    const { name } = getCorePlugin()
+    const titleEl = createContainer('h3', 'title-p')
+
+    act(() => {
+      ;(name as Exclude<typeof name, string>)(titleEl, props)
+    })
+
+    expect(nameFn).toHaveBeenCalledExactlyOnceWith(titleEl, props)
+    expect(within(titleEl).getByTestId('title-fn')).toBeInTheDocument()
+  })
+
+  it('should pass the trigger element and props to a function custom trigger and portal its result', () => {
+    const triggerFn = vi.fn<
+      (el: HTMLElement, props: { theme: TanStackDevtoolsTheme }) => JSX.Element
+    >(() => <button data-testid="trigger-fn" />)
+
+    render(<TanStackDevtools config={{ customTrigger: triggerFn }} />)
+
+    const { customTrigger } = getCoreInit().config!
+    const triggerEl = createContainer('div', 'trigger')
+
+    act(() => {
+      customTrigger!(triggerEl, { theme: 'light' })
+    })
+
+    expect(triggerFn).toHaveBeenCalledExactlyOnceWith(triggerEl, {
+      theme: 'light',
+    })
+    expect(within(triggerEl).getByTestId('trigger-fn')).toBeInTheDocument()
+  })
+
+  it('should portal a JSX element custom trigger into the trigger element', () => {
+    render(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="trigger-element" /> }}
+      />,
+    )
+
+    const { customTrigger } = getCoreInit().config!
+    const triggerEl = createContainer('div', 'trigger')
+
+    act(() => {
+      customTrigger!(triggerEl, { theme: 'dark' })
+    })
+
+    expect(within(triggerEl).getByTestId('trigger-element')).toBeInTheDocument()
+  })
+
+  it('should portal the current custom trigger when it changes after the core called it', () => {
+    const { rerender } = render(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="trigger-before" /> }}
+      />,
+    )
+
+    const { customTrigger } = getCoreInit().config!
+    const triggerEl = createContainer('div', 'trigger')
+
+    act(() => {
+      customTrigger!(triggerEl, { theme: 'dark' })
+    })
+
+    rerender(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="trigger-after" /> }}
+      />,
+    )
+
+    expect(within(triggerEl).getByTestId('trigger-after')).toBeInTheDocument()
+    expect(
+      within(triggerEl).queryByTestId('trigger-before'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should pass an undefined custom trigger to the core when none is configured', () => {
+    render(<TanStackDevtools config={{ hideUntilHover: true }} />)
+
+    expect(getCoreInit().config).toStrictEqual({
+      hideUntilHover: true,
+      customTrigger: undefined,
+    })
+  })
+
+  it('should clear the custom trigger in the core via setConfig when it is removed after mount', () => {
+    const openSourceUrl = (source: string) => source
+    const { rerender } = render(
+      <TanStackDevtools
+        config={{ customTrigger: <button />, openSourceUrl }}
+      />,
+    )
+    setConfigMock.mockClear()
+
+    rerender(<TanStackDevtools config={{ openSourceUrl }} />)
+
+    expect(setConfigMock).toHaveBeenCalledTimes(1)
+    // 'toStrictEqual' keeps a key passed as 'undefined' apart from a missing key.
+    expect(setConfigMock.mock.calls[0]![0]).toStrictEqual({
+      config: { customTrigger: undefined, openSourceUrl },
+    })
+  })
+
+  it('should pass the stable custom trigger wrapper to the core via setConfig when it is added after mount', () => {
+    const { rerender } = render(<TanStackDevtools />)
+    setConfigMock.mockClear()
+
+    rerender(<TanStackDevtools config={{ customTrigger: <button /> }} />)
+
+    expect(setConfigMock).toHaveBeenCalledTimes(1)
+    const { customTrigger } = setConfigMock.mock.calls[0]![0].config!
+    expect(customTrigger).toBeTypeOf('function')
+    expect(setConfigMock.mock.calls[0]![0]).toStrictEqual({
+      config: { customTrigger, openSourceUrl: undefined },
+    })
+
+    // The wrapper sent after mount portals the current trigger like the one
+    // passed at construction.
+    rerender(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="trigger-added" /> }}
+      />,
+    )
+    const triggerEl = createContainer('div', 'trigger')
+
+    act(() => {
+      customTrigger!(triggerEl, { theme: 'dark' })
+    })
+
+    expect(within(triggerEl).getByTestId('trigger-added')).toBeInTheDocument()
+  })
+
+  it('should pass the same custom trigger wrapper that the core was constructed with', () => {
+    const { rerender } = render(
+      <TanStackDevtools config={{ customTrigger: <button /> }} />,
+    )
+    setConfigMock.mockClear()
+
+    const openSourceUrl = (source: string) => source
+    rerender(
+      <TanStackDevtools
+        config={{ customTrigger: <button />, openSourceUrl }}
+      />,
+    )
+
+    expect(setConfigMock).toHaveBeenCalledTimes(1)
+    expect(setConfigMock.mock.calls[0]![0]).toStrictEqual({
+      config: {
+        customTrigger: getCoreInit().config!.customTrigger,
+        openSourceUrl,
+      },
+    })
+  })
+
+  it('should forward a swapped openSourceUrl to the core via setConfig after mount', () => {
+    const openSourceUrlA = (source: string) => `a:${source}`
+    const openSourceUrlB = (source: string) => `b:${source}`
+    const { rerender } = render(
+      <TanStackDevtools config={{ openSourceUrl: openSourceUrlA }} />,
+    )
+    setConfigMock.mockClear()
+
+    rerender(<TanStackDevtools config={{ openSourceUrl: openSourceUrlB }} />)
+
+    expect(setConfigMock).toHaveBeenCalledTimes(1)
+    expect(setConfigMock.mock.calls[0]![0]).toStrictEqual({
+      config: { customTrigger: undefined, openSourceUrl: openSourceUrlB },
+    })
+  })
+
+  it('should not call setConfig when only the custom trigger element changes', () => {
+    const { rerender } = render(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="a" /> }}
+      />,
+    )
+    setConfigMock.mockClear()
+
+    rerender(
+      <TanStackDevtools
+        config={{ customTrigger: <button data-testid="b" /> }}
+      />,
+    )
+
+    expect(setConfigMock).not.toHaveBeenCalled()
   })
 })
