@@ -1,101 +1,36 @@
+import {
+  DEFAULT_EDITOR_CONFIG,
+  TANSTACK_DEVTOOLS_PACKAGES,
+  addPluginToDevtools,
+  addSourceToJsx,
+  detectDevtoolsFile,
+  emitOutdatedDeps,
+  enhanceConsoleLog,
+  generateConsolePipeCode,
+  handleDevToolsRequest,
+  handleOpenSource,
+  injectPluginIntoFile,
+  injectRuntimeBridge,
+  installPackage,
+  normalizePath,
+  readPackageJson,
+  removeDevtools,
+  stripEnhancedLogPrefix,
+  wireRuntimeBridgeChannels,
+} from '@tanstack/devtools-bundler-core'
 import { devtoolsEventClient } from '@tanstack/devtools-client'
 import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
-import { normalizePath } from 'vite'
 import chalk from 'chalk'
-import {
-  handleDevToolsViteRequest,
-  readPackageJson,
-  stripEnhancedLogPrefix,
-} from './utils'
-import { DEFAULT_EDITOR_CONFIG, handleOpenSource } from './editor'
-import { removeDevtools } from './remove-devtools'
-import { addSourceToJsx } from './inject-source'
-import { enhanceConsoleLog } from './enhance-logs'
-import { detectDevtoolsFile, injectPluginIntoFile } from './inject-plugin'
-import {
-  addPluginToDevtools,
-  emitOutdatedDeps,
-  installPackage,
-} from './package-manager'
-import { generateConsolePipeCode } from './virtual-console'
 import type { ServerResponse } from 'node:http'
+import type {
+  ConsoleLevel,
+  EditorConfig,
+  TanStackDevtoolsConfig,
+} from '@tanstack/devtools-bundler-core'
 import type { Plugin } from 'vite'
-import type { EditorConfig } from './editor'
-import type { ServerEventBusConfig } from '@tanstack/devtools-event-bus/server'
 
-export type ConsoleLevel = 'log' | 'warn' | 'error' | 'info' | 'debug'
-
-export type TanStackDevtoolsViteConfig = {
-  /**
-   * Configuration for the editor integration. Defaults to opening in VS code
-   */
-  editor?: EditorConfig
-  /**
-   * The configuration options for the server event bus
-   */
-  eventBusConfig?: ServerEventBusConfig & {
-    /**
-     * Should the server event bus be enabled or not
-     * @default true
-     */
-    enabled?: boolean // defaults to true
-  }
-  /**
-   * Configuration for enhanced logging.
-   */
-  enhancedLogs?: {
-    /**
-     * Whether to enable enhanced logging.
-     * @default true
-     */
-    enabled: boolean
-  }
-  /**
-   * Whether to remove devtools from the production build.
-   * @default true
-   */
-  removeDevtoolsOnBuild?: boolean
-
-  /**
-   * Whether to log information to the console.
-   * @default true
-   */
-  logging?: boolean
-  /**
-   * Configuration for source injection.
-   */
-  injectSource?: {
-    /**
-     * Whether to enable source injection via data-tsd-source.
-     * @default true
-     */
-    enabled: boolean
-    /**
-     * List of files or patterns to ignore for source injection.
-     */
-    ignore?: {
-      files?: Array<string | RegExp>
-      components?: Array<string | RegExp>
-    }
-  }
-  /**
-   * Configuration for console piping between client and server.
-   * When enabled, console logs from the client will appear in the terminal,
-   * and server logs will appear in the browser console.
-   */
-  consolePiping?: {
-    /**
-     * Whether to enable console piping.
-     * @default true
-     */
-    enabled?: boolean
-    /**
-     * Which console methods to pipe.
-     * @default ['log', 'warn', 'error', 'info', 'debug']
-     */
-    levels?: Array<ConsoleLevel>
-  }
-}
+export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
+export type TanStackDevtoolsViteConfig = TanStackDevtoolsConfig
 
 export const defineDevtoolsConfig = (config: TanStackDevtoolsViteConfig) =>
   config
@@ -113,6 +48,8 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
 
   let devtoolsFileId: string | null = null
   let devtoolsPort: number | null = null
+  let devtoolsHost: string | null = null
+  let devtoolsProtocol: 'http' | 'https' | null = null
 
   return [
     {
@@ -121,16 +58,21 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       apply(config) {
         return config.mode === 'development' && injectSourceConfig.enabled
       },
-      transform(code, id) {
-        if (
-          id.includes('node_modules') ||
-          id.includes('?raw') ||
-          id.includes('dist') ||
-          id.includes('build')
-        )
-          return
-
-        return addSourceToJsx(code, id, args?.injectSource?.ignore)
+      transform: {
+        // Run before the transforms of plugins without `order: 'pre'`, also when
+        // devtools() is not first in the plugins array. A plugin that changes
+        // the code of one environment only would shift the lines and make the
+        // SSR and client locations differ, which breaks hydration. An earlier
+        // plugin whose transform also has `order: 'pre'` still runs first.
+        order: 'pre',
+        filter: {
+          id: {
+            exclude: [/node_modules/, /\?raw/, /\/dist\//, /\/build\//],
+          },
+        },
+        handler(code, id) {
+          return addSourceToJsx(code, id, args?.injectSource?.ignore)
+        },
       },
     },
     {
@@ -170,12 +112,34 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       async configureServer(server) {
         if (serverBusEnabled) {
           const preferredPort = args?.eventBusConfig?.port ?? 4206
+          const isHttps = !!server.config.server.https
+          const serverHost =
+            typeof server.config.server.host === 'string'
+              ? server.config.server.host
+              : 'localhost'
+
+          devtoolsProtocol = isHttps ? 'https' : 'http'
+          devtoolsHost = serverHost
+
           const bus = new ServerEventBus({
             ...args?.eventBusConfig,
             port: preferredPort,
+            host: serverHost,
+            // When HTTPS is enabled, piggyback on Vite's server
+            // so WebSocket/SSE connections share the same TLS certificate
+            ...(isHttps && server.httpServer
+              ? { httpServer: server.httpServer }
+              : {}),
           })
           // start() now handles EADDRINUSE and returns the actual port
           devtoolsPort = await bus.start()
+          if ((server as any).environments) {
+            const teardownBridge = wireRuntimeBridgeChannels(
+              server,
+              () => globalThis.__TANSTACK_EVENT_TARGET__,
+            )
+            server.httpServer?.on('close', teardownBridge)
+          }
         }
 
         server.middlewares.use((req, _res, next) => {
@@ -204,6 +168,10 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           await editor.open(path, lineNum, columnNum)
         }
 
+        const originalConsole = Object.fromEntries(
+          consolePipingLevels.map((l) => [l, console[l].bind(console)]),
+        ) as Partial<Record<ConsoleLevel, typeof console.log>>
+
         // SSE clients for broadcasting server logs to browser
         const sseClients: Array<{
           res: ServerResponse
@@ -213,7 +181,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
         const consolePipingEnabled = consolePipingConfig.enabled ?? true
 
         server.middlewares.use((req, res, next) =>
-          handleDevToolsViteRequest(req, res, next, {
+          handleDevToolsRequest(req, res, next, {
             onOpenSource: (parsedData) => {
               const { data, routine } = parsedData
               if (routine === 'open-source') {
@@ -229,7 +197,11 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
                   onConsolePipe: (entries) => {
                     for (const entry of entries) {
                       const prefix = chalk.cyan('[Client]')
-                      const logMethod = console[entry.level as ConsoleLevel]
+                      const logMethod =
+                        originalConsole[entry.level as ConsoleLevel] ??
+                        // log exists in consolePipingLevels
+                        originalConsole.log!
+
                       const cleanedArgs = stripEnhancedLogPrefix(
                         entry.args,
                         (loc) => chalk.gray(loc),
@@ -291,17 +263,10 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       },
       enforce: 'pre',
       transform(code, id) {
-        const devtoolPackages = [
-          '@tanstack/react-devtools',
-          '@tanstack/preact-devtools',
-          '@tanstack/solid-devtools',
-          '@tanstack/vue-devtools',
-          '@tanstack/devtools',
-        ]
         if (
           id.includes('node_modules') ||
           id.includes('?raw') ||
-          !devtoolPackages.some((pkg) => code.includes(pkg))
+          !TANSTACK_DEVTOOLS_PACKAGES.some((pkg) => code.includes(pkg))
         )
           return
         const transform = removeDevtools(code, id)
@@ -519,6 +484,30 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
         }
       },
     },
+    // Enhanced logs must run BEFORE console-pipe-transform: the latter
+    // prepends a multi-line IIFE to root entry files, which would shift
+    // every line number computed by the oxc-parser AST and produce
+    // "Go to Source" links pointing past the end of the user's file.
+    {
+      name: '@tanstack/devtools:better-console-logs',
+      enforce: 'pre',
+      apply(config) {
+        return config.mode === 'development' && enhancedLogsConfig.enabled
+      },
+      transform: {
+        filter: {
+          id: {
+            exclude: [/node_modules/, /\?raw/, /\/dist\//, /\/build\//],
+          },
+          code: {
+            include: 'console.',
+          },
+        },
+        handler(code, id) {
+          return enhanceConsoleLog(code, id, port)
+        },
+      },
+    },
     // Inject console piping code into entry files (both client and server)
     {
       name: '@tanstack/devtools:console-pipe-transform',
@@ -530,63 +519,41 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           (consolePipingConfig.enabled ?? true)
         )
       },
-      transform(code, id) {
-        // Inject the console pipe code into entry files
-        if (
-          id.includes('node_modules') ||
-          id.includes('dist') ||
-          id.includes('?') ||
-          !id.match(/\.(tsx?|jsx?)$/)
-        ) {
-          return
-        }
+      transform: {
+        filter: {
+          id: {
+            include: /\.(tsx?|jsx?)$/,
+            exclude: [/node_modules/, /\/dist\//, /\?/],
+          },
+          code: {
+            exclude: /__tsdConsolePipe/, // avoid transforming files that already contain the console pipe code
+          },
+        },
+        handler(code) {
+          // Check if this is a root entry file (with <html> JSX or client entry points)
+          // In SSR frameworks, this file runs on BOTH server (SSR) and client (hydration)
+          // so our runtime check (typeof window === 'undefined') handles both environments
+          const isRootEntry =
+            /<html[\s>]/i.test(code) ||
+            code.includes('StartClient') ||
+            code.includes('hydrateRoot') ||
+            code.includes('createRoot') ||
+            // Solid 1 renders from `solid-js/web`, Solid 2 from `@solidjs/web`.
+            ((code.includes('solid-js/web') || code.includes('@solidjs/web')) &&
+              code.includes('render('))
 
-        // Only inject once - check if already injected
-        if (code.includes('__tsdConsolePipe')) {
-          return
-        }
+          if (isRootEntry) {
+            const viteServerUrl = `http://localhost:${port}`
+            const inlineCode = generateConsolePipeCode(
+              consolePipingLevels,
+              viteServerUrl,
+            )
 
-        // Check if this is a root entry file (with <html> JSX or client entry points)
-        // In SSR frameworks, this file runs on BOTH server (SSR) and client (hydration)
-        // so our runtime check (typeof window === 'undefined') handles both environments
-        const isRootEntry =
-          /<html[\s>]/i.test(code) ||
-          code.includes('StartClient') ||
-          code.includes('hydrateRoot') ||
-          code.includes('createRoot') ||
-          (code.includes('solid-js/web') && code.includes('render('))
+            return `${inlineCode}\n${code}`
+          }
 
-        if (isRootEntry) {
-          const viteServerUrl = `http://localhost:${port}`
-          const inlineCode = generateConsolePipeCode(
-            consolePipingLevels,
-            viteServerUrl,
-          )
-
-          return `${inlineCode}\n${code}`
-        }
-
-        return undefined
-      },
-    },
-    {
-      name: '@tanstack/devtools:better-console-logs',
-      enforce: 'pre',
-      apply(config) {
-        return config.mode === 'development' && enhancedLogsConfig.enabled
-      },
-      transform(code, id) {
-        // Ignore anything external
-        if (
-          id.includes('node_modules') ||
-          id.includes('?raw') ||
-          id.includes('dist') ||
-          id.includes('build') ||
-          !code.includes('console.')
-        )
-          return
-
-        return enhanceConsoleLog(code, id, port)
+          return undefined
+        },
       },
     },
     {
@@ -608,22 +575,59 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       },
     },
     {
-      name: '@tanstack/devtools:port-injection',
+      name: '@tanstack/devtools:connection-injection',
       apply(config, { command }) {
         return config.mode === 'development' && command === 'serve'
       },
       transform(code, id) {
-        // Only transform @tanstack packages that contain the port placeholder
-        if (!code.includes('__TANSTACK_DEVTOOLS_PORT__')) return
+        // Only transform @tanstack packages that contain the connection placeholders
+        const hasPlaceholder =
+          code.includes('__TANSTACK_DEVTOOLS_PORT__') ||
+          code.includes('__TANSTACK_DEVTOOLS_HOST__') ||
+          code.includes('__TANSTACK_DEVTOOLS_PROTOCOL__')
+        if (!hasPlaceholder) return
+        // Vite pre-bundles npm installs into chunks under `.vite/deps*`, whose
+        // ids no longer name the package.
         if (
           !id.includes('@tanstack/devtools') &&
-          !id.includes('@tanstack/event-bus')
+          !id.includes('@tanstack/event-bus') &&
+          !id.includes('/.vite/deps')
         )
           return
 
-        // Replace placeholder with actual port (or fallback to 4206 if not resolved yet)
+        // Replace placeholders with actual values (or fallback defaults)
         const portValue = devtoolsPort ?? 4206
-        return code.replace(/__TANSTACK_DEVTOOLS_PORT__/g, String(portValue))
+        const hostValue = devtoolsHost ?? 'localhost'
+        const protocolValue = devtoolsProtocol ?? 'http'
+
+        let result = code
+        result = result.replace(
+          /__TANSTACK_DEVTOOLS_PORT__/g,
+          String(portValue),
+        )
+        result = result.replace(
+          /__TANSTACK_DEVTOOLS_HOST__/g,
+          JSON.stringify(hostValue),
+        )
+        result = result.replace(
+          /__TANSTACK_DEVTOOLS_PROTOCOL__/g,
+          JSON.stringify(protocolValue),
+        )
+        return result
+      },
+    },
+    {
+      name: '@tanstack/devtools:runtime-bridge',
+      apply(config, { command }) {
+        return config.mode === 'development' && command === 'serve'
+      },
+      transform(code, id) {
+        if (id.includes('?')) return
+        return injectRuntimeBridge(
+          code,
+          id,
+          (this as any).environment?.name as string | undefined,
+        )
       },
     },
   ]

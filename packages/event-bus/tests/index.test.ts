@@ -4,17 +4,19 @@ import { ClientEventBus } from '../src/client'
 vi.stubGlobal(
   'BroadcastChannel',
   class {
-    postMessage = vi.fn()
-    addEventListener = vi.fn()
-    removeEventListener = vi.fn()
-    close = vi.fn()
+    postMessage = vi.fn<BroadcastChannel['postMessage']>()
+    addEventListener = vi.fn<BroadcastChannel['addEventListener']>()
+    removeEventListener = vi.fn<BroadcastChannel['removeEventListener']>()
+    close = vi.fn<BroadcastChannel['close']>()
   },
 )
+
 describe('ClientEventBus', () => {
   describe('debug', () => {
     afterEach(() => {
       vi.restoreAllMocks()
     })
+
     it('should log events to the console when debug set to true', () => {
       const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
       const clientBus = new ClientEventBus({ debug: true })
@@ -38,10 +40,11 @@ describe('ClientEventBus', () => {
       clientBus.stop()
     })
   })
+
   it('should emit events to a subscribed listener', () => {
     const clientBus = new ClientEventBus()
     clientBus.start()
-    const handler = vi.fn()
+    const handler = vi.fn<(event: Event) => void>()
     window.addEventListener('test:event', handler)
 
     window.dispatchEvent(
@@ -52,16 +55,21 @@ describe('ClientEventBus', () => {
         },
       }),
     )
-    expect(handler).toHaveBeenCalled()
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'test:event',
+        detail: { type: 'test:event', payload: { foo: 'bar' } },
+      }),
+    )
     clientBus.stop()
   })
 
   it('should emit events to listeners that are subscribed', () => {
     const clientBus = new ClientEventBus()
     clientBus.start()
-    const handler = vi.fn()
+    const handler = vi.fn<(event: Event) => void>()
     window.addEventListener('test:event', handler)
-    const secondHandler = vi.fn()
+    const secondHandler = vi.fn<(event: Event) => void>()
     window.addEventListener('test:event', secondHandler)
 
     window.dispatchEvent(
@@ -72,15 +80,25 @@ describe('ClientEventBus', () => {
         },
       }),
     )
-    expect(handler).toHaveBeenCalled()
-    expect(secondHandler).toHaveBeenCalled()
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'test:event',
+        detail: { type: 'test:event', payload: { foo: 'bar' } },
+      }),
+    )
+    expect(secondHandler).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'test:event',
+        detail: { type: 'test:event', payload: { foo: 'bar' } },
+      }),
+    )
     clientBus.stop()
   })
 
   it('should emit events to global listeners when they are subscribed', () => {
     const clientBus = new ClientEventBus()
     clientBus.start()
-    const handler = vi.fn()
+    const handler = vi.fn<(event: Event) => void>()
     window.addEventListener('tanstack-devtools-global', handler)
 
     window.dispatchEvent(
@@ -91,7 +109,12 @@ describe('ClientEventBus', () => {
         },
       }),
     )
-    expect(handler).toHaveBeenCalled()
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'tanstack-devtools-global',
+        detail: { type: 'test:event', payload: { foo: 'bar' } },
+      }),
+    )
     clientBus.stop()
   })
 })

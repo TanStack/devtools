@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": ["src", "oxlint.config.ts", "vite.config.ts", "tests"]
+}

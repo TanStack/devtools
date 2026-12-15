@@ -2,4 +2,4 @@
 '@tanstack/devtools-utils': patch
 ---
 
-Removes additional portal allowing children to grow to 100%
+Render Solid panels directly in their mount element so their contents can fill the available height.

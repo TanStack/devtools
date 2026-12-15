@@ -3,7 +3,7 @@
   "include": [
     "src",
     "tsup.config.ts",
-    "eslint.config.js",
+    "oxlint.config.ts",
     "vite.config.ts",
     "tests",
     "vite.config.solid.ts"

@@ -1,27 +1,29 @@
-import { Cogs, List, PageSearch } from '@tanstack/devtools-ui/icons'
-import { SettingsTab } from './settings-tab'
 import { PluginsTab } from './plugins-tab'
 import { SeoTab } from './seo-tab'
+import { SettingsTab } from './settings-tab'
+import type { JSX } from '@solidjs/web'
+
+// Written out, not taken from `tabs`, so the public types do not need Solid.
+export type TabName = 'plugins' | 'seo' | 'settings'
 
 export const tabs = [
   {
     name: 'Plugins',
     id: 'plugins',
     component: () => <PluginsTab />,
-    icon: () => <List />,
   },
   {
     name: 'SEO',
     id: 'seo',
     component: () => <SeoTab />,
-    icon: () => <PageSearch />,
   },
   {
     name: 'Settings',
     id: 'settings',
     component: () => <SettingsTab />,
-    icon: () => <Cogs />,
   },
-] as const
-
-export type TabName = (typeof tabs)[number]['id']
+] as const satisfies ReadonlyArray<{
+  name: string
+  id: TabName
+  component: () => JSX.Element
+}>

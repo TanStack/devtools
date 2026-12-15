@@ -1,6 +1,17 @@
-import { createContext, createEffect } from 'solid-js'
-import { createStore } from 'solid-js/store'
+import {
+  createComponent,
+  createContext,
+  createEffect,
+  createStore,
+  reconcile,
+} from 'solid-js'
 import { getDefaultActivePlugins } from '../utils/get-default-active-plugins'
+import {
+  closeTab,
+  flattenTabs,
+  repairLayout,
+  singleGroup,
+} from '../utils/layout-tree'
 import { tryParseJson } from '../utils/sanitize'
 import {
   TANSTACK_DEVTOOLS_SETTINGS,
@@ -9,9 +20,17 @@ import {
   setStorageItem,
 } from '../utils/storage'
 import { initialState } from './devtools-store'
-import type { DevtoolsStore } from './devtools-store'
-import type { JSX, Setter } from 'solid-js'
+import type { JSX } from '@solidjs/web'
+import type {
+  DevtoolsStore,
+  LiveConfig,
+  TanStackDevtoolsTheme,
+} from './devtools-store'
 
+export interface TanStackDevtoolsPluginProps {
+  theme: TanStackDevtoolsTheme
+  devtoolsOpen: boolean
+}
 export interface TanStackDevtoolsPlugin {
   /**
    * Name to be displayed in the devtools UI.
@@ -41,10 +60,7 @@ export interface TanStackDevtoolsPlugin {
    */
   name:
     | string
-    | ((
-        el: HTMLHeadingElement,
-        theme: DevtoolsStore['settings']['theme'],
-      ) => void)
+    | ((el: HTMLHeadingElement, props: TanStackDevtoolsPluginProps) => void)
   /**
    * Unique identifier for the plugin.
    * If not provided, it will be generated based on the name.
@@ -69,16 +85,39 @@ export interface TanStackDevtoolsPlugin {
    *   }
    * ```
    */
-  render: (
-    el: HTMLDivElement,
-    theme: DevtoolsStore['settings']['theme'],
-  ) => void
-
+  render: (el: HTMLDivElement, props: TanStackDevtoolsPluginProps) => void
   destroy?: (pluginId: string) => void
 }
 export const DevtoolsContext = createContext<{
   store: DevtoolsStore
-  setStore: Setter<DevtoolsStore>
+  setStore: (
+    updater: (prev: DevtoolsStore) => DevtoolsStore | Partial<DevtoolsStore>,
+  ) => void
+  /**
+   * Swap the layout tree wholesale.
+   *
+   * Needed because a Solid store *merges* object nodes rather than replacing
+   * them: writing the layout through `setStore` leaves behind keys the old shape
+   * had and the new one does not. Closing one of three panes would keep the third
+   * child, so the layout never collapsed and the surviving pane never grew.
+   */
+  replaceLayout: (next: DevtoolsStore['state']['layout']) => void
+  /**
+   * Where the Plugins strip hands a drag over to the workspace.
+   *
+   * A mutable holder on the context rather than a module-level variable: this
+   * package ships several bundles, so two components can end up holding different
+   * copies of the same module and never see each other's writes. The context is
+   * the one thing they are guaranteed to share.
+   *
+   * A direct call, not a signal — an effect reacting to a signal runs a microtask
+   * later and every pointer move until then is lost.
+   */
+  paneDragBridge: {
+    handler:
+      | ((pluginId: string, point: { x: number; y: number }) => void)
+      | null
+  }
 }>()
 
 interface ContextProps {
@@ -88,14 +127,20 @@ interface ContextProps {
   onSetPlugins?: (
     setPlugins: (plugins: Array<TanStackDevtoolsPlugin>) => void,
   ) => void
+  onSetLiveConfig?: (setLiveConfig: (config: LiveConfig) => void) => void
 }
+
+const SETTINGS_KEYS = new Set(Object.keys(initialState.settings))
 
 const getSettings = () => {
   const settingsString = getStorageItem(TANSTACK_DEVTOOLS_SETTINGS)
   const settings = tryParseJson<DevtoolsStore['settings']>(settingsString)
-  return {
-    ...settings,
-  }
+  // Keep only known settings keys. Older versions saved the whole init object
+  // (`plugins`, `config`, `eventBusConfig`) here; dropping them on load also
+  // drops them from the next save, which writes the store's settings back.
+  return Object.fromEntries(
+    Object.entries(settings ?? {}).filter(([key]) => SETTINGS_KEYS.has(key)),
+  ) as Partial<DevtoolsStore['settings']>
 }
 
 const generatePluginId = (plugin: TanStackDevtoolsPlugin, index: number) => {
@@ -104,8 +149,10 @@ const generatePluginId = (plugin: TanStackDevtoolsPlugin, index: number) => {
     return plugin.id
   }
   if (typeof plugin.name === 'string') {
-    // if name is a string, use it to generate an id
-    return `${plugin.name.toLowerCase().replace(' ', '-')}-${index}`
+    // if name is a string, use it to generate an id. Every run of whitespace
+    // becomes a dash, since Vue's `Teleport` finds the plugin's container by
+    // an `#id` selector, which a space would break.
+    return `${plugin.name.toLowerCase().replace(/\s+/g, '-')}-${index}`
   }
   // Name is JSX? return the index as a string
   return index.toString()
@@ -115,20 +162,26 @@ export function getStateFromLocalStorage(
   plugins: Array<TanStackDevtoolsPlugin> | undefined,
 ) {
   const existingStateString = getStorageItem(TANSTACK_DEVTOOLS_STATE)
-  const existingState =
-    tryParseJson<DevtoolsStore['state']>(existingStateString)
+  const existingState = tryParseJson<
+    DevtoolsStore['state'] & { activePlugins?: Array<string> }
+  >(existingStateString)
   const pluginIds =
     plugins?.map((plugin, i) => generatePluginId(plugin, i)) || []
 
-  if (existingState?.activePlugins) {
-    const originalLength = existingState.activePlugins.length
-    // Filter out any active plugins that are no longer available
-    existingState.activePlugins = existingState.activePlugins.filter((id) =>
-      pluginIds.includes(id),
-    )
+  if (existingState) {
+    const known = new Set(pluginIds)
+    const before = JSON.stringify(existingState.layout ?? null)
+    // State written before the workspace became a tree only knows which plugins
+    // were open, not how they were arranged, so it reopens as a single group in
+    // the stored order.
+    const raw =
+      existingState.layout ?? singleGroup(existingState.activePlugins ?? [])
+    // Never throws: an unknown plugin id, a malformed tree, or a hand-edited
+    // entry costs the arrangement at worst, but must not stop the panel opening.
+    existingState.layout = repairLayout(raw, known)
+    delete existingState.activePlugins
 
-    if (existingState.activePlugins.length !== originalLength) {
-      // If any active plugins were removed, update local storage
+    if (JSON.stringify(existingState.layout ?? null) !== before) {
       setStorageItem(TANSTACK_DEVTOOLS_STATE, JSON.stringify(existingState))
     }
   }
@@ -152,14 +205,14 @@ export const getExistingStateFromStorage = (
       }
     }) || []
 
-  // If no active plugins exist, add plugins with defaultOpen: true
-  // Or if there's only 1 plugin, activate it automatically
-  let activePlugins = existingState?.activePlugins || []
+  // If nothing was open, seed from plugins with defaultOpen: true, or activate
+  // a lone plugin automatically.
+  let layout = existingState?.layout ?? null
 
   const shouldFillWithDefaultOpenPlugins =
-    activePlugins.length === 0 && pluginsWithIds.length > 0
+    flattenTabs(layout).length === 0 && pluginsWithIds.length > 0
   if (shouldFillWithDefaultOpenPlugins) {
-    activePlugins = getDefaultActivePlugins(pluginsWithIds)
+    layout = singleGroup(getDefaultActivePlugins(pluginsWithIds))
   }
 
   const state: DevtoolsStore = {
@@ -168,12 +221,15 @@ export const getExistingStateFromStorage = (
     state: {
       ...initialState.state,
       ...existingState,
-      activePlugins,
+      layout,
     },
     settings: {
       ...initialState.settings,
       ...config,
       ...settings,
+      // Not in the settings tab, so the config wins over a stored value.
+      hideInAutomation:
+        config?.hideInAutomation ?? initialState.settings.hideInAutomation,
     },
   }
   return state
@@ -181,10 +237,16 @@ export const getExistingStateFromStorage = (
 
 export type TanStackDevtoolsConfig = DevtoolsStore['settings']
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 export const DevtoolsProvider = (props: ContextProps) => {
-  const [store, setStore] = createStore(
-    getExistingStateFromStorage(props.config, props.plugins),
-  )
+  // `config` and `plugins` are plain values here (initial settings; plugins
+  // update through `onSetPlugins`, live config keys through `onSetLiveConfig`).
+  const initial = getExistingStateFromStorage(props.config, props.plugins)
+  const [store, setStore] = createStore(initial)
+
+  setStorageItem(TANSTACK_DEVTOOLS_STATE, JSON.stringify(initial.state))
 
   // Provide a way for the core to update plugins reactively
   const updatePlugins = (newPlugins: Array<TanStackDevtoolsPlugin>) => {
@@ -196,37 +258,100 @@ export const DevtoolsProvider = (props: ContextProps) => {
       }
     })
 
-    setStore('plugins', pluginsWithIds)
+    // Close the panes of plugins that are gone, the same as closing their tabs,
+    // so the workspace tears them down and the saved layout forgets them.
+    const known = new Set(pluginsWithIds.map((plugin) => plugin.id))
+    const current = store.state.layout
+    const layout = flattenTabs(current)
+      .filter((id) => !known.has(id))
+      .reduce((tree, id) => closeTab(tree, id), current)
+    if (layout !== current) value.replaceLayout(layout)
+
+    setStore((draft) => {
+      draft.plugins = pluginsWithIds
+    })
   }
 
   // Call the callback to give core access to updatePlugins
-  createEffect(() => {
-    if (props.onSetPlugins) {
-      props.onSetPlugins(updatePlugins)
-    }
-  })
+  createEffect(
+    () => props.onSetPlugins,
+    (onSetPlugins) => onSetPlugins?.(updatePlugins),
+  )
+
+  // Writes the store directly rather than through `value.setStore`, which
+  // would save every current setting to local storage along the way. The core
+  // passes only the keys it was given, so an `undefined` one clears the setting.
+  const updateLiveConfig = (config: LiveConfig) => {
+    setStore((draft) => {
+      Object.assign(draft.settings, config)
+    })
+  }
+
+  createEffect(
+    () => props.onSetLiveConfig,
+    (onSetLiveConfig) => onSetLiveConfig?.(updateLiveConfig),
+  )
 
   const value = {
     store,
+    paneDragBridge: { handler: null },
     setStore: (
       updater: (prev: DevtoolsStore) => DevtoolsStore | Partial<DevtoolsStore>,
     ) => {
       const newState = updater(store)
       const { settings, state: internalState } = newState
-      // Store user settings for dev tools into local storage
-      setStorageItem(TANSTACK_DEVTOOLS_SETTINGS, JSON.stringify(settings))
-      // Store general state into local storage
-      setStorageItem(TANSTACK_DEVTOOLS_STATE, JSON.stringify(internalState))
-      setStore((prev) => ({
-        ...prev,
-        ...newState,
-      }))
+      // Save only the sections the updater returned, merged the same way as
+      // the store below, so a partial result keeps the other saved values.
+      if (settings) {
+        setStorageItem(
+          TANSTACK_DEVTOOLS_SETTINGS,
+          JSON.stringify({ ...store.settings, ...settings }),
+        )
+      }
+      if (internalState) {
+        setStorageItem(
+          TANSTACK_DEVTOOLS_STATE,
+          JSON.stringify({ ...store.state, ...internalState }),
+        )
+      }
+      // Callers hand back spread copies of `settings`/`state`. Write their
+      // leaves into the existing nodes so only readers of a changed key re-run.
+      setStore((draft) => {
+        for (const key of Object.keys(newState) as Array<keyof DevtoolsStore>) {
+          const next = newState[key]
+          const current = draft[key]
+          if (isRecord(next) && isRecord(current)) Object.assign(current, next)
+          else Object.assign(draft, { [key]: next })
+        }
+      })
+    },
+    replaceLayout: (next: DevtoolsStore['state']['layout']) => {
+      // `reconcile`, not a plain write. A Solid store merges one object node into
+      // another, so writing the new tree over the old one keeps whatever keys and
+      // children the old shape had — closing one of three panes left the third
+      // child behind and the layout never collapsed. Clearing to `null` first
+      // would fix that but empties the layout for an instant, which tears every
+      // plugin down and rebuilds it. `reconcile` diffs in one step, shrinking
+      // arrays and dropping absent keys, with no empty state in between.
+      setStore((draft) => {
+        if (next === null || draft.state.layout === null) {
+          draft.state.layout = next
+        } else {
+          reconcile(next, null)(draft.state.layout)
+        }
+      })
+      // The store write above is not committed yet, so save `next` directly.
+      setStorageItem(
+        TANSTACK_DEVTOOLS_STATE,
+        JSON.stringify({ ...store.state, layout: next }),
+      )
     },
   }
 
-  return (
-    <DevtoolsContext.Provider value={value}>
-      {props.children}
-    </DevtoolsContext.Provider>
-  )
+  return createComponent(DevtoolsContext, {
+    value,
+    get children() {
+      return props.children
+    },
+  })
 }

@@ -1,5 +1,6 @@
-import { createSignal } from 'solid-js'
-import { useStyles } from '../styles/use-styles'
+import clsx from 'clsx'
+import { createEffect, createSignal, createUniqueId } from 'solid-js'
+import { createStyles, css } from '../styles/use-styles'
 
 interface SelectOption<T extends string | number> {
   value: T
@@ -7,38 +8,74 @@ interface SelectOption<T extends string | number> {
 }
 
 interface SelectProps<T extends string | number> {
+  compact?: boolean
   label?: string
   options: Array<SelectOption<T>>
-  value?: T
-  onChange?: (value: T) => void
+  value?: NoInfer<T>
+  onChange?: (value: NoInfer<T>) => void
   description?: string
 }
 
 export function Select<T extends string | number>(props: SelectProps<T>) {
-  const styles = useStyles()
-  const [selected, setSelected] = createSignal(
-    props.value || props.options[0]?.value,
+  const styles = createStyles()
+  let select!: HTMLSelectElement
+  const [choice, setChoice] = createSignal<{ value: T }>()
+  createEffect(
+    () => {
+      const local = choice()
+      const value = props.value ?? local?.value
+      const index = props.options.findIndex((option) => option.value === value)
+      return { index, controlled: props.value !== undefined }
+    },
+    ({ index, controlled }) => {
+      if (controlled || index >= 0) select.selectedIndex = index
+    },
   )
+  const id = createUniqueId()
+  const descriptionId = `${id}-description`
 
   const handleChange = (e: Event) => {
-    const value = (e.target as HTMLSelectElement).value as T
-    setSelected((prev) => (prev !== value ? value : prev))
-    props.onChange?.(value)
+    const option = props.options[(e.target as HTMLSelectElement).selectedIndex]
+    if (!option) return
+    setChoice({ value: option.value })
+    props.onChange?.(option.value)
   }
 
   return (
-    <div class={styles().selectContainer}>
+    <div
+      class={clsx(
+        styles().selectContainer,
+        props.compact &&
+          css`
+            && {
+              width: auto;
+              min-width: 0;
+              max-width: 100%;
+            }
+            & select {
+              padding-block: 2px;
+            }
+          `,
+      )}
+    >
       <div class={styles().selectWrapper}>
         {props.label && (
-          <label class={styles().selectLabel}>{props.label}</label>
+          <label for={id} class={styles().selectLabel}>
+            {props.label}
+          </label>
         )}
         {props.description && (
-          <p class={styles().selectDescription}>{props.description}</p>
+          <p id={descriptionId} class={styles().selectDescription}>
+            {props.description}
+          </p>
         )}
         <select
+          ref={select}
+          id={id}
+          data-tsd-control
+          aria-describedby={props.description ? descriptionId : undefined}
           class={styles().select}
-          value={selected()}
-          onInput={handleChange}
+          onChange={handleChange}
         >
           {props.options.map((opt) => (
             <option value={opt.value}>{opt.label}</option>

@@ -1,34 +1,42 @@
-import { createContext, createEffect, createSignal, useContext } from 'solid-js'
-import type { Accessor, JSX } from 'solid-js'
+import {
+  createContext,
+  createSignal,
+  useContext as getContext,
+  onSettled,
+} from 'solid-js'
+import { ensureDevtoolsStyles } from '../styles/semantic-theme'
+import type { JSX } from '@solidjs/web'
+import type { Accessor } from 'solid-js'
 
-export type Theme = 'light' | 'dark'
+export type TanStackDevtoolsTheme = 'light' | 'dark'
 
 type ThemeContextValue = {
-  theme: Accessor<Theme>
-  setTheme: (theme: Theme) => void
+  theme: Accessor<TanStackDevtoolsTheme>
+  setTheme: (theme: TanStackDevtoolsTheme) => void
 }
-const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
+const ThemeContext = createContext<ThemeContextValue>()
 
 export const ThemeContextProvider = (props: {
   children: JSX.Element
-  theme: Theme
+  theme: TanStackDevtoolsTheme
 }) => {
-  const [theme, setTheme] = createSignal<Theme>(props.theme)
-  createEffect(() => {
-    setTheme(props.theme)
+  // Follows `props.theme`, and `setTheme` overrides it until the prop changes.
+  const [theme, setTheme] = createSignal<TanStackDevtoolsTheme>(
+    () => props.theme,
+  )
+  let container: HTMLSpanElement | undefined
+  onSettled(() => {
+    if (container) ensureDevtoolsStyles(container.ownerDocument)
   })
   return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
-      {props.children}
-    </ThemeContext.Provider>
+    <ThemeContext value={{ theme, setTheme }}>
+      <span ref={container} style={{ display: 'contents' }}>
+        {props.children}
+      </span>
+    </ThemeContext>
   )
 }
 
-export function useTheme() {
-  const context = useContext(ThemeContext)
-  if (!context) {
-    throw new Error('useTheme must be used within a ThemeContextProvider')
-  }
-
-  return context
+export function createTheme() {
+  return getContext(ThemeContext)
 }

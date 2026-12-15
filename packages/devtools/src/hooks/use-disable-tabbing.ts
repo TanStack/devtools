@@ -19,10 +19,10 @@ const recursivelyChangeTabIndex = (
  * This is used to disable tabbing over the main devtools container while
  * the devtools are closed.
  */
-export const useDisableTabbing = (isOpen: () => boolean) => {
-  createEffect(() => {
+export const createDisableTabbing = (isOpen: () => boolean) => {
+  createEffect(isOpen, (open) => {
     const el = document.getElementById(TANSTACK_DEVTOOLS)
     if (!el) return
-    recursivelyChangeTabIndex(el, !isOpen())
+    recursivelyChangeTabIndex(el, !open)
   })
 }

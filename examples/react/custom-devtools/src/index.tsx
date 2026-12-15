@@ -1,7 +1,6 @@
+import { TanStackDevtools } from '@tanstack/react-devtools'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { TanStackDevtools } from '@tanstack/react-devtools'
-
 import App from './App'
 import CustomDevtoolPanel from './CustomDevtoolsPanel'
 

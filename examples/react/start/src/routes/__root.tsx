@@ -1,10 +1,9 @@
+import { TanStackDevtools } from '@tanstack/react-devtools'
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import { TanStackDevtools } from '@tanstack/react-devtools'
-
+import * as React from 'react'
 import Header from '../components/Header'
 import { RouteNavigationPanel } from '../devtools'
-
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -34,6 +33,18 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   console.log('Rendering Root Document')
+  const plugins = [
+    {
+      name: 'Tanstack Router',
+      render: <TanStackRouterDevtoolsPanel />,
+    },
+    {
+      id: 'route-navigation',
+      name: 'Route Navigation',
+      render: <RouteNavigationPanel />,
+    },
+  ]
+
   return (
     <html lang="en">
       <head>
@@ -46,17 +57,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           config={{
             position: 'bottom-right',
           }}
-          plugins={[
-            {
-              name: 'Tanstack Router',
-              render: <TanStackRouterDevtoolsPanel />,
-            },
-            {
-              id: 'route-navigation',
-              name: 'Route Navigation',
-              render: <RouteNavigationPanel />,
-            },
-          ]}
+          plugins={plugins}
         />
         <Scripts />
       </body>
