@@ -173,6 +173,21 @@ A shared Solid.js component library used by the core shell and available for use
 
 Core packages share a private semantic resolver through `@tanstack/devtools-ui/internal`. It supplies TanStack light/dark colors, typography, spacing, status roles, and focus treatment to core-owned UI and the accessibility plugin. This internal subpath is an implementation boundary, not a public theming API for application plugins.
 
+#### Shared panel integration
+
+Query and Router already work as [embedded plugins](./quick-start). The [Solid 2 panel examples](./building-custom-plugins#build-a-solid-2-panel) use sample data. The shared components arrange panes, display values and report user actions.
+
+- **Query** can use `ListDetailPanel` for cache rows and an editor. Query owns cache subscriptions, counts, filters, sort order, selection and writes.
+- **Router** can use `MultiColumnPanel` for state, routes, matches and details. Router builds the tree, maps routes to matches, calculates timing and handles selection and navigation.
+- **The host** owns the workspace and windows. It supplies `theme` and `devtoolsOpen`. Framework adapters mount the panel, pass updates and dispose of the root and subscriptions on unmount.
+
+Check each integration before you adopt the shared components.
+
+1. **Solid roots.** Query uses Solid 1. It needs a separate Solid 2 root or a migration. Router core uses Solid 2. Check each framework adapter's mount separately. Wrap each independent root in `<ThemeContextProvider theme={props.theme}>` and pass theme changes through the adapter. Solid context stops at the root boundary.
+2. **Package formats.** `@tanstack/devtools-ui` ships ESM only and requires Node `>=22.12.0`. Check each adapter's Node targets and its ESM and CommonJS (CJS) entry points.
+3. **Styles.** Both panels use static CSS. The shared UI uses Goober to insert styles at runtime. Check style insertion under the app's Content Security Policy (CSP) and test with Trusted Types enabled.
+4. **Shadow roots and Picture-in-Picture (PiP).** The provider installs fonts and forced-color rules in its owner document. Check separately where Goober inserts styles. Verify that styles reach each shadow root and PiP document. Test events, theme changes and cleanup in each.
+
 ### @tanstack/devtools-client -- Core Event Client
 
 A specialized `EventClient` pre-configured with `pluginId: 'tanstack-devtools-core'` and a fixed event map for devtools-internal operations:
