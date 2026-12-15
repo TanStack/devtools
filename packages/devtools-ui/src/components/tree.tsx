@@ -1,510 +1,477 @@
-import clsx from 'clsx'
-import dayjs from 'dayjs'
-import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js'
-// css
-import { createStyles, css } from '../styles/use-styles'
-// icons
-import { CopiedCopier, Copier, ErrorCopier } from './icons'
-import { createTheme } from './theme'
-// utils
+﻿import { For, Show, createMemo, createSignal } from 'solid-js'
+import { createStyles } from '../styles/use-styles'
+import {
+  createReader,
+  editText,
+  scalar,
+  treeProperty,
+} from '../utils/tree-entries'
+import { CopyButton } from './copy-button'
+import type { JSX } from '@solidjs/web'
 import type { CollapsiblePaths } from '../utils/deep-keys'
+import type { Entry, TreeNode, TreePath } from '../utils/tree-entries'
 
-export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(props: {
-  value: TData
+export type { TreeNode, TreePath }
+
+type Action = 'edit' | 'delete' | 'clear' | 'bulk'
+type Options = {
   copyable?: boolean
-
   defaultExpansionDepth?: number
-  collapsePaths?: Array<TName>
-
+  collapsePaths?: Array<string>
+  expandPaths?: Array<string>
   config?: { dateFormat?: string }
-}) {
+  label?: string
+  renderLabel?: (node: TreeNode) => JSX.Element
+  renderValue?: (node: TreeNode) => JSX.Element
+  pageSize?: number
+  filter?: (node: TreeNode) => boolean
+  search?: string
+  editKey?: string | number
+  canEdit?: (node: TreeNode, action: Action) => boolean
+  onEdit?: (path: TreePath, next: unknown) => void
+  onDelete?: (path: TreePath) => void
+  onClear?: (path: TreePath) => void
+  onBulkEdit?: (path: TreePath, next: unknown) => void
+}
+export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
+  props: Omit<Options, 'collapsePaths' | 'expandPaths'> & {
+    value: TData
+    collapsePaths?: Array<TName>
+    expandPaths?: Array<TName>
+  },
+) {
+  const read = createReader()
+  const expansion = new Map<string, boolean>()
   return (
-    <JsonValue
-      isRoot
-      value={props.value}
-      copyable={props.copyable}
-      depth={0}
-      defaultExpansionDepth={props.defaultExpansionDepth ?? 1}
-      path=""
-      collapsePaths={props.collapsePaths}
-      config={props.config}
+    <Row
+      expansion={expansion}
+      options={props}
+      read={read}
+      node={{
+        value: props.value,
+        path: [],
+        ancestors: [],
+        address: '',
+        label: props.label ?? '',
+        safe: true,
+      }}
     />
   )
 }
 
-function JsonValue(props: {
-  value: any
-  keyName?: string
-  isRoot?: boolean
-  isLastKey?: boolean
-  copyable?: boolean
+function highlight(text: string, query: string) {
+  if (!query) return text
+  const parts: Array<JSX.Element> = []
+  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+  let start = 0
+  for (const match of text.matchAll(pattern)) {
+    parts.push(text.slice(start, match.index), <mark>{match[0]}</mark>)
+    start = match.index + match[0].length
+  }
+  return [...parts, text.slice(start)]
+}
 
-  defaultExpansionDepth: number
-  depth: number
-
-  collapsePaths?: Array<string>
-  path: string
-
-  config?: { dateFormat?: string }
+function Row(props: {
+  expansion: Map<string, boolean>
+  node: Entry
+  options: Options & { value: unknown }
+  read: ReturnType<typeof createReader>
 }) {
+  const expansion = props.expansion
+  const opts = props.options
   const styles = createStyles()
-
+  const tree = () => styles().tree
+  const root = () => !props.node.path.length
+  const size = () =>
+    opts.pageSize && opts.pageSize >= 1 ? Math.floor(opts.pageSize) : Infinity
+  const data = createMemo(() => props.read(props.node, size()))
+  const query = () => opts.search ?? ''
+  const text = (node: Entry) =>
+    node.ancestors.some((a) => a === node.value)
+      ? '[Circular]'
+      : scalar(node.value, opts.config?.dateFormat)
+  function matches(node: Entry): boolean {
+    const term = query().toLowerCase()
+    if (
+      (!opts.filter || opts.filter(node)) &&
+      (!term ||
+        node.label.toLowerCase().includes(term) ||
+        text(node)?.toLowerCase().includes(term))
+    )
+      return true
+    const children = props.read(node, size())
+    return Boolean(
+      children?.failed || children?.more || children?.entries.some(matches),
+    )
+  }
+  const entries = createMemo(() => data()?.entries.filter(matches) ?? [])
+  const target = createMemo(() => props.node.value)
+  const pathKey = createMemo(() => JSON.stringify(props.node.path))
+  const [pages, setPages] = createSignal(() => {
+    query()
+    opts.filter
+    opts.editKey
+    pathKey()
+    target()
+    return 1
+  })
+  const visible = createMemo(
+    () =>
+      new Map(
+        entries()
+          .slice(0, pages() * size())
+          .map((item) => [item.key, item]),
+      ),
+  )
+  const [open, setOpen] = createSignal(() => {
+    const path = props.node.address
+    return (
+      expansion.get(JSON.stringify(props.node.path)) ??
+      (!opts.collapsePaths?.includes(path) &&
+        (props.node.path.length <= (opts.defaultExpansionDepth ?? 1) ||
+          Boolean(
+            opts.expandPaths?.some(
+              (p) =>
+                !path ||
+                p === path ||
+                p.startsWith(path + '.') ||
+                p.startsWith(path + '['),
+            ),
+          )))
+    )
+  })
+  const [searchOpen, setSearchOpen] = createSignal(() => Boolean(query()))
+  const expanded = () => (query() ? searchOpen() : open())
+  const toggle = () => {
+    const next = !expanded()
+    if (query()) {
+      setSearchOpen(next)
+      return
+    }
+    expansion.set(JSON.stringify(props.node.path), next)
+    setOpen(next)
+  }
+  const nonempty = () =>
+    Boolean(data()?.failed || data()?.entries.length || data()?.more)
+  const value = () => props.node.value
+  const syntax = () =>
+    typeof value() === 'number' || typeof value() === 'bigint'
+      ? 'number'
+      : typeof value() === 'string' || value() instanceof Date
+        ? 'string'
+        : 'keyword'
+  const label = createMemo(() => opts.renderLabel?.(props.node))
+  const custom = createMemo(() => opts.renderValue?.(props.node))
   return (
     <span
-      data-tsd-surface={props.isRoot ? '' : undefined}
-      class={styles().tree.valueContainer(props.isRoot ?? false)}
+      data-tsd-surface={root() ? '' : undefined}
+      class={tree().valueContainer(root())}
     >
-      {props.keyName &&
-        typeof props.value !== 'object' &&
-        !Array.isArray(props.value) && (
-          <span data-tsd-syntax="property" class={styles().tree.valueKey}>
-            &quot;{props.keyName}&quot;:{' '}
-          </span>
-        )}
-
-      {(() => {
-        if (typeof props.value === 'string') {
-          return (
-            <span data-tsd-syntax="string" class={styles().tree.valueString}>
-              &quot;{props.value}&quot;
-            </span>
-          )
-        }
-
-        if (typeof props.value === 'number') {
-          return (
-            <span data-tsd-syntax="number" class={styles().tree.valueNumber}>
-              {String(props.value)}
-            </span>
-          )
-        }
-
-        if (typeof props.value === 'boolean') {
-          return (
-            <span data-tsd-syntax="keyword" class={styles().tree.valueBoolean}>
-              {String(props.value)}
-            </span>
-          )
-        }
-
-        if (props.value === null) {
-          return (
-            <span data-tsd-syntax="keyword" class={styles().tree.valueNull}>
-              null
-            </span>
-          )
-        }
-
-        if (props.value === undefined) {
-          return (
-            <span data-tsd-syntax="keyword" class={styles().tree.valueNull}>
-              undefined
-            </span>
-          )
-        }
-
-        if (typeof props.value === 'function') {
-          return (
-            <span data-tsd-syntax="keyword" class={styles().tree.valueFunction}>
-              {String(props.value)}
-            </span>
-          )
-        }
-
-        if (Array.isArray(props.value)) {
-          return (
-            <ArrayValue
-              defaultExpansionDepth={props.defaultExpansionDepth}
-              depth={props.depth}
-              copyable={props.copyable}
-              keyName={props.keyName}
-              value={props.value}
-              collapsePaths={props.collapsePaths}
-              path={props.path}
-              config={props.config}
-            />
-          )
-        }
-
-        if (typeof props.value === 'object') {
-          return (
-            <ObjectValue
-              defaultExpansionDepth={props.defaultExpansionDepth}
-              depth={props.depth}
-              copyable={props.copyable}
-              keyName={props.keyName}
-              value={props.value}
-              collapsePaths={props.collapsePaths}
-              path={props.path}
-              config={props.config}
-            />
-          )
-        }
-
-        return <span />
-      })()}
-      {props.copyable && (
-        <div class={clsx(styles().tree.actions, 'actions')}>
-          <CopyButton value={props.value} />
-        </div>
-      )}
-      {props.isLastKey || props.isRoot ? (
-        ''
-      ) : (
-        <span data-tsd-syntax="punctuation">,</span>
-      )}
-    </span>
-  )
-}
-
-const ArrayValue = (props: {
-  value: Array<any>
-  copyable?: boolean
-  keyName?: string
-  defaultExpansionDepth: number
-  depth: number
-  collapsePaths?: Array<string>
-  path: string
-  config?: { dateFormat?: string }
-}) => {
-  const styles = createStyles()
-
-  const [expanded, setExpanded] = createSignal(
-    () =>
-      props.depth <= props.defaultExpansionDepth &&
-      !props.collapsePaths?.includes(props.path),
-  )
-
-  return (
-    <Show
-      when={props.value.length > 0}
-      fallback={
-        <span class={styles().tree.expanderContainer}>
-          {props.keyName && (
-            <span
-              data-tsd-syntax="property"
-              class={clsx(styles().tree.valueKey, styles().tree.collapsible)}
-            >
-              &quot;{props.keyName}&quot;:{' '}
-            </span>
-          )}
-
-          <span data-tsd-syntax="punctuation" class={styles().tree.valueBraces}>
-            []
-          </span>
-        </span>
-      }
-    >
-      <span class={styles().tree.expanderContainer}>
-        <Expander
-          onClick={() => setExpanded(!expanded())}
-          expanded={expanded()}
-        />
-
-        {props.keyName && (
-          <span
-            onClick={(e) => {
-              e.stopPropagation()
-              e.stopImmediatePropagation()
-              setExpanded(!expanded())
+      <span class={tree().expanderContainer}>
+        <Show when={nonempty()}>
+          <button
+            type="button"
+            role="button"
+            data-tsd-control
+            aria-expanded={expanded() ? 'true' : 'false'}
+            aria-label={expanded() ? 'Collapse value' : 'Expand value'}
+            class={tree().expander}
+            onClick={toggle}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                toggle()
+              }
             }}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              style={{ transform: expanded() ? 'rotate(90deg)' : 'none' }}
+            >
+              <path
+                d="M6 12L10 8L6 4"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </Show>
+        <Show when={!root() || props.node.label || label() !== undefined}>
+          <span
             data-tsd-syntax="property"
-            class={clsx(styles().tree.valueKey, styles().tree.collapsible)}
+            class={tree().valueKey}
+            onClick={() => nonempty() && toggle()}
           >
-            &quot;{props.keyName}&quot;:{' '}
-            <span class={styles().tree.info}>{props.value.length} items</span>
-          </span>
-        )}
-
-        <span data-tsd-syntax="punctuation" class={styles().tree.valueBraces}>
-          [
-        </span>
-
-        <Show when={expanded()}>
-          <span
-            data-tsd-separator={props.keyName ? '' : undefined}
-            class={styles().tree.expandedLine(Boolean(props.keyName))}
-          >
-            <For each={props.value}>
-              {(item, i) => {
-                return (
-                  <JsonValue
-                    copyable={props.copyable}
-                    value={item}
-                    isLastKey={i() === props.value.length - 1}
-                    defaultExpansionDepth={props.defaultExpansionDepth}
-                    depth={props.depth + 1}
-                    collapsePaths={props.collapsePaths}
-                    path={props.path ? `${props.path}[${i()}]` : `[${i()}]`}
-                    config={props.config}
-                  />
+            {label() === undefined
+              ? highlight(
+                  root() ? props.node.label : '"' + props.node.label + '"',
+                  query(),
                 )
-              }}
-            </For>
+              : label()}
+            :{' '}
           </span>
-        </Show>
-
-        <Show when={!expanded()}>
-          <span
-            data-tsd-syntax="comment"
-            onClick={(e) => {
-              e.stopPropagation()
-              e.stopImmediatePropagation()
-              setExpanded(!expanded())
-            }}
-            class={clsx(styles().tree.valueKey, styles().tree.collapsible)}
-          >
-            {`...`}
-          </span>
-        </Show>
-        <span data-tsd-syntax="punctuation" class={styles().tree.valueBraces}>
-          ]
-        </span>
-      </span>
-    </Show>
-  )
-}
-
-const ObjectValue = (props: {
-  value: Record<string, any>
-  keyName?: string
-  copyable?: boolean
-  defaultExpansionDepth: number
-  depth: number
-  collapsePaths?: Array<string>
-  path: string
-  config?: { dateFormat?: string }
-}) => {
-  const styles = createStyles()
-
-  const [expanded, setExpanded] = createSignal(
-    () =>
-      props.depth <= props.defaultExpansionDepth &&
-      !props.collapsePaths?.includes(props.path),
-  )
-
-  const keys = createMemo(() => Object.keys(props.value))
-  const lastKeyName = () => keys()[keys().length - 1]
-
-  return (
-    <Switch
-      fallback={
-        <span class={styles().tree.expanderContainer}>
-          {props.keyName && (
-            <Expander
-              onClick={() => setExpanded(!expanded())}
-              expanded={expanded()}
-            />
-          )}
-
-          {props.keyName && (
-            <span
-              onClick={(e) => {
-                e.stopPropagation()
-                e.stopImmediatePropagation()
-                setExpanded(!expanded())
-              }}
-              data-tsd-syntax="property"
-              class={clsx(styles().tree.valueKey, styles().tree.collapsible)}
-            >
-              &quot;{props.keyName}&quot;:{' '}
-              <span class={styles().tree.info}>{keys().length} items</span>
+          <Show when={nonempty()}>
+            <span class={tree().info}>
+              {data()?.entries.length}
+              {data()?.more ? '+' : ''} items{' '}
             </span>
-          )}
-
-          <span data-tsd-syntax="punctuation" class={styles().tree.valueBraces}>
-            {'{'}
-          </span>
-
-          <Show when={expanded()}>
+          </Show>
+        </Show>
+        <Show
+          when={data()}
+          fallback={
             <span
-              data-tsd-separator={props.keyName ? '' : undefined}
-              class={styles().tree.expandedLine(Boolean(props.keyName))}
+              data-tsd-syntax={syntax()}
+              class={
+                syntax() === 'number'
+                  ? tree().valueNumber
+                  : syntax() === 'string'
+                    ? tree().valueString
+                    : value() == null
+                      ? tree().valueNull
+                      : tree().valueBoolean
+              }
             >
-              <For each={keys()}>
-                {(k) => (
-                  <>
-                    <JsonValue
-                      value={props.value[k]}
-                      keyName={k}
-                      isLastKey={lastKeyName() === k}
-                      copyable={props.copyable}
-                      defaultExpansionDepth={props.defaultExpansionDepth}
-                      depth={props.depth + 1}
-                      collapsePaths={props.collapsePaths}
-                      path={`${props.path}${props.path ? '.' : ''}${k}`}
-                      config={props.config}
-                    />
-                  </>
+              {custom() === undefined
+                ? highlight(text(props.node) ?? '', query())
+                : custom()}
+            </span>
+          }
+        >
+          {custom()}
+          <span data-tsd-syntax="punctuation" class={tree().valueBraces}>
+            {data()?.list ? '[' : '{'}
+          </span>
+          <Show when={nonempty() && expanded()}>
+            <span
+              data-tsd-separator={root() ? undefined : ''}
+              class={tree().expandedLine(!root())}
+            >
+              <For each={[...visible().keys()]}>
+                {(key) => (
+                  <Row
+                    expansion={expansion}
+                    options={opts}
+                    read={props.read}
+                    node={visible().get(key)!}
+                  />
                 )}
               </For>
+              <Show when={data()?.failed}>
+                <span role="alert">Could not read iterable</span>
+              </Show>
+              <Show when={visible().size < entries().length || data()?.more}>
+                <button
+                  type="button"
+                  data-tsd-control
+                  onClick={() => {
+                    if (visible().size === entries().length) data()?.more?.()
+                    setPages((p) => p + 1)
+                  }}
+                >
+                  Show more
+                </button>
+              </Show>
             </span>
           </Show>
-
-          <Show when={!expanded()}>
-            <span
-              data-tsd-syntax="comment"
-              onClick={(e) => {
-                e.stopPropagation()
-                e.stopImmediatePropagation()
-                setExpanded(!expanded())
-              }}
-              class={clsx(styles().tree.valueKey, styles().tree.collapsible)}
-            >
-              {`...`}
+          <Show when={nonempty() && !expanded()}>
+            <span data-tsd-syntax="comment" class={tree().valueCollapsed}>
+              ...
             </span>
           </Show>
-
-          <span data-tsd-syntax="punctuation" class={styles().tree.valueBraces}>
-            {'}'}
+          <span data-tsd-syntax="punctuation" class={tree().valueBraces}>
+            {data()?.list ? ']' : '}'}
           </span>
+        </Show>
+        <span class={tree().actions}>
+          <Show when={opts.copyable}>
+            <CopyButton value={value()} />
+          </Show>
+          <Show when={props.node.safe}>
+            <Actions
+              node={props.node}
+              options={opts}
+              collection={Boolean(data()?.editable)}
+            />
+          </Show>
         </span>
-      }
-    >
-      <Match when={props.value instanceof Date}>
-        <span class={styles().tree.expanderContainer}>
-          {props.keyName && (
-            <span
-              data-tsd-syntax="property"
-              class={clsx(styles().tree.valueKey, styles().tree.collapsible)}
-            >
-              &quot;{props.keyName}&quot;:{' '}
-            </span>
-          )}
-
-          <span data-tsd-syntax="string" class={styles().tree.valueBraces}>
-            {dayjs(props.value as unknown as Date).format(
-              props.config?.dateFormat ? props.config.dateFormat : 'DDMMMYY',
-            )}
-          </span>
-        </span>
-      </Match>
-      <Match when={keys().length === 0}>
-        <span class={styles().tree.expanderContainer}>
-          {props.keyName && (
-            <span
-              data-tsd-syntax="property"
-              class={clsx(styles().tree.valueKey, styles().tree.collapsible)}
-            >
-              &quot;{props.keyName}&quot;:{' '}
-            </span>
-          )}
-
-          <span data-tsd-syntax="punctuation" class={styles().tree.valueBraces}>
-            {'{}'}
-          </span>
-        </span>
-      </Match>
-    </Switch>
-  )
-}
-
-type CopyState = 'NoCopy' | 'SuccessCopy' | 'ErrorCopy'
-
-const CopyButton = (props: { value: unknown }) => {
-  const styles = createStyles()
-  const { theme } = createTheme()
-  const [copyState, setCopyState] = createSignal<CopyState>('NoCopy')
-
-  return (
-    <button
-      data-tsd-control
-      data-copy-state={copyState()}
-      class={styles().tree.actionButton}
-      title="Copy object to clipboard"
-      aria-label={`${
-        copyState() === 'NoCopy'
-          ? 'Copy object to clipboard'
-          : copyState() === 'SuccessCopy'
-            ? 'Object copied to clipboard'
-            : 'Error copying object to clipboard'
-      }`}
-      onClick={
-        copyState() === 'NoCopy'
-          ? () => {
-              navigator.clipboard
-                .writeText(JSON.stringify(props.value, null, 2))
-                .then(
-                  () => {
-                    setCopyState('SuccessCopy')
-                    setTimeout(() => {
-                      setCopyState('NoCopy')
-                    }, 1500)
-                  },
-                  (err) => {
-                    console.error('Failed to copy: ', err)
-                    setCopyState('ErrorCopy')
-                    setTimeout(() => {
-                      setCopyState('NoCopy')
-                    }, 1500)
-                  },
-                )
-            }
-          : undefined
-      }
-    >
-      <Switch>
-        <Match when={copyState() === 'NoCopy'}>
-          <Copier />
-        </Match>
-        <Match when={copyState() === 'SuccessCopy'}>
-          <span class={styles().tree.actionSuccess}>
-            <CopiedCopier theme={theme()} />
-          </span>
-        </Match>
-        <Match when={copyState() === 'ErrorCopy'}>
-          <span class={styles().tree.actionError}>
-            <ErrorCopier />
-          </span>
-        </Match>
-      </Switch>
-    </button>
-  )
-}
-
-const Expander = (props: { expanded: boolean; onClick: () => void }) => {
-  const styles = createStyles()
-  return (
-    <span
-      data-tsd-control
-      role="button"
-      tabindex={0}
-      aria-expanded={props.expanded ? 'true' : 'false'}
-      aria-label={props.expanded ? 'Collapse value' : 'Expand value'}
-      onClick={props.onClick}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          props.onClick()
-        }
-      }}
-      class={clsx(
-        styles().tree.expander,
-        css`
-          transform: rotate(${props.expanded ? 90 : 0}deg);
-        `,
-        props.expanded &&
-          css`
-            & svg {
-              top: -1px;
-            }
-          `,
-      )}
-    >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 16 16"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          d="M6 12L10 8L6 4"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </svg>
+      </span>
     </span>
+  )
+}
+
+function Actions(props: {
+  node: Entry
+  options: Options & { value: unknown }
+  collection: boolean
+}) {
+  const opts = props.options
+  const allowed = (action: Action) => opts.canEdit?.(props.node, action) ?? true
+  const target = createMemo(() => props.node.value)
+  const pathKey = createMemo(() => JSON.stringify(props.node.path))
+  const editable = () =>
+    target() === null ||
+    ['string', 'boolean', 'number'].includes(typeof target())
+  const initial = createMemo(() =>
+    (opts.onBulkEdit && props.collection) || (opts.onEdit && editable())
+      ? editText(target())
+      : undefined,
+  )
+  type Draft = {
+    node: Entry
+    bulk: boolean
+    button: HTMLButtonElement
+    initial: string
+  }
+  const [draft, setDraft] = createSignal<Draft | undefined>(() => {
+    opts.editKey
+    target()
+    pathKey()
+    initial()
+    return undefined
+  })
+  const [invalid, setInvalid] = createSignal(false)
+  function begin(button: HTMLButtonElement, bulk: boolean) {
+    const text = editText(target())
+    if (text === undefined) return
+    setInvalid(false)
+    setDraft({ node: props.node, button, bulk, initial: text })
+  }
+  function cancel() {
+    draft()?.button.focus()
+    setDraft(undefined)
+  }
+  function isCurrent({ node, initial }: Draft) {
+    let value = opts.value
+    for (const [index, key] of node.path.entries()) {
+      if (typeof value !== 'object' || value === null) return false
+      const property = treeProperty(value, key)
+      if (!property) return false
+      value = property.value
+      // A different array item can have the same field value.
+      if (
+        typeof key === 'number' &&
+        index + 1 < node.path.length &&
+        value !== node.ancestors[index + 1]
+      )
+        return false
+    }
+    return Object.is(value, node.value) && editText(value) === initial
+  }
+  function submit(input: string) {
+    const current = draft()
+    if (!current) return
+    if (!isCurrent(current)) {
+      cancel()
+      return
+    }
+    let next: unknown
+    try {
+      next = JSON.parse(input)
+    } catch {
+      setInvalid(true)
+      return
+    }
+    if (
+      editText(next) === undefined ||
+      (!current.bulk && next !== null && typeof next === 'object')
+    ) {
+      setInvalid(true)
+      return
+    }
+    if (allowed(current.bulk ? 'bulk' : 'edit')) {
+      const callback = current.bulk ? opts.onBulkEdit : opts.onEdit
+      cancel()
+      callback?.(props.node.path, next)
+    }
+  }
+  let field: HTMLTextAreaElement | undefined
+  return (
+    <>
+      <Show
+        when={
+          opts.onEdit &&
+          editable() &&
+          initial() !== undefined &&
+          allowed('edit')
+        }
+      >
+        <button
+          data-tsd-control
+          type="button"
+          onClick={(e) => begin(e.currentTarget, false)}
+        >
+          Edit
+        </button>
+      </Show>
+      <Show
+        when={opts.onDelete && props.node.path.length > 0 && allowed('delete')}
+      >
+        <button
+          data-tsd-control
+          type="button"
+          onClick={() => opts.onDelete?.(props.node.path)}
+        >
+          Delete
+        </button>
+      </Show>
+      <Show when={opts.onClear && props.collection && allowed('clear')}>
+        <button
+          data-tsd-control
+          type="button"
+          onClick={() => opts.onClear?.(props.node.path)}
+        >
+          Clear
+        </button>
+      </Show>
+      <Show
+        when={
+          opts.onBulkEdit &&
+          props.collection &&
+          initial() !== undefined &&
+          allowed('bulk')
+        }
+      >
+        <button
+          data-tsd-control
+          type="button"
+          onClick={(e) => begin(e.currentTarget, true)}
+        >
+          Bulk edit
+        </button>
+      </Show>
+      <Show when={draft()}>
+        <textarea
+          data-tsd-control
+          ref={field}
+          aria-label="JSON value"
+          aria-invalid={invalid() ? 'true' : 'false'}
+          value={draft()?.initial}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              cancel()
+            }
+          }}
+        />
+        <button
+          data-tsd-control
+          type="button"
+          onClick={() => submit(field?.value ?? '')}
+        >
+          Save
+        </button>
+        <button data-tsd-control type="button" onClick={cancel}>
+          Cancel
+        </button>
+        <Show when={invalid()}>
+          <span role="alert">Invalid JSON value</span>
+        </Show>
+      </Show>
+    </>
   )
 }

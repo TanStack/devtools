@@ -1,7 +1,9 @@
+import clsx from 'clsx'
 import { createSignal, createUniqueId } from 'solid-js'
-import { createStyles } from '../styles/use-styles'
+import { createStyles, css } from '../styles/use-styles'
 
 interface CheckboxProps {
+  compact?: boolean
   label?: string
   checked?: boolean
   onChange?: (checked: boolean) => void
@@ -20,11 +22,28 @@ export function Checkbox(props: CheckboxProps) {
   }
 
   return (
-    <div class={styles().checkboxContainer}>
+    <div
+      class={clsx(
+        styles().checkboxContainer,
+        props.compact &&
+          css`
+            && {
+              width: auto;
+              min-width: 0;
+              max-width: 100%;
+            }
+            & label {
+              padding-block: 2px;
+            }
+          `,
+      )}
+    >
       <label class={styles().checkboxWrapper}>
         <input
           data-tsd-control
-          data-tsd-selected={isChecked() ? 'true' : undefined}
+          data-tsd-selected={
+            (props.checked ?? isChecked()) ? 'true' : undefined
+          }
           aria-describedby={props.description ? descriptionId : undefined}
           type="checkbox"
           checked={props.checked ?? isChecked()}

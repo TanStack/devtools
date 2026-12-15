@@ -151,6 +151,106 @@ Like `emit()`, the `on()` method takes only the suffix. The callback receives th
 > [!NOTE]
 > When using plugin factories from `@tanstack/devtools-utils` (covered below), your panel component receives a `theme` prop (`'light' | 'dark'`) so you can adapt your UI to the current devtools theme.
 
+### Build a Solid 2 panel
+
+Use any control from `@tanstack/devtools-ui` on its own. For example, type a key in this filter. The text below it shows the value your plugin receives.
+
+```tsx
+import { createSignal } from 'solid-js'
+import { PanelFilter, ThemeContextProvider } from '@tanstack/devtools-ui'
+
+export function KeyFilter(props: { theme: 'light' | 'dark' }) {
+  const [key, setKey] = createSignal('')
+  return (
+    <ThemeContextProvider theme={props.theme}>
+      <PanelFilter label="Filter keys" value={key()} onChange={setKey} />
+      <p>{key()}</p>
+    </ThemeContextProvider>
+  )
+}
+```
+
+Give each separate Solid root its own `ThemeContextProvider`. Pass the current host theme through the adapter. See [architecture](./architecture#shared-panel-integration) for runtime and style requirements.
+
+#### Query: filter a cache list and edit a value
+
+1. Put the filter in `toolbar` and the cache rows in `list`. Keep the selected key in your plugin.
+2. Select `todos` to open `details`. Edit the title and save it. The callback updates the sample data.
+
+```tsx
+import { createSignal } from 'solid-js'
+import {
+  JsonTree, ListDetailPanel, PanelFilter, PanelRow, ThemeContextProvider,
+} from '@tanstack/devtools-ui'
+
+export function CachePanel(props: { theme: 'light' | 'dark' }) {
+  const [filter, setFilter] = createSignal('')
+  const [selected, select] = createSignal('')
+  const [title, setTitle] = createSignal('Buy milk')
+  const visible = () => 'todos'.includes(filter())
+  return (
+    <ThemeContextProvider theme={props.theme}>
+      <ListDetailPanel
+        toolbar={<PanelFilter label="Filter keys" value={filter()} onChange={setFilter} />}
+        list={visible() && (
+          <PanelRow id="todos" label="todos" selected={selected() === 'todos'} onSelect={select} />
+        )}
+        details={visible() && selected() === 'todos' && (
+          <JsonTree
+            value={{ title: title() }}
+            defaultExpansionDepth={1}
+            onEdit={(path, next) => {
+              if (path.length === 1 && path[0] === 'title' && typeof next === 'string') {
+                setTitle(next)
+              }
+            }}
+          />
+        )}
+      />
+    </ThemeContextProvider>
+  )
+}
+```
+
+`JsonTree` is read-only by default. Each edit gives you a path and a new value. Keep the path segments intact. For example, `['items', 0, 'a.b']` points to the key `a.b` in the first item. Validate the value before you write it to the cache.
+
+See the [Query panel example](https://github.com/TanStack/devtools/blob/main/examples/solid/devtools-ui/src/query-panel.tsx) for more rows and cache controls.
+
+#### Router: inspect a route and its match
+
+1. Put router state in `overview` and the route tree in `list`. Use `onToggle` to expand a branch and `onSelect` to select a route.
+2. Select `/posts` to see its match in `details`. The search parameters stay visible in `auxiliary`.
+
+```tsx
+import { createSignal } from 'solid-js'
+import { JsonTree, MultiColumnPanel, PanelRow, ThemeContextProvider } from '@tanstack/devtools-ui'
+
+export function RoutesPanel(props: { theme: 'light' | 'dark' }) {
+  const match = { id: 'posts-42', routeId: 'posts', status: 'success' }
+  const [selected, select] = createSignal('')
+  const [open, setOpen] = createSignal(true)
+  return (
+    <ThemeContextProvider theme={props.theme}>
+      <MultiColumnPanel
+        overview={<JsonTree label="Location" value="/posts?page=2" />}
+        list={
+          <PanelRow id="root" label="/" expanded={open()} onToggle={(_, next) => setOpen(next)}>
+            <PanelRow id="posts" label="/posts" depth={1}
+              selected={selected() === match.routeId} onSelect={select} />
+          </PanelRow>
+        }
+        details={selected() === match.routeId && (
+          <JsonTree label="Match" value={match} defaultExpansionDepth={1} />
+        )}
+        auxiliary={<JsonTree label="Search" value={{ page: 2 }} defaultExpansionDepth={1} />}
+      />
+    </ThemeContextProvider>
+  )
+}
+```
+
+Match IDs can differ from route IDs. Use the route ID to find its matches. When you list matches directly, select by match ID. See the [Router panel example](https://github.com/TanStack/devtools/blob/main/examples/solid/devtools-ui/src/router-panel.tsx) for both views.
+
 ## Step 5: Register the Plugin
 
 Pass your plugin to the devtools component's `plugins` array:

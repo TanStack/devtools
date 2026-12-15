@@ -1,8 +1,10 @@
-import { render } from '@solidjs/web'
+﻿import { render } from '@solidjs/web'
 import { createStore, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CopyButton } from '../src/components/copy-button'
 import { ThemeContextProvider } from '../src/components/theme'
 import { JsonTree } from '../src/components/tree'
+import type { JSX } from '@solidjs/web'
 // types
 import type { CollapsiblePaths } from '../src/utils/deep-keys'
 
@@ -35,9 +37,528 @@ function renderTree<TData, TName extends CollapsiblePaths<TData>>(
 
 describe('JsonTree', () => {
   afterEach(() => {
+    Reflect.deleteProperty(navigator, 'clipboard')
     vi.restoreAllMocks()
     dispose()
     container.remove()
+  })
+
+  function mount(view: () => JSX.Element) {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    dispose = render(
+      () => <ThemeContextProvider theme="light">{view()}</ThemeContextProvider>,
+      container,
+    )
+  }
+  function button(name: string) {
+    const target = [...container.querySelectorAll('button')].find(
+      (el) => el.textContent === name,
+    )
+    if (!target) throw new Error('Missing button ' + name)
+    return target
+  }
+
+  it('searches before paging and restores closed branches', () => {
+    const [state, update] = createStore({ search: '' })
+    mount(() => (
+      <JsonTree
+        value={{ one: 1, two: { key: 'a.[b]' } }}
+        collapsePaths={['two']}
+        pageSize={1}
+        search={state.search}
+        label="Root"
+      />
+    ))
+    expect(container.textContent).toContain('Root')
+    expect(container.textContent).not.toContain('two')
+    update((s) => {
+      s.search = '.[b]'
+    })
+    flush()
+    expect(container.querySelector('mark')?.textContent).toBe('.[b]')
+    update((s) => {
+      s.search = ''
+    })
+    flush()
+    button('Show more').click()
+    expect(container.textContent).toContain('two')
+    expect(container.textContent).not.toContain('a.[b]')
+  })
+
+  it('opens ancestors, respects collapse and keeps custom content', () => {
+    mount(() => (
+      <JsonTree
+        value={{ user: { info: { name: 'Ada' }, hidden: { secret: 1 } } }}
+        defaultExpansionDepth={0}
+        expandPaths={['user.info', 'user.hidden']}
+        collapsePaths={['user.hidden']}
+        renderLabel={(n) => (n.key === 'info' ? 'Profile' : undefined)}
+        renderValue={(n) => (n.value === 'Ada' ? 'Custom' : undefined)}
+      />
+    ))
+    expect(container.textContent).toContain('Profile')
+    expect(container.textContent).toContain('Custom')
+    expect(container.textContent).not.toContain('secret')
+    expect(container.textContent).not.toContain('Edit')
+  })
+
+  it('reports a failed iterator factory once across shared branches', () => {
+    const factory = vi.fn<() => never>(() => {
+      throw new Error('unavailable')
+    })
+    const child = { [Symbol.iterator]: factory }
+    mount(() => <JsonTree value={{ first: child, second: child }} />)
+    expect(container.querySelectorAll('[role="alert"]')).toHaveLength(2)
+    expect(factory).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [1, 0],
+    [3, 1],
+  ])('keeps the first %i items when next throws', (count, clicks) => {
+    let reads = 0
+    function* items() {
+      while (++reads <= count) yield 'item-' + reads
+      throw new Error('interrupted')
+    }
+    const value = items()
+    mount(() => <JsonTree value={value} pageSize={2} />)
+    for (let i = 0; i < clicks; i++) button('Show more').click()
+    expect(container.textContent).toContain('item-1')
+    expect(container.textContent).toContain('item-' + count)
+    expect(container.querySelector('[role="alert"]')).toHaveTextContent(
+      'Could not read iterable',
+    )
+    expect(container.textContent).not.toContain('Show more')
+    expect(reads).toBe(count + 1)
+  })
+
+  it('limits iterator reads and searches loaded entries', () => {
+    let reads = 0
+    function* numbers() {
+      while (reads < 100) yield ++reads
+    }
+    const value = numbers()
+    mount(() => <JsonTree value={value} pageSize={2} search="4" />)
+    expect(reads).toBe(3)
+    button('Show more').click()
+    expect(reads).toBe(5)
+    expect(container.querySelector('mark')?.textContent).toBe('4')
+  })
+
+  it('keeps shared branches and skips unsafe actions', () => {
+    const shared = { count: 3n }
+    const loop: Record<string, unknown> = {}
+    loop.self = loop
+    mount(() => (
+      <JsonTree
+        value={
+          new Map<string, unknown>([
+            ['left', shared],
+            ['right', shared],
+            ['cycle', loop],
+            ['items', new Set(['first', 'second'])],
+          ])
+        }
+        defaultExpansionDepth={3}
+        onEdit={vi.fn<() => void>()}
+        onClear={vi.fn<() => void>()}
+        onDelete={vi.fn<() => void>()}
+      />
+    ))
+    expect(container.textContent.match(/3n/g)).toHaveLength(2)
+    expect(container.textContent).toContain('[Circular]')
+    expect(container.textContent).toContain('left')
+    expect(container.textContent).toContain('second')
+    expect(container.textContent).not.toMatch(/Edit|Clear|Delete/)
+  })
+
+  it('keeps original path segments after nested filtering', () => {
+    const edit = vi.fn<() => void>(),
+      remove = vi.fn<() => void>()
+    mount(() => (
+      <JsonTree
+        value={{ 'a.b': { '0': [1, 2] } }}
+        defaultExpansionDepth={4}
+        filter={(n) => n.value !== 1}
+        onEdit={edit}
+        onDelete={remove}
+        canEdit={(n) => n.value === 2}
+      />
+    ))
+    button('Edit').click()
+    container.querySelector('textarea')!.value = '7'
+    button('Save').click()
+    expect(edit).toHaveBeenCalledWith(['a.b', '0', 1], 7)
+    button('Delete').click()
+    expect(remove).toHaveBeenCalledWith(['a.b', '0', 1])
+  })
+
+  it('validates bulk JSON and requests clear without mutation', () => {
+    const bulk = vi.fn<() => void>(),
+      clear = vi.fn<() => void>(),
+      value = [1]
+    mount(() => <JsonTree value={value} onBulkEdit={bulk} onClear={clear} />)
+    button('Bulk edit').click()
+    const field = container.querySelector('textarea')!
+    field.value = '['
+    button('Save').click()
+    expect(container.querySelector('[role=alert]')).not.toBeNull()
+    expect(bulk).not.toHaveBeenCalled()
+    field.value = '[2]'
+    button('Save').click()
+    expect(bulk).toHaveBeenCalledWith([], [2])
+    button('Clear').click()
+    expect(clear).toHaveBeenCalledWith([])
+    expect(value).toStrictEqual([1])
+  })
+
+  it('cancels on Escape and discards stale drafts', () => {
+    const [state, update] = createStore({ id: 1, value: 2 })
+    const edit = vi.fn<() => void>()
+    mount(() => (
+      <JsonTree value={state.value} editKey={state.id} onEdit={edit} />
+    ))
+    const trigger = button('Edit')
+    trigger.click()
+    const field = container.querySelector('textarea')!
+    expect(field).toHaveAttribute('data-tsd-control')
+    field.focus()
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    expect(trigger).toHaveFocus()
+    trigger.click()
+    update((s) => {
+      s.id++
+    })
+    flush()
+    expect(container.querySelector('textarea')).toBeNull()
+    trigger.click()
+    update((s) => {
+      s.value++
+    })
+    flush()
+    expect(container.querySelector('textarea')).toBeNull()
+    expect(edit).not.toHaveBeenCalled()
+  })
+
+  it('rejects a bulk draft after a store changes in place', () => {
+    const [value, update] = createStore({ a: 1, b: 2 })
+    const save = vi.fn<() => void>()
+    mount(() => <JsonTree value={value} onBulkEdit={save} />)
+    button('Bulk edit').click()
+    const submit = button('Save')
+    update((s) => {
+      s.b = 8
+    })
+    flush()
+    submit.click()
+    expect(save).not.toHaveBeenCalled()
+    expect(container.querySelector('textarea')).toBeNull()
+  })
+
+  it('discards a draft when an equal object replaces its target', () => {
+    const [state, update] = createStore({ child: { a: 1 } })
+    mount(() => (
+      <JsonTree
+        value={state}
+        onBulkEdit={vi.fn<() => void>()}
+        canEdit={(node) => node.key === 'child'}
+      />
+    ))
+    button('Bulk edit').click()
+    expect(container.querySelector('textarea')).toHaveValue('{\n  "a": 1\n}')
+    update((s) => {
+      s.child = { a: 1 }
+    })
+    flush()
+    expect(container.querySelector('textarea')).toBeNull()
+  })
+
+  it('checks the current data on save even without a reactive update', () => {
+    const value = { nested: { b: 2 } }
+    const save = vi.fn<() => void>()
+    mount(() => (
+      <JsonTree
+        value={value}
+        onBulkEdit={save}
+        canEdit={(node) => !node.path.length}
+      />
+    ))
+    button('Bulk edit').click()
+    value.nested.b = 8
+    button('Save').click()
+    expect(save).not.toHaveBeenCalled()
+    expect(container.querySelector('textarea')).toBeNull()
+  })
+
+  function startChildDraft() {
+    const value = { child: { a: 1 } }
+    const save = vi.fn<() => void>()
+    mount(() => (
+      <JsonTree
+        value={value}
+        onBulkEdit={save}
+        canEdit={(node) => node.key === 'child'}
+      />
+    ))
+    button('Bulk edit').click()
+    return { value, save }
+  }
+
+  it('rejects an equal replacement of a plain child', () => {
+    const { value, save } = startChildDraft()
+    value.child = { a: 1 }
+    button('Save').click()
+    expect(save).not.toHaveBeenCalled()
+    expect(container.querySelector('textarea')).toBeNull()
+  })
+
+  it('discards a draft for a deleted child', () => {
+    const { value, save } = startChildDraft()
+    Reflect.deleteProperty(value, 'child')
+    button('Save').click()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('discards a draft without reading a replacement getter', () => {
+    const { value, save } = startChildDraft()
+    const getter = vi.fn<() => number>(() => 1)
+    Object.defineProperty(value, 'child', { get: getter })
+    button('Save').click()
+    expect(getter).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  function startArrayDraft() {
+    const value = [{ a: 1 }, { a: 1 }]
+    const save = vi.fn<() => void>()
+    mount(() => <JsonTree value={value} onEdit={save} />)
+    button('Edit').click()
+    container.querySelector('textarea')!.value = '9'
+    return { value, save }
+  }
+
+  it('rejects a shifted row with an equal field', () => {
+    const { value, save } = startArrayDraft()
+    value.shift()
+    button('Save').click()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('rejects a changed scalar in a plain array', () => {
+    const { value, save } = startArrayDraft()
+    value[0]!.a = 3
+    button('Save').click()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('allows a scalar edit after a sibling changes', () => {
+    const { value, save } = startArrayDraft()
+    value[1]!.a = 3
+    button('Save').click()
+    expect(save).toHaveBeenCalledWith([0, 'a'], 9)
+  })
+
+  it('rejects JSON numbers that overflow during parsing', () => {
+    const save = vi.fn<() => void>()
+    mount(() => <JsonTree value={[1]} onBulkEdit={save} />)
+    button('Bulk edit').click()
+    container.querySelector('textarea')!.value = '[1e999]'
+    button('Save').click()
+    expect(save).not.toHaveBeenCalled()
+    expect(container.querySelector('[role=alert]')).not.toBeNull()
+  })
+
+  it('keeps child pages and edits through parent paging and sibling updates', () => {
+    const [value, update] = createStore({ child: { a: 1, b: 2 }, other: 3 })
+    mount(() => (
+      <JsonTree value={value} pageSize={1} onEdit={vi.fn<() => void>()} />
+    ))
+    button('Show more').click()
+    button('Edit').click()
+    container.querySelector('textarea')!.value = '42'
+    button('Show more').click()
+    expect(container.textContent).toContain('"b"')
+    update((s) => {
+      s.other = 4
+    })
+    flush()
+    expect(container.textContent).toContain('"b"')
+    expect(container.querySelector('textarea')?.value).toBe('42')
+  })
+
+  it('skips accessors on collapsed and paged data and during copy', async () => {
+    const read = vi.fn<() => never>(() => {
+      throw new Error('unexpected read')
+    })
+    const value = {
+      child: {
+        get hidden() {
+          return read()
+        },
+      },
+      get later() {
+        return read()
+      },
+    }
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    mount(() => (
+      <JsonTree
+        value={value}
+        defaultExpansionDepth={0}
+        pageSize={1}
+        copyable
+        onBulkEdit={vi.fn<() => void>()}
+      />
+    ))
+    Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[data-copy-state]'),
+    )
+      .at(-1)!
+      .click()
+    await Promise.resolve()
+    expect(read).not.toHaveBeenCalled()
+    expect(container.textContent).not.toContain('Bulk edit')
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('child'))
+  })
+
+  it('does not offer lossy JSON edits', () => {
+    const cycle: Record<string, unknown> = {}
+    cycle.self = cycle
+    const value = [
+      undefined,
+      () => 1,
+      new Date(),
+      1n,
+      new Map(),
+      Infinity,
+      NaN,
+      cycle,
+    ].map((item) => ({ item }))
+    mount(() => (
+      <JsonTree
+        value={value}
+        onBulkEdit={vi.fn<() => void>()}
+        onEdit={vi.fn<() => void>()}
+      />
+    ))
+    expect(container.textContent).not.toMatch(/Bulk edit|Edit/)
+  })
+
+  it('uses native map and set contents for display and copy', async () => {
+    class CustomMap extends Map<string, number> {}
+    class CustomSet extends Set<string> {}
+    const map = new CustomMap([['actual', 1]])
+    const set = new CustomSet(['member'])
+    const override = vi.fn<() => never>(() => {
+      throw new Error('unsafe iterator')
+    })
+    Object.defineProperty(CustomMap.prototype, Symbol.iterator, {
+      value: override,
+    })
+    Object.defineProperty(CustomSet.prototype, Symbol.iterator, {
+      value: override,
+    })
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    mount(() => <JsonTree value={{ map, set }} copyable pageSize={1} />)
+    expect(container.textContent).toContain('actual')
+    button('Show more').click()
+    expect(container.textContent).toContain('member')
+    Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[data-copy-state]'),
+    )
+      .at(-1)!
+      .click()
+    await Promise.resolve()
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringMatching(/actual[\s\S]*member/),
+    )
+    expect(override).not.toHaveBeenCalled()
+  })
+
+  it('never invokes function values or toJSON when copying', async () => {
+    const fn = vi.fn<() => void>(),
+      writeText = vi.fn<Clipboard['writeText']>().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    mount(() => <JsonTree value={{ fn, toJSON: fn }} search="fn" copyable />)
+    Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[data-copy-state]'),
+    )
+      .at(-1)!
+      .click()
+    await Promise.resolve()
+    flush()
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"toJSON"'))
+    expect(fn).not.toHaveBeenCalled()
+  })
+
+  it('handles unavailable clipboard and serialization errors', () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: undefined,
+    })
+    mount(() => (
+      <CopyButton
+        label="Copy"
+        value={1}
+        serialize={() => {
+          throw new Error('invalid')
+        }}
+      />
+    ))
+    const copy = container.querySelector('button')!
+    copy.click()
+    expect(copy).toHaveAttribute('data-copy-state', 'ErrorCopy')
+    const writeText = vi.fn<() => void>()
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    copy.click()
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('copies plain text and clears the feedback timer on disposal', async () => {
+    vi.useFakeTimers()
+    try {
+      const writeText = vi
+        .fn<Clipboard['writeText']>()
+        .mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      })
+      mount(() => <CopyButton value="text" serialize={String} />)
+      const count = vi.getTimerCount()
+      container.querySelector('button')!.click()
+      await Promise.resolve()
+      flush()
+      expect(writeText).toHaveBeenCalledWith('text')
+      expect(vi.getTimerCount()).toBe(count + 1)
+      dispose()
+      dispose = () => {}
+      expect(vi.getTimerCount()).toBe(count)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it.each(['light', 'dark'] as const)(
@@ -259,6 +780,26 @@ describe('JsonTree', () => {
   })
 
   describe('expansion depth', () => {
+    it('opens only the root at depth zero', () => {
+      const el = renderTree(['root', { key: 'hidden' }, ['nested']], {
+        defaultExpansionDepth: 0,
+      })
+      expect(el.textContent).toContain('"root"')
+      expect(el.textContent).not.toContain('"hidden"')
+      expect(el.textContent).not.toContain('"nested"')
+    })
+
+    it('opens objects and arrays at depth one by default', () => {
+      const el = renderTree({
+        object: { key: 'visible', child: { key: 'hidden' } },
+        array: ['first', ['nested']],
+      })
+      expect(el.textContent).toContain('"visible"')
+      expect(el.textContent).toContain('"first"')
+      expect(el.textContent).not.toContain('"hidden"')
+      expect(el.textContent).not.toContain('"nested"')
+    })
+
     it('collapses deeply nested objects beyond defaultExpansionDepth', () => {
       const el = renderTree(
         { a: { b: { c: 'deep' } } },
