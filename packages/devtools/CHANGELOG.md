@@ -1,5 +1,17 @@
 # @tanstack/devtools
 
+## 0.17.1
+
+### Patch Changes
+
+- [#631](https://github.com/TanStack/devtools/pull/631) [`908e24a`](https://github.com/TanStack/devtools/commit/908e24a7af4e00447ab1060cb20087e80b56d929) - Apply `customTrigger` and `openSourceUrl` passed to `TanStackDevtoolsCore.setConfig` to an already-mounted shell. They used to be read only before mount, so removing `customTrigger` afterwards left an empty trigger button instead of the default one, and adding or swapping either had no effect. Passing either key as `undefined` now clears it, and leaving it out keeps the current value. Settings that are persisted in local storage still only take effect before mount.
+
+- [#626](https://github.com/TanStack/devtools/pull/626) [`70adbda`](https://github.com/TanStack/devtools/commit/70adbdab109df2dfc9f3a2b796672b33b39c2bb3) - Close the pane of a plugin that is removed from `plugins` while it is open. Its pane and tab used to stay in the workspace and in the saved layout, and `destroy` was never called for it, not even when the tab was closed afterwards. The pane is now closed and `destroy` is called, the same as when the user closes it.
+
+- [#625](https://github.com/TanStack/devtools/pull/625) [`3041c48`](https://github.com/TanStack/devtools/commit/3041c48e3458dd10996d84a08047fc6378962144) - Stop `TanStackDevtoolsCore.setConfig` from writing the whole init object into the shell settings. It used to spread `plugins`, `config` and `eventBusConfig` into the settings, so `plugins` ended up saved in local storage and a `config` passed before mount was ignored. Now only `config` is merged into the settings and `plugins` updates the plugin list.
+
+- [#641](https://github.com/TanStack/devtools/pull/641) [`0c12637`](https://github.com/TanStack/devtools/commit/0c1263722208cd97dbda060facb8412d5adbb424) - Ignore keys in the saved `tanstack_devtools_settings` that are not settings. Earlier versions could save `plugins`, `config` and `eventBusConfig` there, and they were loaded back into the settings on every page load. They are now dropped on load and removed from local storage on the next settings save.
+
 ## 0.17.0
 
 ### Minor Changes
@@ -142,6 +154,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the

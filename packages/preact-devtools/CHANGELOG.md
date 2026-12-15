@@ -1,5 +1,18 @@
 # @tanstack/preact-devtools
 
+## 0.10.17
+
+### Patch Changes
+
+- [#630](https://github.com/TanStack/devtools/pull/630) [`9844c8b`](https://github.com/TanStack/devtools/commit/9844c8bc9117e227ce6f28766863cda6f0ba4f89) - Render the current `config.customTrigger`. The adapter read it once when the devtools were created, so a trigger passed in a later render was never shown. The trigger is now derived from `config.customTrigger` on every render.
+
+- [#629](https://github.com/TanStack/devtools/pull/629) [`56c960b`](https://github.com/TanStack/devtools/commit/56c960b0723f1deb7e416dc67b96504bd4210a8d) - Unmount a plugin when its pane is closed. The adapter did not implement `destroy`, so the plugin stayed rendered into the detached pane element with its effects still running until the devtools unmounted. `destroy` now removes the plugin's portal and then calls the plugin's own `destroy`.
+
+- [#633](https://github.com/TanStack/devtools/pull/633) [`16d7401`](https://github.com/TanStack/devtools/commit/16d740197ae08e92b9c5b9db3126d63cd8374dff) - Pass `customTrigger` and `openSourceUrl` to the devtools core when they change after mount. The core was created once and only received `plugins` afterwards, so adding or removing `customTrigger`, or changing `openSourceUrl`, had no effect on a mounted shell. Both keys are now always passed, so removing `customTrigger` brings the default trigger back instead of keeping the initial custom trigger. The trigger wrapper stays the same, so changing only the trigger element does not update the core.
+
+- Updated dependencies [[`908e24a`](https://github.com/TanStack/devtools/commit/908e24a7af4e00447ab1060cb20087e80b56d929), [`70adbda`](https://github.com/TanStack/devtools/commit/70adbdab109df2dfc9f3a2b796672b33b39c2bb3), [`3041c48`](https://github.com/TanStack/devtools/commit/3041c48e3458dd10996d84a08047fc6378962144), [`0c12637`](https://github.com/TanStack/devtools/commit/0c1263722208cd97dbda060facb8412d5adbb424)]:
+  - @tanstack/devtools@0.17.1
+
 ## 0.10.16
 
 ### Patch Changes
@@ -75,6 +88,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the
