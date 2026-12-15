@@ -1,5 +1,5 @@
 import { render } from '@solidjs/web'
-import { createEffect, createSignal, flush } from 'solid-js'
+import { createEffect, createSignal, createStore, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThemeContextProvider } from '../src/components/theme'
 import { JsonTree } from '../src/components/tree'
@@ -152,6 +152,75 @@ describe('JsonTree edits', () => {
     expect(seen).toStrictEqual([1])
     expect(trigger).toHaveFocus()
     expect(container.querySelector('textarea')).toBeNull()
+  })
+
+  describe.each(['Edit', 'Bulk edit'])('%s focus after save', (action) => {
+    it.each(['directly', 'in an effect'])(
+      'skips the trigger when the host removes the tree %s',
+      (timing) => {
+        const [visible, setVisible] = createSignal(true)
+        const [saved, setSaved] = createSignal(false)
+        const value = { age: 1 }
+        function save() {
+          if (timing === 'directly') setVisible(false)
+          else setSaved(true)
+        }
+        mount(() => {
+          createEffect(saved, (done) => {
+            if (done) setVisible(false)
+          })
+          return (
+            <>
+              {visible() && (
+                <JsonTree value={value} onEdit={save} onBulkEdit={save} />
+              )}
+            </>
+          )
+        })
+        const trigger = start('2', action)
+        const focus = vi.spyOn(trigger, 'focus')
+        button('Save').click()
+        flush()
+        expect(trigger.isConnected).toBe(false)
+        expect(focus).not.toHaveBeenCalled()
+      },
+    )
+
+    it('returns focus to the original trigger', () => {
+      const save = vi.fn<() => void>()
+      mount(() => (
+        <JsonTree value={{ age: 1 }} onEdit={save} onBulkEdit={save} />
+      ))
+      const trigger = start('2', action)
+      container.querySelector('textarea')!.focus()
+      button('Save').click()
+      expect(trigger).toHaveFocus()
+    })
+
+    it('keeps focus where the host moved it', () => {
+      const save = () => button('Host').focus()
+      mount(() => (
+        <>
+          <button>Host</button>
+          <JsonTree value={{ age: 1 }} onEdit={save} onBulkEdit={save} />
+        </>
+      ))
+      start('2', action)
+      button('Save').click()
+      expect(button('Host')).toHaveFocus()
+    })
+
+    it('leaves a replacement draft open without focusing the trigger', () => {
+      const save = () => button(action).click()
+      mount(() => (
+        <JsonTree value={{ age: 1 }} onEdit={save} onBulkEdit={save} />
+      ))
+      const trigger = start('2', action)
+      const focus = vi.spyOn(trigger, 'focus')
+      button('Save').click()
+      expect(container.querySelector('textarea')).toBeInTheDocument()
+      expect(focus).not.toHaveBeenCalled()
+    })
   })
 
   it('skips focus when the host removes the tree on save', () => {
@@ -375,6 +444,123 @@ describe('JsonTree edits', () => {
     start('2')
     button('Save').click()
     expect(calls).toBe(1)
+  })
+
+  describe.each(['Edit', 'Bulk edit'])('%s final read', (action) => {
+    it('accepts a callback getter that binds a fresh function', () => {
+      const save = vi.fn<() => void>()
+      const host = {
+        get onEdit() {
+          return save.bind(host)
+        },
+        get onBulkEdit() {
+          return save.bind(host)
+        },
+      }
+      const value = { age: 1 }
+      mount(() => <JsonTree value={value} {...host} />)
+      start('2', action)
+      button('Save').click()
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        action === 'Edit' ? ['age'] : [],
+        2,
+      )
+    })
+
+    it('rejects an equal target under a new parent', () => {
+      const save = vi.fn<() => void>()
+      const [replaced, setReplaced] = createSignal(false)
+      let reads = 0
+      let submitting = false
+      const record = new Proxy(
+        { age: 1 },
+        {
+          get(target, key) {
+            if (key === 'age' && submitting && ++reads === 3) setReplaced(true)
+            return Reflect.get(target, key)
+          },
+        },
+      )
+      const original = { record }
+      const replacement = { record }
+      mount(() => (
+        <JsonTree
+          value={replaced() ? replacement : original}
+          onEdit={save}
+          onBulkEdit={save}
+          canEdit={(node) => node.path.length > 0}
+        />
+      ))
+      start('2', action)
+      submitting = true
+      button('Save').click()
+      expect(replaced()).toBe(true)
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      'key',
+      'revision',
+      'store',
+      'permission',
+      'unmount',
+      'callback',
+      'cancel',
+      'stable',
+    ])('checks host state (%s)', (change) => {
+      const [key, setKey] = createSignal(1)
+      const [visible, setVisible] = createSignal(true)
+      const [permitted, setPermitted] = createSignal(true)
+      const [replaced, setReplaced] = createSignal(false)
+      const [state, update] = createStore({ age: 1 })
+      const backing = { age: 1 }
+      const save = vi.fn<() => void>()
+      const replacement = vi.fn<() => void>()
+      let reads = 0
+      let submitting = false
+      const value = new Proxy(backing, {
+        get(target, property) {
+          if (property !== 'age') return Reflect.get(target, property)
+          const age = change === 'store' ? state.age : target.age
+          if (submitting && ++reads === 3) {
+            if (change === 'key') setKey(2)
+            if (change === 'revision') {
+              target.age = 3
+              setKey(2)
+            }
+            if (change === 'store')
+              update((draft) => {
+                draft.age = 3
+              })
+            if (change === 'permission') setPermitted(false)
+            if (change === 'unmount') setVisible(false)
+            if (change === 'callback') setReplaced(true)
+            if (change === 'cancel') button('Cancel').click()
+          }
+          return age
+        },
+      })
+      mount(() => (
+        <>
+          {visible() && (
+            <JsonTree
+              value={value}
+              editKey={key()}
+              canEdit={permitted}
+              onEdit={replaced() ? replacement : save}
+              onBulkEdit={replaced() ? replacement : save}
+            />
+          )}
+        </>
+      ))
+      start('2', action)
+      submitting = true
+      button('Save').click()
+      expect(reads).toBeGreaterThanOrEqual(3)
+      expect(save).toHaveBeenCalledTimes(change === 'stable' ? 1 : 0)
+      expect(replacement).not.toHaveBeenCalled()
+      expect(container.querySelector('textarea')).toBeNull()
+    })
   })
 
   it('keeps exact integer digits when a sibling changes', () => {

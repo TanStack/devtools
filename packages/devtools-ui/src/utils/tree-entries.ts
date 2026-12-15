@@ -126,6 +126,36 @@ export function createReader() {
   const cursors = new WeakMap<object, Cursor>()
   const streams = new WeakMap<Iterator<unknown>, Stream>()
   const pending = new Set<Iterator<unknown>>()
+  let paused: Set<Stream> | undefined
+  function release(stream: Stream) {
+    const iterator = stream.iterator
+    if (
+      iterator &&
+      streams.get(iterator) === stream &&
+      !stream.cursors &&
+      !stream.borrowed
+    )
+      close(iterator)
+  }
+  function trackSearch() {
+    const deferred = new Set<Stream>()
+    function finish() {
+      if (paused === deferred) paused = undefined
+      if (!deferred.size) return
+      // Let a replacement search claim these streams in the same update.
+      const retired = [...deferred]
+      deferred.clear()
+      queueMicrotask(() => {
+        for (const stream of retired) release(stream)
+      })
+    }
+    onCleanup(finish)
+    return (remaining: boolean) => {
+      if (remaining) paused = deferred
+      else finish()
+      return remaining
+    }
+  }
   function close(iterator: Iterator<unknown>) {
     const stream = streams.get(iterator)
     streams.delete(iterator)
@@ -142,7 +172,7 @@ export function createReader() {
     for (const iterator of pending) close(iterator)
   })
   const [revision, refresh] = createSignal(0)
-  return function read(
+  function read(
     node: Entry,
     size: number,
     searching = false,
@@ -265,6 +295,7 @@ export function createReader() {
           const iterator = value[Symbol.iterator]()
           const shared = streams.get(iterator)
           if (shared) {
+            paused?.delete(shared)
             cursor.stream = shared
             shared.cursors++
           } else {
@@ -296,7 +327,18 @@ export function createReader() {
           if (stream.borrowed && Object.is(stream.iterator, value)) return
           cursors.delete(value)
           if (--stream.cursors === 0 && stream.iterator && !stream.borrowed) {
-            close(stream.iterator)
+            // A later batch may encounter this iterator directly.
+            if (paused) {
+              try {
+                if (iterable(stream.iterator)) {
+                  paused.add(stream)
+                  return
+                }
+              } catch {
+                // A proxy can reject descriptor lookups during cleanup.
+              }
+            }
+            release(stream)
           }
         })
       })
@@ -376,4 +418,5 @@ export function createReader() {
             Object.getPrototypeOf(value) === null)),
     }
   }
+  return Object.assign(read, { trackSearch })
 }

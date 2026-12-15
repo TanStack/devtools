@@ -59,6 +59,30 @@ describe('JsonTree', () => {
     return target
   }
 
+  it.each(['array', 'record', 'iterator'])(
+    'resets a paged %s only when the effective page size changes',
+    (kind) => {
+      const items = ['first', 'second', 'third', 'fourth', 'fifth']
+      const value =
+        kind === 'array'
+          ? items
+          : kind === 'record'
+            ? { ...items }
+            : items.values()
+      const [size, setSize] = createSignal(1)
+      mount(() => <JsonTree value={value} pageSize={size()} />)
+      button('Show more').click()
+      flush()
+      setSize(1.5)
+      flush()
+      expect(container.textContent).toContain('second')
+      setSize(2)
+      flush()
+      expect(container.textContent).toContain('second')
+      expect(container.textContent).not.toContain('third')
+    },
+  )
+
   it.each([
     ['k', 'KK', 'K'],
     ['i', 'İİ', 'İ'],

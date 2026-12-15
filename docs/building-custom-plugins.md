@@ -214,7 +214,11 @@ export function CachePanel(props: { theme: 'light' | 'dark' }) {
 
 `JsonTree` is read-only by default. Each edit gives you a path and a new value. Keep the path segments intact. For example, `['items', 0, 'a.b']` points to the key `a.b` in the first item. Validate the value before you write it to the cache.
 
-`JsonTree` rejects an edit if the target changed or disappeared, or if the new integer would lose precision.
+`JsonTree` checks for changes to the target before it calls `onEdit`. It rejects integers that would lose precision.
+
+To discard stale drafts, combine the record's stable ID with a reactive revision in `editKey`. For example, change `todos:7` to `todos:8` when a refresh changes the same record. Increment the revision whenever an outside update makes a draft stale.
+
+Solid can miss changes made in place to plain objects or side effects from reading a proxy. When you display the record, save its ID and the original title or revision. In `onEdit`, read the record from the cache again just before writing. Skip the write if the ID or the saved field no longer matches. If you `await` work, repeat the check after it finishes.
 
 `JsonTree` searches large trees in batches. If paths remain, select **Continue search** to resume where the search stopped. **Show more** displays the next page of entries under an expanded node.
 

@@ -43,6 +43,12 @@ describe('Tree search', () => {
     const [size, setSize] = createSignal(1)
     mount(() => <JsonTree value={value} pageSize={size()} search="needle" />)
     expect(reads).toBe(2)
+    buttons('Show more')[0]!.click()
+    flush()
+    setSize(1.5)
+    flush()
+    expect(host.querySelectorAll('mark')).toHaveLength(2)
+    expect(reads).toBe(3)
     setSize(3)
     flush()
     expect(host.querySelectorAll('mark')).toHaveLength(3)
@@ -325,39 +331,107 @@ describe('Tree search', () => {
     expect(buttons('Show more')).toHaveLength(0)
   })
 
-  it('borrows a generator before search pauses at its first pull', async () => {
+  it.each([199, 200, 400, 599])(
+    'borrows a generator after skipping %i entries',
+    async (length) => {
+      function* items() {
+        yield 'needle-first'
+        yield 'needle-second'
+        yield 'needle-third'
+        yield 'needle-fourth'
+      }
+      const iterator = items()
+      const close = vi.spyOn(iterator, 'return')
+      const next = vi.spyOn(iterator, 'next')
+      const [value, setValue] = createSignal<unknown>({
+        [Symbol.iterator]: () => iterator,
+      })
+      mount(() => <JsonTree value={value()} search="needle" pageSize={1} />)
+      expect(next).toHaveBeenCalledTimes(2)
+      setValue([...Array.from({ length }, () => 'skip'), iterator])
+      flush()
+      await Promise.resolve()
+      expect(next).toHaveBeenCalledTimes(2)
+      expect(close).not.toHaveBeenCalled()
+      for (let i = 0; i < Math.floor((length + 1) / 200); i++) {
+        buttons()[0]!.click()
+        flush()
+        await Promise.resolve()
+        expect(close).not.toHaveBeenCalled()
+      }
+      expect(host.textContent).toContain('needle-first')
+      buttons('Show more')[0]!.click()
+      flush()
+      expect(host.textContent).toContain('needle-second')
+      buttons('Show more')[0]!.click()
+      flush()
+      expect(host.textContent).toContain('needle-third')
+      setValue(null)
+      flush()
+      await Promise.resolve()
+      expect(close).not.toHaveBeenCalled()
+    },
+  )
+
+  async function mountPausedSearch() {
     function* items() {
-      yield 'needle-first'
-      yield 'needle-second'
-      yield 'needle-third'
-      yield 'needle-fourth'
+      yield 'one'
+      yield 'two'
+      yield 'three'
     }
-    const iterator = items()
-    const close = vi.spyOn(iterator, 'return')
-    const next = vi.spyOn(iterator, 'next')
+    const first = items()
+    const second = items()
+    const closeFirst = vi.spyOn(first, 'return')
+    const closeSecond = vi.spyOn(second, 'return')
     const [value, setValue] = createSignal<unknown>({
-      [Symbol.iterator]: () => iterator,
+      [Symbol.iterator]: () => first,
     })
     mount(() => <JsonTree value={value()} search="needle" pageSize={1} />)
-    expect(next).toHaveBeenCalledTimes(2)
-    setValue([...Array.from({ length: 199 }, () => 'skip'), iterator])
+    const skips = Array.from({ length: 201 }, () => 'skip')
+    setValue([{ [Symbol.iterator]: () => second }, ...skips])
     flush()
     await Promise.resolve()
-    expect(next).toHaveBeenCalledTimes(2)
-    expect(close).not.toHaveBeenCalled()
+    expect(closeFirst).not.toHaveBeenCalled()
+    return { closeFirst, closeSecond, setValue, second, skips }
+  }
+
+  it('releases unclaimed generators when search completes', async () => {
+    const { closeFirst, closeSecond } = await mountPausedSearch()
     buttons()[0]!.click()
     flush()
-    expect(host.textContent).toContain('needle-first')
-    buttons('Show more')[0]!.click()
-    flush()
-    expect(host.textContent).toContain('needle-second')
-    buttons('Show more')[0]!.click()
-    flush()
-    expect(host.textContent).toContain('needle-third')
+    await Promise.resolve()
+    expect(closeFirst).toHaveBeenCalledTimes(1)
+    expect(closeSecond).not.toHaveBeenCalled()
+  })
+
+  it('releases deferred and active generators on cancellation', async () => {
+    const { closeFirst, closeSecond, setValue } = await mountPausedSearch()
     setValue(null)
     flush()
     await Promise.resolve()
-    expect(close).not.toHaveBeenCalled()
+    expect(closeFirst).toHaveBeenCalledTimes(1)
+    expect(closeSecond).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes deferred and active generators synchronously on disposal', async () => {
+    const { closeFirst, closeSecond } = await mountPausedSearch()
+    dispose()
+    expect(closeFirst).toHaveBeenCalledTimes(1)
+    expect(closeSecond).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps deferred generators separate across paused searches', async () => {
+    const { closeFirst, closeSecond, setValue, skips, second } =
+      await mountPausedSearch()
+    setValue([...skips, second])
+    flush()
+    await Promise.resolve()
+    expect(closeFirst).toHaveBeenCalledTimes(1)
+    expect(closeSecond).not.toHaveBeenCalled()
+    buttons()[0]!.click()
+    flush()
+    await Promise.resolve()
+    expect(closeSecond).not.toHaveBeenCalled()
   })
 
   it('keeps a paused sibling search when the user opens another page', () => {

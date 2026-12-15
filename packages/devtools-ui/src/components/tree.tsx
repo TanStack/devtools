@@ -1,4 +1,4 @@
-﻿import {
+import {
   For,
   Show,
   createEffect,
@@ -72,13 +72,15 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
     safe: true,
   }))
   const [revision, reset] = createSignal(0)
+  const normalizedSize = createMemo(() => pageSize(props))
   const search = createMemo(() => {
     const term = props.search?.toLowerCase() ?? ''
     const filter = props.filter
     if (!term && !filter) return
     revision()
     const owner = getOwner()
-    const size = pageSize(props)
+    const size = normalizedSize()
+    const updatePause = read.trackSearch()
     const format = props.config?.dateFormat
     const matches: SearchRows = new WeakMap()
     const changed = new Set<() => void>()
@@ -200,7 +202,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
       }
       return false
     }
-    const [more, setMore] = createSignal(advance())
+    const [more, setMore] = createSignal(updatePause(advance()))
     changed.clear()
     function resume() {
       // Track reads from each batch until the search changes.
@@ -210,7 +212,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
           reset((n) => n + 1)
         })
         track(() => {
-          remaining = advance()
+          remaining = updatePause(advance())
         })
       })
       for (const publish of changed) publish()
@@ -304,7 +306,7 @@ function Row(props: {
   const styles = createStyles()
   const tree = () => styles().tree
   const root = () => !props.node.path.length
-  const size = () => pageSize(opts)
+  const size = createMemo(() => pageSize(opts))
   const result = createMemo(() => props.matches?.get(props.node)?.())
   const data = createMemo(() =>
     props.matches ? result()?.data : props.read(props.node, size()),
@@ -342,6 +344,7 @@ function Row(props: {
   })
   const [pages, setPages] = createSignal(() => {
     query()
+    size()
     opts.filter
     opts.editKey
     pathKey()
@@ -596,6 +599,7 @@ function Actions(props: {
   const opts = props.options
   const allowed = (action: Action) => opts.canEdit?.(props.node, action) ?? true
   const target = createMemo(() => props.node.value)
+  const ancestors = createMemo(() => props.node.ancestors)
   const pathKey = createMemo(() => JSON.stringify(props.node.path))
   const editable = () =>
     target() === null ||
@@ -615,6 +619,21 @@ function Actions(props: {
     pathKey()
     return undefined
   })
+  const editCallback = createMemo(() => {
+    const callback = opts.onEdit
+    return callback && editable() && initial() !== undefined && allowed('edit')
+      ? callback
+      : undefined
+  })
+  const bulkCallback = createMemo(() => {
+    const callback = opts.onBulkEdit
+    return callback && props.collection && !props.invalidBulk && allowed('bulk')
+      ? callback
+      : undefined
+  })
+  const bulkText = createMemo(() =>
+    draft()?.bulk ? editText(target()) : undefined,
+  )
   // Solid can batch a host's Cancel or Edit click until Save returns.
   let revision = 0
   let disposed = false
@@ -629,7 +648,8 @@ function Actions(props: {
     setInvalid(false)
     setDraft({ node: props.node, button, bulk, initial: text })
   }
-  function closeDraft(button = draft()?.button) {
+  function closeDraft() {
+    const button = draft()?.button
     revision++
     setDraft(undefined)
     if (button?.isConnected) button.focus()
@@ -667,6 +687,9 @@ function Actions(props: {
     }
   }
   function save(current: Draft, input: string) {
+    const { button } = current
+    const { ownerDocument } = button
+    const row = field?.parentElement
     const version = revision
     const active = () =>
       !disposed && revision === version && draft() === current
@@ -696,6 +719,8 @@ function Actions(props: {
       return
     }
     const path = [...current.node.path]
+    const permittedCallback = current.bulk ? bulkCallback : editCallback
+    const initialCallback = permittedCallback()
     const permitted = allowed(current.bulk ? 'bulk' : 'edit')
     flush()
     if (permitted && active()) {
@@ -704,27 +729,47 @@ function Actions(props: {
       if (!active()) return
       try {
         if (!isCurrent(current, active)) return
-        // Reading a proxy can stage another host update. Check the live value
-        // again after it runs, then dispatch without flushing in between.
+        // A host effect can change a plain object after the first proxy read.
         flush()
         if (!active() || !isCurrent(current, active)) return
-        callback?.(path, next)
+        // The last read can also queue updates. Use only cached state after it.
+        flush()
+        if (!active() || !callback) return
+        // A getter may bind a fresh function on each read. Compare the memo
+        // across updates and dispatch the function from the live lookup.
+        if (!initialCallback || initialCallback !== permittedCallback()) return
+        if (
+          ancestors().some((parent, i) => parent !== current.node.ancestors[i])
+        )
+          return
+        if (current.bulk && bulkText() !== current.initial) return
+        callback(path, next)
       } finally {
-        if (active()) closeDraft(current.button)
+        if (active()) {
+          // Close before host effects run, even if an effect throws.
+          const closed = ++revision
+          setDraft(undefined)
+          flush()
+          if (
+            !disposed &&
+            revision === closed &&
+            !draft() &&
+            row &&
+            button.parentElement === row &&
+            button.isConnected &&
+            button.ownerDocument === ownerDocument &&
+            ownerDocument.activeElement === ownerDocument.body
+          ) {
+            button.focus()
+          }
+        }
       }
     }
   }
   let field: HTMLTextAreaElement | undefined
   return (
     <>
-      <Show
-        when={
-          opts.onEdit &&
-          editable() &&
-          initial() !== undefined &&
-          allowed('edit')
-        }
-      >
+      <Show when={editCallback()}>
         <button
           data-tsd-control
           data-tsd-tree-action
@@ -756,14 +801,7 @@ function Actions(props: {
           Clear
         </button>
       </Show>
-      <Show
-        when={
-          opts.onBulkEdit &&
-          props.collection &&
-          !props.invalidBulk &&
-          allowed('bulk')
-        }
-      >
+      <Show when={bulkCallback()}>
         <button
           data-tsd-control
           data-tsd-tree-action
