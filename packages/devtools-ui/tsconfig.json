@@ -2,13 +2,14 @@
   "extends": "../../tsconfig.json",
   "include": [
     "src",
-    "eslint.config.js",
+    "oxlint.config.ts",
     "vite.config.ts",
     "tests",
     "src/server"
   ],
   "compilerOptions": {
-    "jsxImportSource": "solid-js",
+    "types": ["vite/client"],
+    "jsxImportSource": "@solidjs/web",
     "jsx": "preserve"
   }
 }

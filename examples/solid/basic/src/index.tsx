@@ -1,18 +1,17 @@
-import { render } from 'solid-js/web'
-// query imports
-import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
-
+import { render } from '@solidjs/web'
 // devtool imports
 import { TanStackDevtools } from '@tanstack/solid-devtools'
+// query imports
+import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { SolidQueryDevtoolsPanel } from '@tanstack/solid-query-devtools'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/solid-router-devtools'
-
 // router implementation
 import Router, { router } from './setup'
 
 const queryClient = new QueryClient()
 
 function App() {
+  console.log('Rendering App Component')
   return (
     <QueryClientProvider client={queryClient}>
       <h1>TanStack Devtools Solid Basic Example</h1>

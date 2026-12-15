@@ -1,26 +1,12 @@
-interface TanStackDevtoolsEvent<TEventName extends string, TPayload = any> {
-  type: TEventName
-  payload: TPayload
-  pluginId?: string // Optional pluginId to filter events by plugin
-}
+import type { AllDevtoolsEvents, TanStackDevtoolsEvent } from './types'
+
 declare global {
   var __TANSTACK_EVENT_TARGET__: EventTarget | null
 }
 
-type AllDevtoolsEvents<TEventMap extends Record<string, any>> = {
-  [Key in keyof TEventMap]: TanStackDevtoolsEvent<Key & string, TEventMap[Key]>
-}[keyof TEventMap]
-
-export class EventClient<
-  TEventMap extends Record<string, any>,
-  TPluginId extends string = TEventMap extends Record<infer P, any>
-    ? P extends `${infer Id}:${string}`
-      ? Id
-      : never
-    : never,
-> {
+export class EventClient<TEventMap extends Record<string, any>> {
   #enabled = true
-  #pluginId: TPluginId
+  #pluginId: string
   #eventTarget: () => EventTarget
   #debug: boolean
   #queuedEvents: Array<TanStackDevtoolsEvent<string, any>>
@@ -80,7 +66,7 @@ export class EventClient<
     enabled = true,
     reconnectEveryMs = 300,
   }: {
-    pluginId: TPluginId
+    pluginId: string
     debug?: boolean
     reconnectEveryMs?: number
     enabled?: boolean
@@ -194,16 +180,9 @@ export class EventClient<
     this.dispatchCustomEvent('tanstack-dispatch-event', event)
   }
 
-  createEventPayload<
-    TSuffix extends Extract<
-      keyof TEventMap,
-      `${TPluginId & string}:${string}`
-    > extends `${TPluginId & string}:${infer S}`
-      ? S
-      : never,
-  >(
-    eventSuffix: TSuffix,
-    payload: TEventMap[`${TPluginId & string}:${TSuffix}`],
+  createEventPayload<TEvent extends keyof TEventMap & string>(
+    eventSuffix: TEvent,
+    payload: TEventMap[TEvent],
   ) {
     return {
       type: `${this.#pluginId}:${eventSuffix}`,
@@ -211,16 +190,9 @@ export class EventClient<
       pluginId: this.#pluginId,
     }
   }
-  emit<
-    TSuffix extends Extract<
-      keyof TEventMap,
-      `${TPluginId & string}:${string}`
-    > extends `${TPluginId & string}:${infer S}`
-      ? S
-      : never,
-  >(
-    eventSuffix: TSuffix,
-    payload: TEventMap[`${TPluginId & string}:${TSuffix}`],
+  emit<TEvent extends keyof TEventMap & string>(
+    eventSuffix: TEvent,
+    payload: TEventMap[TEvent],
   ) {
     if (!this.#enabled) {
       this.debugLog(
@@ -262,21 +234,9 @@ export class EventClient<
     return this.emitEventToBus(this.createEventPayload(eventSuffix, payload))
   }
 
-  on<
-    TSuffix extends Extract<
-      keyof TEventMap,
-      `${TPluginId & string}:${string}`
-    > extends `${TPluginId & string}:${infer S}`
-      ? S
-      : never,
-  >(
-    eventSuffix: TSuffix,
-    cb: (
-      event: TanStackDevtoolsEvent<
-        `${TPluginId & string}:${TSuffix}`,
-        TEventMap[`${TPluginId & string}:${TSuffix}`]
-      >,
-    ) => void,
+  on<TEvent extends keyof TEventMap & string>(
+    eventSuffix: TEvent,
+    cb: (event: TanStackDevtoolsEvent<TEvent, TEventMap[TEvent]>) => void,
     options?: {
       withEventTarget?: boolean
     },
@@ -331,22 +291,11 @@ export class EventClient<
       )
   }
   onAllPluginEvents(cb: (event: AllDevtoolsEvents<TEventMap>) => void) {
-    if (!this.#enabled) {
-      this.debugLog('Event bus client is disabled, not registering event')
-      return () => {}
-    }
-    const handler = (e: Event) => {
-      const event = (e as CustomEvent).detail
+    return this.onAll((event) => {
       if (this.#pluginId && event.pluginId !== this.#pluginId) {
         return
       }
       cb(event)
-    }
-    this.#eventTarget().addEventListener('tanstack-devtools-global', handler)
-    return () =>
-      this.#eventTarget().removeEventListener(
-        'tanstack-devtools-global',
-        handler,
-      )
+    })
   }
 }

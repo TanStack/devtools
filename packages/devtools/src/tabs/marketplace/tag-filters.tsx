@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js'
-import { useStyles } from '../../styles/use-styles'
+import { createStyles } from '../../styles/use-styles'
 import type { Accessor } from 'solid-js'
 
 interface TagFiltersProps {
@@ -9,7 +9,7 @@ interface TagFiltersProps {
 }
 
 export const TagFilters = (props: TagFiltersProps) => {
-  const styles = useStyles()
+  const styles = createStyles()
 
   return (
     <Show when={props.tags().length > 0}>
@@ -17,12 +17,18 @@ export const TagFilters = (props: TagFiltersProps) => {
         <For each={props.tags()}>
           {(tag) => (
             <button
-              class={styles().pluginMarketplaceTagButton}
-              classList={{
-                [styles().pluginMarketplaceTagButtonActive]: props
-                  .selectedTags()
-                  .has(tag),
-              }}
+              type="button"
+              data-tsd-control
+              data-tsd-selected={props.selectedTags().has(tag)}
+              aria-pressed={props.selectedTags().has(tag) ? 'true' : 'false'}
+              class={[
+                styles().pluginMarketplaceTagButton,
+                {
+                  [styles().pluginMarketplaceTagButtonActive]: props
+                    .selectedTags()
+                    .has(tag),
+                },
+              ]}
               onClick={() => props.onToggleTag(tag)}
             >
               {tag}

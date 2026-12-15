@@ -15,7 +15,7 @@ export const getAllPermutations = <T extends any>(arr: Array<T>) => {
 
   function permutate(arr: Array<T>, start: number) {
     if (start === arr.length - 1) {
-      res.push([...arr] as any)
+      res.push([...arr])
       return
     }
     for (let i = start; i < arr.length; i++) {

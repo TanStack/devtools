@@ -47,15 +47,15 @@ import { EventClient } from '@tanstack/devtools-event-client'
 
 
 type EventMap = {
-  // The key of the event map is a combination of {pluginId}:{eventSuffix}
+  // The key is the event suffix only — the pluginId is prepended automatically by EventClient
   // The value is the expected type of the event payload
-  'custom-devtools:counter-state': { count: number, history: number[] }
+  'counter-state': { count: number, history: number[] }
 }
 
 class CustomEventClient extends EventClient<EventMap> {
   constructor() {
     super({
-      // The pluginId must match that of the event map key
+      // The pluginId is prepended to event map keys when emitting/listening
       pluginId: 'custom-devtools',
     })
   }
@@ -138,7 +138,7 @@ export function DevtoolPanel() {
 
 ## Application Integration
 
-This step follows what's shown in [basic-setup](../basic-setup.md)  for a more documented guide go check it out. As well as the complete [custom-devtools example](https://tanstack.com/devtools/latest/docs/framework/preact/examples/custom-devtools) in our examples section.
+This step follows what's shown in [basic-setup](../basic-setup) for a more documented guide go check it out. As well as the complete [custom-devtools example](https://tanstack.com/devtools/latest/docs/framework/preact/examples/custom-devtools) in our examples section.
 
 Main.tsx
 ```tsx
@@ -202,3 +202,27 @@ Heres an example of both:
 
 🌴 [tanstack-devtools:custom-devtools-plugin] Registered event to bus custom-devtools:counter-state
 ```
+
+## Production builds
+
+By default the **root import** of `@tanstack/devtools-event-client` no-ops
+outside development. When your bundler sets `process.env.NODE_ENV` to anything
+other than `'development'`, the real client is replaced by a no-op and
+tree-shaken out of your production bundle:
+
+```ts
+// dev: real client — production: no-op (tree-shaken away)
+import { EventClient } from '@tanstack/devtools-event-client'
+```
+
+If you are an open-source author who deliberately wants devtools events in
+production, import the real client from the `/production` subpath instead. It is
+never stripped:
+
+```ts
+// always the real client, in every environment
+import { EventClient } from '@tanstack/devtools-event-client/production'
+```
+
+The public API is identical between the two imports — only the production
+runtime behavior differs.

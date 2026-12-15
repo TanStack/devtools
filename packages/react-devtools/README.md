@@ -1,3 +1,20 @@
+<div align="center">
+  <picture>
+    <source
+      media="(prefers-color-scheme: dark)"
+      srcset="https://tanstack.com/api/readme/devtools.png?framework=react&theme=dark"
+    />
+    <source
+      media="(prefers-color-scheme: light)"
+      srcset="https://tanstack.com/api/readme/devtools.png?framework=react"
+    />
+    <img
+      src="https://tanstack.com/api/readme/devtools.png?framework=react"
+      alt="TanStack React Devtools"
+      width="900"
+    />
+  </picture>
+</div>
 # @tanstack/react-devtools
 
 This package is still under active development and might have breaking changes in the future. Please use it with caution.
@@ -6,9 +23,9 @@ This package is still under active development and might have breaking changes i
 
 ```tsx
 import { TanStackDevtools } from '@tanstack/react-devtools'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 const queryClient = new QueryClient()
 function App() {
   return (

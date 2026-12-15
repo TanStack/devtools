@@ -1,10 +1,10 @@
-import { createSignal } from 'solid-js'
 import { TanStackDevtools } from '@tanstack/solid-devtools'
+import { createSignal } from 'solid-js'
 import './app.css'
 
 export default function App() {
   const [count, setCount] = createSignal(0)
-
+  console.log('App component rendered with count:', count())
   return (
     <main>
       <TanStackDevtools plugins={[]} />

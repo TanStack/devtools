@@ -1,3 +1,20 @@
+<div align="center">
+  <picture>
+    <source
+      media="(prefers-color-scheme: dark)"
+      srcset="https://tanstack.com/api/readme/devtools.png?framework=preact&theme=dark"
+    />
+    <source
+      media="(prefers-color-scheme: light)"
+      srcset="https://tanstack.com/api/readme/devtools.png?framework=preact"
+    />
+    <img
+      src="https://tanstack.com/api/readme/devtools.png?framework=preact"
+      alt="TanStack Preact Devtools"
+      width="900"
+    />
+  </picture>
+</div>
 # @tanstack/preact-devtools
 
 This package is still under active development and might have breaking changes in the future. Please use it with caution.
@@ -6,9 +23,9 @@ This package is still under active development and might have breaking changes i
 
 ```tsx
 import { TanStackDevtools } from '@tanstack/preact-devtools'
+import { QueryClient, QueryClientProvider } from '@tanstack/preact-query'
 import { PreactQueryDevtoolsPanel } from '@tanstack/preact-query-devtools'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/preact-router-devtools'
-import { QueryClient, QueryClientProvider } from '@tanstack/preact-query'
 const queryClient = new QueryClient()
 function App() {
   return (

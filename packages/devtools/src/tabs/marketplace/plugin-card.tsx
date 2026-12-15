@@ -1,4 +1,3 @@
-import { For, Show } from 'solid-js'
 import {
   Button,
   CheckCircleIcon,
@@ -6,7 +5,8 @@ import {
   PackageIcon,
   XCircleIcon,
 } from '@tanstack/devtools-ui'
-import { useStyles } from '../../styles/use-styles'
+import { For, Show } from 'solid-js'
+import { createStyles } from '../../styles/use-styles'
 import {
   getBadgeClass,
   getBadgeText,
@@ -21,33 +21,34 @@ interface PluginCardComponentProps {
 }
 
 export const PluginCardComponent = (props: PluginCardComponentProps) => {
-  const styles = useStyles()
+  const styles = createStyles()
   const { card } = props
 
   return (
     <div
-      class={styles().pluginMarketplaceCard}
-      classList={{
-        [styles().pluginMarketplaceCardDisabled]:
-          !card.isCurrentFramework && card.actionType !== 'already-installed',
-        [styles().pluginMarketplaceCardFeatured]:
-          !!card.metadata?.featured && card.actionType !== 'already-installed',
-        [styles().pluginMarketplaceCardActive]:
-          card.actionType === 'already-installed',
-      }}
+      data-tsd-surface
+      class={[
+        styles().pluginMarketplaceCard,
+        {
+          [styles().pluginMarketplaceCardDisabled]:
+            !card.isCurrentFramework && card.actionType !== 'already-installed',
+          [styles().pluginMarketplaceCardFeatured]:
+            !!card.metadata?.featured &&
+            card.actionType !== 'already-installed',
+          [styles().pluginMarketplaceCardActive]:
+            card.actionType === 'already-installed',
+        },
+      ]}
       style={{ position: 'relative' }}
     >
-      {/* New Banner */}
-      <Show when={card.metadata?.isNew}>
-        <div class={styles().pluginMarketplaceNewBanner}>New</div>
-      </Show>
-
       <span class={getBadgeClass(card, styles)}>{getBadgeText(card)}</span>
       <div
-        class={styles().pluginMarketplaceCardIcon}
-        classList={{
-          'custom-logo': !!card.metadata?.logoUrl,
-        }}
+        class={[
+          styles().pluginMarketplaceCardIcon,
+          {
+            'custom-logo': !!card.metadata?.logoUrl,
+          },
+        ]}
       >
         <Show when={card.metadata?.logoUrl} fallback={<PackageIcon />}>
           <img
@@ -60,6 +61,10 @@ export const PluginCardComponent = (props: PluginCardComponentProps) => {
       <div class={styles().pluginMarketplaceCardHeader}>
         <h3 class={styles().pluginMarketplaceCardTitle}>
           {card.metadata?.title || card.devtoolsPackage}
+          {/* Inline, so it can never land on top of the icon or the badge. */}
+          <Show when={card.metadata?.isNew}>
+            <span class={styles().pluginMarketplaceNewBanner}>New</span>
+          </Show>
         </h3>
         <p class={styles().pluginMarketplaceCardPackageBadge}>
           {card.devtoolsPackage}
@@ -82,14 +87,13 @@ export const PluginCardComponent = (props: PluginCardComponentProps) => {
               when={card.versionInfo?.satisfied}
               fallback={
                 <span class={styles().pluginMarketplaceCardVersionUnsatisfied}>
-                  ⚠️ v{card.versionInfo?.current} • Requires v
+                  v{card.versionInfo?.current} • requires v
                   {card.versionInfo?.required}+
                 </span>
               }
             >
               <span class={styles().pluginMarketplaceCardVersionSatisfied}>
-                ✓ v{card.versionInfo?.current} • Min v
-                {card.versionInfo?.required}
+                v{card.versionInfo?.current} • min v{card.versionInfo?.required}
               </span>
             </Show>
           </p>
@@ -119,7 +123,7 @@ export const PluginCardComponent = (props: PluginCardComponentProps) => {
       <Show
         when={card.status === 'idle'}
         fallback={
-          <div class={styles().pluginMarketplaceCardStatus}>
+          <div class={styles().pluginMarketplaceCardStatus} role="status">
             <Show when={card.status === 'installing'}>
               <div class={styles().pluginMarketplaceCardSpinner} />
               <span class={styles().pluginMarketplaceCardStatusText}>
