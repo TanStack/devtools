@@ -158,6 +158,32 @@ describe('Panel controls', () => {
     },
   )
 
+  it('keeps a controlled checkbox in sync when the caller rejects an edit', () => {
+    const [checked, setChecked] = createSignal(false)
+    const change = vi.fn<(next: boolean) => void>()
+    mount('light', () => (
+      <>
+        <Checkbox compact checked={checked()} onChange={change} />
+        <Checkbox />
+      </>
+    ))
+    const [controlled, free] = host.querySelectorAll('input')
+    controlled!.click()
+    free!.click()
+    flush()
+    expect(controlled).not.toBeChecked()
+    expect(controlled).not.toHaveAttribute('data-tsd-selected')
+    expect(free).toBeChecked()
+    expect(free).toHaveAttribute('data-tsd-selected', 'true')
+    setChecked(true)
+    flush()
+    controlled!.click()
+    flush()
+    expect(controlled).toBeChecked()
+    expect(controlled).toHaveAttribute('data-tsd-selected', 'true')
+    expect(change.mock.calls).toStrictEqual([[true], [false]])
+  })
+
   it('respects trimmed filters and keeps uncontrolled input editable', () => {
     const [value, setValue] = createSignal('')
     mount('light', () => (

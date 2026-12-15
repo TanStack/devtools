@@ -16,9 +16,12 @@ export function Checkbox(props: CheckboxProps) {
   const descriptionId = `${createUniqueId()}-description`
 
   const handleChange = (e: Event) => {
-    const checked = (e.target as HTMLInputElement).checked
-    setIsChecked(checked)
+    const input = e.currentTarget as HTMLInputElement
+    const checked = input.checked
+    if (props.checked === undefined) setIsChecked(checked)
     props.onChange?.(checked)
+    // A rejected change keeps the same prop, so Solid has no update to apply.
+    if (props.checked !== undefined) input.checked = props.checked
   }
 
   return (
