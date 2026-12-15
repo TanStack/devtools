@@ -1,8 +1,8 @@
-import type { Component } from 'svelte'
 import type {
   ClientEventBusConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools'
+import type { Component } from 'svelte'
 
 export type TanStackDevtoolsSveltePlugin = {
   id?: string

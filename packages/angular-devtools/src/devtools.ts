@@ -1,14 +1,11 @@
-import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import {
   ApplicationRef,
   ChangeDetectionStrategy,
   Component,
-  ComponentRef,
   DestroyRef,
   ElementRef,
   EnvironmentInjector,
   Injector,
-  Type,
   afterNextRender,
   computed,
   createComponent,
@@ -21,7 +18,8 @@ import {
   signal,
   untracked,
 } from '@angular/core'
-import type { Signal } from '@angular/core'
+import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
+import type { ComponentRef, Signal, Type, WritableSignal } from '@angular/core'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
 import type {
   TanStackDevtoolsAngularFunctionalComponent,
@@ -54,6 +52,11 @@ export class TanStackDevtools {
 
   readonly devtools = signal<TanStackDevtoolsCore | null>(null)
   #componentRefs = signal<Array<ComponentRef<any>>>([])
+  // Title components by container id, so a re-render updates them in place.
+  #titles = new Map<
+    string,
+    { element: HTMLElement; inputs: WritableSignal<Record<string, unknown>> }
+  >()
 
   readonly #appRef = inject(ApplicationRef)
   readonly #injector = inject(EnvironmentInjector)
@@ -90,7 +93,13 @@ export class TanStackDevtools {
       this.#destroyAllComponents()
 
       devtools.setConfig({
-        config,
+        // Always pass the function-valued keys, so removing one from `config`
+        // clears it in the core instead of keeping the previous value.
+        config: {
+          ...config,
+          customTrigger: config?.customTrigger,
+          openSourceUrl: config?.openSourceUrl,
+        },
         eventBusConfig,
         plugins: plugins?.map((p) => this.convertPlugin(p)) ?? [],
       })
@@ -122,11 +131,22 @@ export class TanStackDevtools {
       name:
         typeof plugin.name === 'string'
           ? plugin.name
-          : (e, theme) => {
-              this.renderComponent(plugin.name as Type<any>, e, {
-                theme,
-                ...(plugin.inputs ?? {}),
-              })
+          : (e, props) => {
+              const inputs = { ...props, ...(plugin.inputs ?? {}) }
+              const title = this.#titles.get(e.id)
+
+              // The core renders the title again whenever its props change:
+              // update the existing component instead of creating another.
+              if (title?.element === e) {
+                title.inputs.set(inputs)
+                return
+              }
+
+              // The container was recreated, so replace the previous title.
+              this.#destroyComponentsInContainer(e.id)
+              const signalInputs = signal(inputs)
+              this.#titles.set(e.id, { element: e, inputs: signalInputs })
+              this.renderComponent(plugin.name as Type<any>, e, signalInputs)
             },
       render: (e, props) => {
         if (!plugin.render) {
@@ -272,6 +292,7 @@ export class TanStackDevtools {
       ref.destroy()
     }
     this.#componentRefs.set([])
+    this.#titles.clear()
   }
 }
 

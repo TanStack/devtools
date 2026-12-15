@@ -1,5 +1,5 @@
-import React from 'react'
 import { EventClient } from '@tanstack/devtools-event-client'
+import React from 'react'
 
 interface ProbeEventMap {
   ping: { id: number }

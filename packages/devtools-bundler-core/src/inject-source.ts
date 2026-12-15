@@ -1,9 +1,9 @@
 import MagicString from 'magic-string'
 import { parseSync } from 'oxc-parser'
+import { forEachChild } from './ast-utils'
+import { matcher } from './matcher'
 import { normalizePath } from './normalize-path'
 import { createLocMapper } from './offset-to-loc'
-import { matcher } from './matcher'
-import { forEachChild } from './ast-utils'
 import type {
   JSXElementName,
   JSXOpeningElement,

@@ -1,7 +1,7 @@
 import DevtoolsPanel from './DevtoolsPanel.svelte'
 import NoOp from './NoOp.svelte'
-import type { Component } from 'svelte'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
+import type { Component } from 'svelte'
 
 export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
 

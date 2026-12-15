@@ -1,10 +1,10 @@
-import * as React from 'react'
 import {
   HeadContent,
   Outlet,
   Scripts,
   createRootRoute,
 } from '@tanstack/react-router'
+import * as React from 'react'
 
 export const Route = createRootRoute({
   head: () => ({

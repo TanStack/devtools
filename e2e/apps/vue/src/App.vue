@@ -1,9 +1,9 @@
 <script lang="ts">
-import { defineComponent, h } from 'vue'
 import {
   TanStackDevtools,
   TanStackDevtoolsVuePlugin,
 } from '@tanstack/vue-devtools'
+import { defineComponent, h } from 'vue'
 
 const DemoPlugin = defineComponent({
   name: 'DemoPlugin',

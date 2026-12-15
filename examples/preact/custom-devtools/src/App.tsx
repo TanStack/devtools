@@ -1,5 +1,4 @@
 import { useState } from 'preact/hooks'
-
 import { createCounter } from './counter'
 
 const counterInstance = createCounter()
