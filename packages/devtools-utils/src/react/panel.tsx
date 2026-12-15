@@ -29,23 +29,16 @@ export function createReactPanel<
 >(CoreClass: new () => TCoreDevtoolsClass) {
   function Panel(props: TComponentProps) {
     const devToolRef = useRef<HTMLDivElement>(null)
-    const devtools = useRef<TCoreDevtoolsClass | null>(null)
     useEffect(() => {
-      if (devtools.current) return
-      devtools.current = new CoreClass()
-
-      // The ref is already detached when the cleanup runs on unmount, so keep
-      // the element we mounted into around for the cleanup.
       const el = devToolRef.current
-      if (el) {
-        devtools.current.mount(el, props)
-      }
+      if (!el) return
 
+      const devtools = new CoreClass()
+      devtools.mount(el, props)
+
+      // React can detach the ref before running this cleanup.
       return () => {
-        if (el) {
-          devtools.current?.unmount()
-          devtools.current = null
-        }
+        devtools.unmount()
       }
     }, [props])
 
