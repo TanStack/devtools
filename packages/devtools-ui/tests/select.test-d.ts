@@ -22,4 +22,12 @@ describe('Select', () => {
       },
     })
   })
+
+  it('should reject a value that is not one of the options', () => {
+    Select({
+      options: [{ value: 'light', label: 'Light' }],
+      // @ts-expect-error value must be one of the option values
+      value: 'dark',
+    })
+  })
 })

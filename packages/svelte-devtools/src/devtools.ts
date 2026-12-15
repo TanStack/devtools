@@ -29,7 +29,13 @@ export class TanStackDevtoolsSvelteAdapter {
   update(init: TanStackDevtoolsSvelteInit) {
     if (this.devtools) {
       this.devtools.setConfig({
-        config: init.config,
+        // Always pass the function-valued keys, so removing one from `config`
+        // clears it in the core instead of keeping the previous value.
+        config: {
+          ...init.config,
+          customTrigger: init.config?.customTrigger,
+          openSourceUrl: init.config?.openSourceUrl,
+        },
         eventBusConfig: init.eventBusConfig,
         plugins: this.getPluginsMap(init.plugins),
       })

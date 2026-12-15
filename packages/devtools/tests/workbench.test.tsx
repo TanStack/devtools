@@ -58,8 +58,13 @@ const closePane = (pluginId: string) => {
   const control = document.querySelector<HTMLButtonElement>(
     `[data-testid="plugin-tab-close-${pluginId}"]`,
   )
-  expect(control, `missing close control for ${pluginId}`).toBeTruthy()
+  expect(control, `missing close control for ${pluginId}`).not.toBeNull()
   control!.click()
+}
+
+const expectSeparatorValue = (separator: HTMLElement, value: number) => {
+  // oxlint-disable-next-line jest-dom/prefer-to-have-value -- 'toHaveValue' does not read 'aria-valuenow' on role="separator"
+  expect(separator).toHaveAttribute('aria-valuenow', String(value))
 }
 
 const click = (name: string) => {
@@ -68,9 +73,9 @@ const click = (name: string) => {
   ].find(
     (node) =>
       node.getAttribute('aria-label') === name ||
-      node.textContent?.trim() === name,
+      node.textContent.trim() === name,
   )
-  expect(control, `missing control ${name}`).toBeTruthy()
+  expect(control, `missing control ${name}`).toBeDefined()
   control!.click()
 }
 
@@ -134,6 +139,9 @@ const authoredStyleRules = () =>
 const mountWorkbench = (
   plugins: Array<TanStackDevtoolsPlugin>,
   config: Partial<TanStackDevtoolsConfig> = {},
+  onSetPlugins?: (
+    setPlugins: (plugins: Array<TanStackDevtoolsPlugin>) => void,
+  ) => void,
 ) => {
   const host = document.body.appendChild(document.createElement('div'))
   const dispose = render(
@@ -141,6 +149,7 @@ const mountWorkbench = (
       createComponent(DevtoolsProvider, {
         plugins,
         config: { defaultOpen: true, ...config } as TanStackDevtoolsConfig,
+        onSetPlugins,
         get children() {
           return createComponent(PiPProvider, {
             get children() {
@@ -155,57 +164,57 @@ const mountWorkbench = (
   return host
 }
 
-beforeEach(() => {
-  events.length = 0
-  localStorage.clear()
-  delete document.documentElement.dataset.tanstackDevtoolsTheme
-  history.replaceState({}, '', '/')
-  vi.stubGlobal(
-    'ResizeObserver',
-    class ResizeObserver {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  )
-  const popupDocument = document.implementation.createHTMLDocument('PiP')
-  const listeners = new Map<string, EventListener>()
-  popup = {
-    document: popupDocument,
-    close: vi.fn(),
-    addEventListener: vi.fn((type: string, listener: EventListener) =>
-      listeners.set(type, listener),
-    ),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn((event: Event) => {
-      listeners.get(event.type)?.(event)
-      return true
-    }),
-  } as unknown as Window
-  vi.spyOn(window, 'open').mockReturnValue(popup)
-})
-
-afterEach(() => {
-  try {
-    while (disposers.length) disposers.pop()!()
-    document.body.replaceChildren()
-  } finally {
-    vi.useRealTimers()
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: originalInnerWidth,
-    })
-    Object.defineProperty(window, 'innerHeight', {
-      configurable: true,
-      value: originalInnerHeight,
-    })
-  }
-})
-
 describe('workbench', { timeout: 30_000 }, () => {
+  beforeEach(() => {
+    events.length = 0
+    localStorage.clear()
+    delete document.documentElement.dataset.tanstackDevtoolsTheme
+    history.replaceState({}, '', '/')
+    vi.stubGlobal(
+      'ResizeObserver',
+      class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    const popupDocument = document.implementation.createHTMLDocument('PiP')
+    const listeners = new Map<string, EventListener>()
+    popup = {
+      document: popupDocument,
+      close: vi.fn<Window['close']>(),
+      addEventListener: vi.fn<(type: string, listener: EventListener) => void>(
+        (type, listener) => listeners.set(type, listener),
+      ),
+      removeEventListener: vi.fn<() => void>(),
+      dispatchEvent: vi.fn<(event: Event) => boolean>((event) => {
+        listeners.get(event.type)?.(event)
+        return true
+      }),
+    } as unknown as Window
+    vi.spyOn(window, 'open').mockReturnValue(popup)
+  })
+
+  afterEach(() => {
+    try {
+      while (disposers.length) disposers.pop()!()
+      document.body.replaceChildren()
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: originalInnerWidth,
+      })
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: originalInnerHeight,
+      })
+    }
+  })
+
   describe('hideInAutomation', () => {
     const devtoolsRoot = () =>
       document.querySelector('[data-testid="tanstack_devtools"]')
@@ -226,7 +235,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       mountWorkbench([plugin('one')], { hideInAutomation: true })
 
       expect(devtoolsRoot()).toBeNull()
-      expect(events).toEqual([])
+      expect(events).toStrictEqual([])
     })
 
     it('ignores the open hotkey while hidden in an automated browser', () => {
@@ -285,7 +294,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       WORKBENCH_HEADER_HEIGHT,
       PANEL_CLOSE_THRESHOLD,
       PANEL_MAX_VIEWPORT_RATIO,
-    }).toEqual({
+    }).toStrictEqual({
       WORKBENCH_HEADER_HEIGHT: 36,
       PANEL_CLOSE_THRESHOLD: 70,
       PANEL_MAX_VIEWPORT_RATIO: 0.9,
@@ -373,7 +382,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     const contentPanel = document.querySelector<HTMLElement>(
       '[data-testid="tanstack-devtools-content-panel"]',
     )!
-    expect(outerPanel.style.inlineSize).toBe('1007px')
+    expect(outerPanel).toHaveStyle({ inlineSize: '1007px' })
     expect(getComputedStyle(outerPanel).boxSizing).toBe('border-box')
     expect(getComputedStyle(outerPanel).borderTopStyle).toBe('none')
     expect(getComputedStyle(contentPanel).width).toBe('100%')
@@ -385,8 +394,8 @@ describe('workbench', { timeout: 30_000 }, () => {
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockImplementation(
       () => width,
     )
-    const observeRoot = vi.fn()
-    const disconnectRoot = vi.fn()
+    const observeRoot = vi.fn<(element: Element) => void>()
+    const disconnectRoot = vi.fn<() => void>()
     let observerCallback: ResizeObserverCallback | undefined
     vi.stubGlobal(
       'ResizeObserver',
@@ -415,15 +424,15 @@ describe('workbench', { timeout: 30_000 }, () => {
       '[data-testid="tanstack-devtools-panel"]',
     )!
     expect(observeRoot).toHaveBeenCalledWith(document.documentElement)
-    expect(outerPanel.style.inlineSize).toBe('1007px')
+    expect(outerPanel).toHaveStyle({ inlineSize: '1007px' })
 
     width = 991
     observerCallback!([], {} as ResizeObserver)
     flush()
-    expect(outerPanel.style.inlineSize).toBe('991px')
+    expect(outerPanel).toHaveStyle({ inlineSize: '991px' })
 
     disposers.pop()!()
-    expect(disconnectRoot).toHaveBeenCalledOnce()
+    expect(disconnectRoot).toHaveBeenCalledTimes(1)
   })
 
   it.each(['bottom', 'top'] as const)(
@@ -462,15 +471,16 @@ describe('workbench', { timeout: 30_000 }, () => {
       expect(strip).toHaveAttribute('aria-hidden', 'true')
       expect(outerPanel).toHaveAttribute('data-open', 'true')
       expect(outerPanel).toHaveAttribute('data-subheader-collapsed', 'true')
-      expect(outerPanel.style.transform).toBe('translateY(0px)')
-      expect(outerPanel.style.height).toBe('417px')
+      expect(outerPanel).toHaveStyle({ transform: 'translateY(0px)' })
+      expect(outerPanel).toHaveStyle({ height: '417px' })
       expect(
         document.querySelector('[data-testid="workbench-header"]'),
       ).not.toBeNull()
       expect(document.querySelector('[data-plugin-mount]')).not.toBeNull()
       expect(events).not.toContain('destroy:one')
       expect(toggle()).toHaveAttribute('aria-expanded', 'false')
-      expect(toggle().getAttribute('aria-label')).toBe(
+      expect(toggle()).toHaveAttribute(
+        'aria-label',
         'Show the plugin and section tabs',
       )
       const storedFolded = JSON.parse(
@@ -484,7 +494,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       expect(outerPanel).toHaveAttribute('data-subheader-collapsed', 'false')
       expect(strip).not.toHaveAttribute('data-collapsed')
       expect(strip).not.toHaveAttribute('aria-hidden')
-      expect(outerPanel.style.height).toBe('417px')
+      expect(outerPanel).toHaveStyle({ height: '417px' })
       expect(document.querySelector('[data-plugin-mount]')).not.toBeNull()
       expect(
         JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!)
@@ -502,7 +512,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       [...document.querySelectorAll<HTMLButtonElement>('button')]
         .find(
           (button) =>
-            button.textContent?.trim() === label ||
+            button.textContent.trim() === label ||
             button.getAttribute('aria-label') === label,
         )!
         .click()
@@ -658,7 +668,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     separator.dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true }),
     )
-    expect(separator).toHaveAttribute('aria-valuenow', String(expected))
+    expectSeparatorValue(separator, expected)
     expect(separator).toHaveAttribute('data-tsd-control')
     expect(separator).toHaveAttribute('data-tsd-separator')
   })
@@ -677,15 +687,15 @@ describe('workbench', { timeout: 30_000 }, () => {
         bubbles: true,
       }),
     )
-    expect(separator).toHaveAttribute('aria-valuenow', '450')
+    expectSeparatorValue(separator, 450)
     separator.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Home', bubbles: true }),
     )
-    expect(separator).toHaveAttribute('aria-valuenow', '70')
+    expectSeparatorValue(separator, 70)
     separator.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'End', bubbles: true }),
     )
-    expect(separator).toHaveAttribute('aria-valuenow', '900')
+    expectSeparatorValue(separator, 900)
     const attachedHeight = JSON.parse(
       localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!,
     ).height
@@ -771,9 +781,9 @@ describe('workbench', { timeout: 30_000 }, () => {
     )!
     const plugins = [
       ...header.querySelectorAll<HTMLButtonElement>('button'),
-    ].find((button) => button.textContent?.trim() === 'Plugins')!
+    ].find((button) => button.textContent.trim() === 'Plugins')!
     const seo = [...header.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === 'SEO',
+      (button) => button.textContent.trim() === 'SEO',
     )!
     const settings = header.querySelector<HTMLButtonElement>(
       'button[aria-label="Settings"]',
@@ -784,19 +794,14 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(logo.querySelector('svg')).not.toBeNull()
     expect(logo.querySelector('img')).toBeNull()
     expect(settings).toHaveAttribute('title', 'Settings')
-    expect(settings.textContent?.trim()).toBe('')
+    expect(settings.textContent.trim()).toBe('')
     expect(settings.querySelector('svg')).not.toBeNull()
     for (const action of header.querySelectorAll<HTMLButtonElement>('button')) {
       expect(getComputedStyle(action).borderStyle).toBe('none')
-      if (action.hasAttribute('data-tsd-selected')) {
-        expect(getComputedStyle(action).backgroundColor).not.toBe(
-          'rgba(0, 0, 0, 0)',
-        )
-      } else {
-        expect(getComputedStyle(action).backgroundColor).toBe(
-          'rgba(0, 0, 0, 0)',
-        )
-      }
+      // Only the selected action paints a background.
+      expect(
+        getComputedStyle(action).backgroundColor === 'rgba(0, 0, 0, 0)',
+      ).toBe(!action.hasAttribute('data-tsd-selected'))
     }
 
     expect(plugins).toHaveAttribute('data-tsd-selected', 'true')
@@ -823,10 +828,10 @@ describe('workbench', { timeout: 30_000 }, () => {
     )!
     const marketplace = [
       ...destinations.querySelectorAll<HTMLButtonElement>('button'),
-    ].find((button) => button.textContent?.trim() === 'Marketplace')!
+    ].find((button) => button.textContent.trim() === 'Marketplace')!
     const plugins = [
       ...destinations.querySelectorAll<HTMLButtonElement>('button'),
-    ].find((button) => button.textContent?.trim() === 'Plugins')!
+    ].find((button) => button.textContent.trim() === 'Plugins')!
     const strip = document.querySelector<HTMLElement>(
       '[data-testid="plugins-strip"]',
     )!
@@ -835,7 +840,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(marketplace).toBeInTheDocument()
     expect(
       [...strip.querySelectorAll('button')].some(
-        (button) => button.textContent?.trim() === 'Marketplace',
+        (button) => button.textContent.trim() === 'Marketplace',
       ),
     ).toBe(false)
     marketplace.click()
@@ -876,13 +881,13 @@ describe('workbench', { timeout: 30_000 }, () => {
     )!
     const plugins = [
       ...header.querySelectorAll<HTMLButtonElement>('button'),
-    ].find((button) => button.textContent?.trim() === 'Plugins')!
+    ].find((button) => button.textContent.trim() === 'Plugins')!
     const seo = [...header.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === 'SEO',
+      (button) => button.textContent.trim() === 'SEO',
     )!
     const marketplace = [
       ...header.querySelectorAll<HTMLButtonElement>('button'),
-    ].find((button) => button.textContent?.trim() === 'Marketplace')!
+    ].find((button) => button.textContent.trim() === 'Marketplace')!
     const actions = [
       'Settings',
       'Detach TanStack Devtools',
@@ -1054,7 +1059,7 @@ describe('workbench', { timeout: 30_000 }, () => {
   })
 
   it('keeps a focused plugin title visible in the horizontal strip', () => {
-    const scrollIntoView = vi.fn()
+    const scrollIntoView = vi.fn<HTMLElement['scrollIntoView']>()
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: scrollIntoView,
@@ -1126,10 +1131,10 @@ describe('workbench', { timeout: 30_000 }, () => {
     )
 
     expect(getComputedStyle(pane).overflowY).toBe('auto')
-    expect(child.style.display).toBe('inline-block')
+    expect(child).toHaveStyle({ display: 'inline-block' })
     expect(getComputedStyle(child).width).not.toBe('100%')
     expect(getComputedStyle(child).height).not.toBe('100%')
-    expect(descendantRules).toEqual([])
+    expect(descendantRules).toStrictEqual([])
   })
 
   it('constrains Settings to the workspace row so its panel can scroll', () => {
@@ -1138,8 +1143,8 @@ describe('workbench', { timeout: 30_000 }, () => {
     const workspace = document.querySelector<HTMLElement>(
       '[data-testid="settings-workspace"]',
     )!
-    expect(workspace.style.height).toBe('100%')
-    expect(workspace.style.minHeight).toBe('0px')
+    expect(workspace).toHaveStyle({ height: '100%' })
+    expect(workspace).toHaveStyle({ minHeight: '0px' })
     expect(getComputedStyle(workspace.firstElementChild!).overflowY).toBe(
       'auto',
     )
@@ -1196,8 +1201,8 @@ describe('workbench', { timeout: 30_000 }, () => {
                     cards: [],
                   },
                   isCollapsed: () => false,
-                  onToggleCollapse: vi.fn(),
-                  onCardAction: vi.fn(),
+                  onToggleCollapse: vi.fn<() => void>(),
+                  onCardAction: vi.fn<() => void>(),
                 })
               },
             }),
@@ -1206,7 +1211,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       )
 
       const title = [...document.querySelectorAll('h4')].find((heading) =>
-        heading.textContent?.includes('Want to be featured here?'),
+        heading.textContent.includes('Want to be featured here?'),
       )!
       const banner = title.parentElement!.parentElement as HTMLElement
       const cards = banner.nextElementSibling as HTMLElement
@@ -1232,7 +1237,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     // Sorted by plugin id, not by layout position. Panes are placed absolutely so
     // their document order has no visual effect, and keeping it stable is what
     // stops `For` re-inserting a node — which would reload an iframe plugin.
-    expect(paneIds()).toEqual([
+    expect(paneIds()).toStrictEqual([
       'plugin-container-one',
       'plugin-container-three',
       'plugin-container-two',
@@ -1249,7 +1254,7 @@ describe('workbench', { timeout: 30_000 }, () => {
         [...document.querySelectorAll<HTMLButtonElement>('button')].find(
           (button) =>
             button.getAttribute('aria-label') === destination ||
-            button.textContent?.trim() === destination,
+            button.textContent.trim() === destination,
         ),
       ).toHaveAttribute('data-tsd-selected', 'true')
       // The workspace outlives the navigation, so the very same node is still
@@ -1278,7 +1283,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       .dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
       )
-    expect(paneIds()).toEqual(orderBefore)
+    expect(paneIds()).toStrictEqual(orderBefore)
     expect(document.querySelector('#plugin-container-one')).toBe(paneOne)
 
     closePane('two')
@@ -1292,9 +1297,113 @@ describe('workbench', { timeout: 30_000 }, () => {
     // reopened from.
     expect(
       [...document.querySelectorAll('[data-plugin-title-control]')].some(
-        (entry) => entry.textContent?.trim() === 'Plugin two',
+        (entry) => entry.textContent.trim() === 'Plugin two',
       ),
     ).toBe(true)
+  })
+
+  it('closes and destroys an open plugin that is removed from the plugin list', () => {
+    let setPlugins!: (plugins: Array<TanStackDevtoolsPlugin>) => void
+    const one = plugin('one')
+    const attachedOnDestroy: Array<boolean> = []
+    one.destroy = (pluginId) => {
+      events.push(`destroy:${pluginId}`)
+      attachedOnDestroy.push(
+        document.querySelector('#plugin-container-one') !== null,
+      )
+    }
+    mountWorkbench([one, plugin('two')], {}, (setter) => {
+      setPlugins = setter
+    })
+    click('Plugin one')
+    click('Plugin two')
+    const paneTwo = document.querySelector('#plugin-container-two')
+    expect(document.querySelector('#plugin-container-one')).not.toBeNull()
+
+    setPlugins([plugin('two')])
+    flush()
+
+    expect(events.filter((event) => event === 'destroy:one')).toHaveLength(1)
+    // Torn down like a closed pane: the plugin can still tidy its own DOM.
+    expect(attachedOnDestroy).toStrictEqual([true])
+    expect(
+      document.querySelector('#plugin-container-one'),
+    ).not.toBeInTheDocument()
+    expect(document.querySelector('[data-testid="plugin-tab-one"]')).toBeNull()
+    expect(
+      flattenTabs(
+        JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout,
+      ),
+    ).toStrictEqual(['two'])
+    // The plugin that stays keeps its pane.
+    expect(document.querySelector('#plugin-container-two')).toBe(paneTwo)
+    expect(events).not.toContain('destroy:two')
+  })
+
+  it('does not drop a plugin back into the layout after it is removed mid-drag', () => {
+    vi.useFakeTimers()
+    // jsdom has no layout engine: give the workspace a box so the drop resolves
+    // to the surviving pane instead of to nothing.
+    const nativeRect = HTMLElement.prototype.getBoundingClientRect
+    const box = { width: 1600, height: 400 }
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        if (this.getAttribute('data-testid') === 'plugins-workspace') {
+          return {
+            x: 0,
+            y: 0,
+            top: 0,
+            right: box.width,
+            bottom: box.height,
+            left: 0,
+            width: box.width,
+            height: box.height,
+            toJSON: () => ({}),
+          }
+        }
+        return nativeRect.call(this)
+      },
+    )
+    let setPlugins!: (plugins: Array<TanStackDevtoolsPlugin>) => void
+    mountWorkbench([plugin('one'), plugin('two')], {}, (setter) => {
+      setPlugins = setter
+    })
+    click('Plugin one')
+    click('Plugin two')
+    flush()
+
+    const tab = document.querySelector<HTMLElement>(
+      '[data-testid="plugin-tab-one"]',
+    )!
+    tab.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        button: 0,
+        clientX: 1200,
+        clientY: 200,
+      }),
+    )
+    vi.advanceTimersByTime(500)
+    flush()
+
+    setPlugins([plugin('two')])
+    flush()
+    document.dispatchEvent(
+      new PointerEvent('pointerup', {
+        bubbles: true,
+        clientX: 1200,
+        clientY: 200,
+      }),
+    )
+    flush()
+
+    expect(document.querySelector('#plugin-container-one')).toBeNull()
+    expect(document.querySelector('[data-testid="plugin-tab-one"]')).toBeNull()
+    expect(
+      flattenTabs(
+        JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout,
+      ),
+    ).toStrictEqual(['two'])
   })
 
   it('refuses to open more than MAX_ACTIVE_PLUGINS without destroying any', () => {
@@ -1312,7 +1421,9 @@ describe('workbench', { timeout: 30_000 }, () => {
       document.querySelector(`#plugin-container-${overflow}`),
     ).not.toBeInTheDocument()
     // Being over the cap must not tear anything down.
-    expect(events.filter((event) => event.startsWith('destroy:'))).toEqual([])
+    expect(
+      events.filter((event) => event.startsWith('destroy:')),
+    ).toStrictEqual([])
   })
 
   it.each([
@@ -1327,13 +1438,15 @@ describe('workbench', { timeout: 30_000 }, () => {
   ])('renders the registered-plugin zero state', ({ plugins, message }) => {
     mountWorkbench(plugins)
     expect(document.body).toHaveTextContent(message)
-    if (plugins.length === 0) {
-      expect(
-        [...document.querySelectorAll('button,[role="button"]')].some(
-          (node) => node.textContent?.trim() === 'Browse Marketplace',
-        ),
-      ).toBe(false)
-    }
+  })
+
+  it('does not offer Browse Marketplace without registered plugins', () => {
+    mountWorkbench([])
+    expect(
+      [...document.querySelectorAll('button,[role="button"]')].some(
+        (node) => node.textContent.trim() === 'Browse Marketplace',
+      ),
+    ).toBe(false)
   })
 
   it('auto-activates one registered plugin and preserves its destroy lifecycle', () => {
@@ -1342,7 +1455,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       flattenTabs(
         JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout,
       ),
-    ).toEqual(['one'])
+    ).toStrictEqual(['one'])
     expect(
       events.filter((event) => event.startsWith('render:one:')),
     ).toHaveLength(1)
@@ -1351,7 +1464,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       flattenTabs(
         JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout,
       ),
-    ).toEqual([])
+    ).toStrictEqual([])
     expect(events.filter((event) => event === 'destroy:one')).toHaveLength(1)
   })
 
@@ -1366,7 +1479,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       events
         .filter((event) => event.startsWith('render:'))
         .map((event) => event.split(':')[1]),
-    ).toEqual(['one', 'one', 'two'])
+    ).toStrictEqual(['one', 'one', 'two'])
   })
 
   it('styles string title controls semantically while isolating callback title resets', () => {
@@ -1393,8 +1506,8 @@ describe('workbench', { timeout: 30_000 }, () => {
     // clicking it removes the very element under test. The semantic styling is
     // the point here, not a selected state the strip no longer has.
     expect(stringControl.className).not.toBe('')
-    expect(stringHeading.getAttribute('style')).toBeNull()
-    expect(callbackHeading.style.all).toBe('initial')
+    expect(stringHeading).not.toHaveAttribute('style')
+    expect(callbackHeading).toHaveStyle({ all: 'initial' })
     expect(
       authoredStyleRules().some(
         (rule) =>
@@ -1429,7 +1542,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     const activeBefore = flattenTabs(
       JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout,
     )
-    expect(activeBefore).toEqual(['one'])
+    expect(activeBefore).toStrictEqual(['one'])
     click('Marketplace')
     expect(
       document.querySelector('[data-testid="plugin-marketplace"]'),
@@ -1438,7 +1551,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       flattenTabs(
         JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout,
       ),
-    ).toEqual(activeBefore)
+    ).toStrictEqual(activeBefore)
     click('Settings')
     click('Plugins')
     expect(
@@ -1459,7 +1572,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       document.querySelector('[data-testid="settings-workspace"]'),
     ).toBeInTheDocument()
     const themeLabel = [...document.querySelectorAll('label')].find(
-      (label) => label.textContent?.trim() === 'Theme',
+      (label) => label.textContent.trim() === 'Theme',
     )!
     const theme = document.getElementById(
       themeLabel.htmlFor,
@@ -1475,7 +1588,7 @@ describe('workbench', { timeout: 30_000 }, () => {
       flattenTabs(
         JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout,
       ),
-    ).toEqual(['one'])
+    ).toStrictEqual(['one'])
     expect(events).toContain('render:one:dark:false')
     expect(events).not.toContain('destroy:one')
   })
@@ -1490,7 +1603,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     // Panes are positioned from the layout tree, not by flex, so they never
     // change parent when the arrangement changes.
     for (const pane of panes) {
-      expect(pane.style.position).toBe('absolute')
+      expect(pane).toHaveStyle({ position: 'absolute' })
     }
     // Equal shares: read the tree rather than the rects, because jsdom has no
     // layout engine and every rect would measure zero.
@@ -1576,8 +1689,8 @@ describe('workbench', { timeout: 30_000 }, () => {
       '#plugin-title-container-owned',
     )!
     const wrapper = title.closest<HTMLElement>('[data-plugin-title-control]')!
-    expect(title.style.all).toBe('initial')
-    expect(wrapper.style.all).toBe('')
+    expect(title).toHaveStyle({ all: 'initial' })
+    expect(wrapper).not.toHaveStyle({ all: 'initial' })
     expect(wrapper.className).not.toBe('')
   })
 

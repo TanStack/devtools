@@ -1,6 +1,11 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import { DevtoolsEventClient, devtoolsEventClient } from '../src'
-import type { OutdatedDeps, PackageJson, PluginInjection } from '../src'
+import { devtoolsEventClient } from '../src'
+import type {
+  DevtoolsEventClient,
+  OutdatedDeps,
+  PackageJson,
+  PluginInjection,
+} from '../src'
 
 describe('devtoolsEventClient', () => {
   it('should be an instance of DevtoolsEventClient', () => {

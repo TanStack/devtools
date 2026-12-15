@@ -67,7 +67,7 @@ The `render` function is called:
 
 ### `destroy` (optional)
 
-Called when the plugin is removed from the active set (e.g., the user deactivates the tab) or when the devtools unmount entirely. It receives the `pluginId` as its argument. Use this for cleanup - cancelling timers, closing WebSocket connections, removing event listeners, etc.
+Called when the plugin is removed from the active set (e.g., the user deactivates the tab), when an open plugin is removed from `plugins` while the devtools are running, or when the devtools unmount entirely. It receives the `pluginId` as its argument. Use this for cleanup - cancelling timers, closing WebSocket connections, removing event listeners, etc.
 
 Most plugins don't need to implement `destroy` because framework adapters handle cleanup automatically.
 
@@ -111,7 +111,7 @@ flowchart TD
 
 You rarely interact with the raw `TanStackDevtoolsPlugin` interface directly. Instead, each framework adapter converts your familiar component model into the DOM-based plugin contract.
 
-### React / Preact
+### React
 
 The React adapter takes your JSX element and uses `createPortal` to render it into the plugin's container element:
 
@@ -130,6 +130,26 @@ The React adapter takes your JSX element and uses `createPortal` to render it in
 ```
 
 Your React component runs in its normal React tree with full access to hooks, context, state management, etc. It just renders into a different DOM location via the portal.
+
+### Preact
+
+The Preact adapter takes your JSX element and renders it into the plugin's container element with Preact's `render`, wrapped in a small portal component that passes the surrounding context along:
+
+```tsx
+// What you write:
+<TanStackDevtools
+  plugins={[{
+    name: 'My Plugin',
+    render: <MyPluginComponent />,
+  }]}
+/>
+
+// What happens internally:
+// The adapter's portal component calls:
+//   render(<MyPluginComponent />, containerElement)
+```
+
+Your Preact component can read the context providers of the app that renders `TanStackDevtools`, along with hooks and state management.
 
 ### Solid
 
@@ -229,7 +249,7 @@ Key behaviors:
 - **Maximum 3 visible plugins** - At most 3 plugin panels can be displayed simultaneously. Activating a 4th plugin deactivates the earliest one.
 - **`defaultOpen` vs. saved state** - If `defaultOpen: true` is set on a plugin and no saved state exists in localStorage, the plugin opens on first load. Once the user changes the selection, their preference takes precedence.
 - **Single-plugin auto-open** - If only one plugin is registered, it opens automatically regardless of `defaultOpen` or saved state.
-- **Stale plugin cleanup** - When the devtools load, any plugin IDs in the saved state that no longer match a registered plugin are automatically removed.
+- **Stale plugin cleanup** - When the devtools load, any plugin IDs in the saved state that no longer match a registered plugin are automatically removed. The same happens while the devtools are running: when a plugin is removed from `plugins` (for example with `setConfig({ plugins })`), its pane is closed, `destroy` is called, and its ID is dropped from the saved state.
 
 ## Cleanup
 
@@ -242,8 +262,15 @@ When `TanStackDevtoolsCore.unmount()` is called - either explicitly or because t
 Framework adapters handle their own cleanup automatically:
 
 - **React** unmounts the portal, which triggers the normal React cleanup cycle (`useEffect` cleanup functions, etc.).
+- **Preact** renders `null` into the plugin's container, which triggers the normal Preact cleanup cycle (`useEffect` cleanup functions, etc.).
 - **Vue** destroys the Teleport, which runs `onUnmounted` hooks in your component.
 - **Solid** disposes of the Portal's reactive scope, running any `onCleanup` callbacks.
 - **Svelte** calls `unmount()` for the mounted component, running its cleanup lifecycle.
 
+React and Preact also implement `destroy` themselves, and call your own `destroy` if you provided one. When a plugin's pane closes, Preact unmounts that plugin's tree right away. React only queues the removal of the portal, so the tree unmounts in a later render and its cleanup may not have run yet when your `destroy` is called.
+
 You typically do **not** need to implement `destroy` unless your plugin has manual subscriptions, timers, WebSocket connections, or other resources that aren't tied to your framework's lifecycle. If all your cleanup is handled by framework hooks (like `useEffect` cleanup in React or `onCleanup` in Solid), the adapter takes care of it for you.
+
+## Config Updates After Mount
+
+The devtools shell reads most `config` options once, and then persists them in `localStorage`, so changing them after mount has no effect. The exceptions are the function-valued `customTrigger` and `openSourceUrl`, which are never persisted. The framework adapters forward both to the core with `setConfig` after mount, so changing or removing either one updates the mounted shell. Changing `plugins` also updates a mounted shell. To remove all plugins, pass an empty array: in the Vue and Solid adapters, setting `plugins` to `undefined` leaves the existing plugins mounted. `eventBusConfig` is read only when the core is created.
