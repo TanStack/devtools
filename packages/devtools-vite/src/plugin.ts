@@ -1,6 +1,3 @@
-import { devtoolsEventClient } from '@tanstack/devtools-client'
-import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
-import chalk from 'chalk'
 import {
   DEFAULT_EDITOR_CONFIG,
   TANSTACK_DEVTOOLS_PACKAGES,
@@ -21,14 +18,16 @@ import {
   stripEnhancedLogPrefix,
   wireRuntimeBridgeChannels,
 } from '@tanstack/devtools-bundler-core'
+import { devtoolsEventClient } from '@tanstack/devtools-client'
+import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
+import chalk from 'chalk'
+import type { ServerResponse } from 'node:http'
 import type {
   ConsoleLevel,
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
-import type { HttpServerLike } from '@tanstack/devtools-event-bus/server'
 
 export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
 export type TanStackDevtoolsViteConfig = TanStackDevtoolsConfig
@@ -60,6 +59,12 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
         return config.mode === 'development' && injectSourceConfig.enabled
       },
       transform: {
+        // Run before the transforms of plugins without `order: 'pre'`, also when
+        // devtools() is not first in the plugins array. A plugin that changes
+        // the code of one environment only would shift the lines and make the
+        // SSR and client locations differ, which breaks hydration. An earlier
+        // plugin whose transform also has `order: 'pre'` still runs first.
+        order: 'pre',
         filter: {
           id: {
             exclude: [/node_modules/, /\?raw/, /\/dist\//, /\/build\//],
@@ -123,16 +128,14 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             // When HTTPS is enabled, piggyback on Vite's server
             // so WebSocket/SSE connections share the same TLS certificate
             ...(isHttps && server.httpServer
-              ? { httpServer: server.httpServer as HttpServerLike }
+              ? { httpServer: server.httpServer }
               : {}),
           })
           // start() now handles EADDRINUSE and returns the actual port
           devtoolsPort = await bus.start()
           if ((server as any).environments) {
             const teardownBridge = wireRuntimeBridgeChannels(
-              server as unknown as Parameters<
-                typeof wireRuntimeBridgeChannels
-              >[0],
+              server,
               () => globalThis.__TANSTACK_EVENT_TARGET__,
             )
             server.httpServer?.on('close', teardownBridge)
@@ -535,7 +538,9 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             code.includes('StartClient') ||
             code.includes('hydrateRoot') ||
             code.includes('createRoot') ||
-            (code.includes('solid-js/web') && code.includes('render('))
+            // Solid 1 renders from `solid-js/web`, Solid 2 from `@solidjs/web`.
+            ((code.includes('solid-js/web') || code.includes('@solidjs/web')) &&
+              code.includes('render('))
 
           if (isRootEntry) {
             const viteServerUrl = `http://localhost:${port}`
@@ -581,9 +586,12 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           code.includes('__TANSTACK_DEVTOOLS_HOST__') ||
           code.includes('__TANSTACK_DEVTOOLS_PROTOCOL__')
         if (!hasPlaceholder) return
+        // Vite pre-bundles npm installs into chunks under `.vite/deps*`, whose
+        // ids no longer name the package.
         if (
           !id.includes('@tanstack/devtools') &&
-          !id.includes('@tanstack/event-bus')
+          !id.includes('@tanstack/event-bus') &&
+          !id.includes('/.vite/deps')
         )
           return
 

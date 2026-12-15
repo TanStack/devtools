@@ -4,7 +4,6 @@ import {
   exportToJson,
   generateSummaryReport,
 } from '../src/core/utils/export-audit.uitls'
-
 // types
 import type { A11yAuditResult } from '../src/core/types/types'
 
@@ -133,10 +132,7 @@ describe('export', () => {
 
     it('should escape quotes in content', () => {
       const result = createMockResult()
-      const firstIssue = result.issues[0]
-      if (firstIssue) {
-        firstIssue.message = 'Message with "quotes" inside'
-      }
+      result.issues[0]!.message = 'Message with "quotes" inside'
       const csv = exportToCsv(result)
 
       expect(csv).toContain('""quotes""')

@@ -35,10 +35,9 @@ export function createPreactPanel<
     useEffect(() => {
       if (devtools.current) return
       devtools.current = new CoreClass()
-
-      // The ref is already detached when the cleanup runs on unmount, so keep
-      // the element we mounted into around for the cleanup.
+      // Preact 11 clears the ref before this effect's cleanup runs.
       const el = devToolRef.current
+
       if (el) {
         devtools.current.mount(el, props)
       }

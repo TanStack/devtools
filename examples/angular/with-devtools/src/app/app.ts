@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core'
-import { createCounter } from './counter'
 import { injectDevtoolsPlugins } from '@tanstack/angular-devtools/provider'
+import { createCounter } from './counter'
 
 @Component({
   selector: 'app-root',

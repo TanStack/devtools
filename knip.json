@@ -1,24 +1,16 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "ignoreDependencies": ["@faker-js/faker"],
+  "ignoreDependencies": ["@faker-js/faker", "eslint-plugin-unused-imports"],
   "ignoreWorkspaces": ["examples/**", "e2e/**"],
-  "ignore": ["**/bin/intent.js"],
   "workspaces": {
     ".": {
       "entry": ["scripts/generate-docs.ts", "scripts/verify-links.ts"]
     },
     "packages/devtools-a11y": {
-      "ignoreDependencies": ["solid-js", "@angular/core"]
+      "ignoreDependencies": ["@angular/core"]
     },
-
     "packages/devtools-utils": {
-      "ignoreDependencies": [
-        "preact",
-        "react",
-        "solid-js",
-        "svelte",
-        "@types/react"
-      ],
+      "ignoreDependencies": ["react", "svelte", "@types/react", "vue"],
       "entry": [
         "**/vite.config.solid.ts",
         "**/src/solid/**",
@@ -31,12 +23,6 @@
         "**/vite.config.svelte.ts",
         "**/src/svelte/**"
       ]
-    },
-    "packages/devtools-ui": {
-      "entry": ["**/tests/**/*.ts"]
-    },
-    "packages/solid-devtools": {
-      "ignore": ["**/core.tsx"]
     },
     "packages/angular-devtools": {
       "ignoreDependencies": ["tslib"],

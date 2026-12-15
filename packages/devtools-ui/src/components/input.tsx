@@ -1,7 +1,9 @@
-import { createSignal, createUniqueId } from 'solid-js'
-import { createStyles } from '../styles/use-styles'
+import clsx from 'clsx'
+import { createEffect, createSignal, createUniqueId } from 'solid-js'
+import { createStyles, css } from '../styles/use-styles'
 
 interface InputProps {
+  compact?: boolean
   label?: string
   type?: 'text' | 'number' | 'password' | 'email'
   value?: string
@@ -12,18 +14,41 @@ interface InputProps {
 
 export function Input(props: InputProps) {
   const styles = createStyles()
-  const [val, setVal] = createSignal(props.value || '')
+  let input!: HTMLInputElement
+  // Recheck the DOM even when the caller normalizes an edit to the same value.
+  const [edit, setEdit] = createSignal(0)
+  createEffect(
+    () => ({ value: props.value, edit: edit() }),
+    ({ value }) => {
+      if (value !== undefined && input.value !== value) input.value = value
+    },
+  )
   const id = createUniqueId()
   const descriptionId = `${id}-description`
 
   const handleChange = (e: Event) => {
     const value = (e.target as HTMLInputElement).value
-    setVal((prev) => (prev !== value ? value : prev))
+    setEdit((n) => n + 1)
     props.onChange?.(value)
   }
 
   return (
-    <div class={styles().inputContainer}>
+    <div
+      class={clsx(
+        styles().inputContainer,
+        props.compact &&
+          css`
+            && {
+              width: auto;
+              min-width: 0;
+              max-width: 100%;
+            }
+            & input {
+              padding-block: 2px;
+            }
+          `,
+      )}
+    >
       <div class={styles().inputWrapper}>
         {props.label && (
           <label for={id} class={styles().inputLabel}>
@@ -41,7 +66,7 @@ export function Input(props: InputProps) {
           aria-describedby={props.description ? descriptionId : undefined}
           type={props.type || 'text'}
           class={styles().input}
-          value={val()}
+          ref={input}
           placeholder={props.placeholder}
           onInput={handleChange}
         />

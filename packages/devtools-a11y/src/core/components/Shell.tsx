@@ -1,10 +1,10 @@
-/** @jsxImportSource solid-js */
+/** @jsxImportSource @solidjs/web */
 
-import { Match, Show, Switch, createMemo, createSignal } from 'solid-js'
 import { Button, Header, MainPanel } from '@tanstack/devtools-ui'
+import { Match, Show, Switch, createMemo, createSignal } from 'solid-js'
 import { createAllyContext } from '../contexts/allyContext'
-import { RULE_SET_LABELS, SEVERITY_LABELS } from '../utils/ui.utils'
 import { createStyles } from '../styles/styles'
+import { RULE_SET_LABELS, SEVERITY_LABELS } from '../utils/ui.utils'
 import { A11yIssueList } from './IssueList'
 import { A11ySettingsOverlay } from './Settings'
 
@@ -81,7 +81,11 @@ export function Shell() {
             <Button
               data-tsd-selected={showOverlayState() ? 'true' : undefined}
               variant={showOverlayState() ? 'success' : 'warning'}
-              onClick={() => setConfig('showOverlays', !config.showOverlays)}
+              onClick={() =>
+                setConfig((c) => {
+                  c.showOverlays = !c.showOverlays
+                })
+              }
             >
               {showOverlayState() ? 'Hide' : 'Show'} Overlays
             </Button>

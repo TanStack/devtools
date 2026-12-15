@@ -5,10 +5,10 @@ import { ClientEventBus } from '../src/client/client'
 vi.stubGlobal(
   'BroadcastChannel',
   class {
-    postMessage = vi.fn()
-    addEventListener = vi.fn()
-    removeEventListener = vi.fn()
-    close = vi.fn()
+    postMessage = vi.fn<BroadcastChannel['postMessage']>()
+    addEventListener = vi.fn<BroadcastChannel['addEventListener']>()
+    removeEventListener = vi.fn<BroadcastChannel['removeEventListener']>()
+    close = vi.fn<BroadcastChannel['close']>()
     onmessage: any = null
   },
 )
@@ -26,8 +26,8 @@ function createMockWebSocketClass() {
     onmessage: any = null
     onclose: any = null
     onerror: any = null
-    send = vi.fn()
-    close = vi.fn()
+    send = vi.fn<WebSocket['send']>()
+    close = vi.fn<WebSocket['close']>()
     constructor(url: string) {
       this.url = url
       mockWebSocketInstances.push(this)
@@ -40,7 +40,7 @@ function createMockEventSourceClass() {
   return class MockEventSource {
     url: string
     onmessage: any = null
-    close = vi.fn()
+    close = vi.fn<EventSource['close']>()
     constructor(url: string) {
       this.url = url
       mockEventSourceInstances.push(this)
@@ -60,8 +60,8 @@ function createConnectingWebSocketClass() {
     onmessage: any = null
     onclose: any = null
     onerror: any = null
-    send = vi.fn()
-    close = vi.fn()
+    send = vi.fn<WebSocket['send']>()
+    close = vi.fn<WebSocket['close']>()
     constructor(url: string) {
       this.url = url
       mockWebSocketInstances.push(this)
@@ -97,8 +97,8 @@ describe('ClientEventBus', () => {
       const bus = new ClientEventBus()
       bus.start()
       // Default does not connect to server bus, so no WS/SSE created
-      expect(mockWebSocketInstances.length).toBe(0)
-      expect(mockEventSourceInstances.length).toBe(0)
+      expect(mockWebSocketInstances).toHaveLength(0)
+      expect(mockEventSourceInstances).toHaveLength(0)
       bus.stop()
     })
 
@@ -141,7 +141,7 @@ describe('ClientEventBus', () => {
       })
       bus.start()
 
-      expect(mockWebSocketInstances.length).toBe(1)
+      expect(mockWebSocketInstances).toHaveLength(1)
       expect(mockWebSocketInstances[0].url).toBe(
         'ws://localhost:4206/__devtools/ws',
       )
@@ -157,7 +157,7 @@ describe('ClientEventBus', () => {
       })
       bus.start()
 
-      expect(mockWebSocketInstances.length).toBe(1)
+      expect(mockWebSocketInstances).toHaveLength(1)
       expect(mockWebSocketInstances[0].url).toBe(
         'wss://localhost:4206/__devtools/ws',
       )
@@ -208,7 +208,7 @@ describe('ClientEventBus', () => {
       })
       bus.start()
 
-      expect(mockEventSourceInstances.length).toBe(1)
+      expect(mockEventSourceInstances).toHaveLength(1)
       expect(mockEventSourceInstances[0].url).toBe(
         'http://localhost:4206/__devtools/sse',
       )
@@ -226,7 +226,7 @@ describe('ClientEventBus', () => {
       })
       bus.start()
 
-      expect(mockEventSourceInstances.length).toBe(1)
+      expect(mockEventSourceInstances).toHaveLength(1)
       expect(mockEventSourceInstances[0].url).toBe(
         'https://localhost:4206/__devtools/sse',
       )
@@ -392,7 +392,7 @@ describe('ClientEventBus', () => {
     it('should emit events to a subscribed listener', () => {
       const bus = new ClientEventBus()
       bus.start()
-      const handler = vi.fn()
+      const handler = vi.fn<(event: Event) => void>()
       window.addEventListener('test:event', handler)
 
       window.dispatchEvent(
@@ -403,7 +403,12 @@ describe('ClientEventBus', () => {
           },
         }),
       )
-      expect(handler).toHaveBeenCalled()
+      expect(handler).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'test:event',
+          detail: { type: 'test:event', payload: { foo: 'bar' } },
+        }),
+      )
       window.removeEventListener('test:event', handler)
       bus.stop()
     })
@@ -411,7 +416,7 @@ describe('ClientEventBus', () => {
     it('should emit events to global listeners', () => {
       const bus = new ClientEventBus()
       bus.start()
-      const handler = vi.fn()
+      const handler = vi.fn<(event: Event) => void>()
       window.addEventListener('tanstack-devtools-global', handler)
 
       window.dispatchEvent(
@@ -422,7 +427,12 @@ describe('ClientEventBus', () => {
           },
         }),
       )
-      expect(handler).toHaveBeenCalled()
+      expect(handler).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'tanstack-devtools-global',
+          detail: { type: 'test:event', payload: { foo: 'bar' } },
+        }),
+      )
       window.removeEventListener('tanstack-devtools-global', handler)
       bus.stop()
     })
@@ -456,13 +466,19 @@ describe('ClientEventBus', () => {
       const bus = new ClientEventBus()
       bus.start()
 
-      const handler = vi.fn()
+      const handler = vi.fn<(event: Event) => void>()
       window.addEventListener('test:cleanup', handler)
 
       bus.stop()
 
       // After stop, dispatching should not trigger the bus dispatcher
       // (but the direct listener on window still works)
+      window.dispatchEvent(
+        new CustomEvent('tanstack-dispatch-event', {
+          detail: { type: 'test:cleanup', payload: {} },
+        }),
+      )
+      expect(handler).not.toHaveBeenCalled()
       window.removeEventListener('test:cleanup', handler)
     })
 
@@ -470,10 +486,10 @@ describe('ClientEventBus', () => {
       const bus = new ClientEventBus({ connectToServerBus: true })
       bus.start()
 
-      expect(mockWebSocketInstances.length).toBe(1)
+      expect(mockWebSocketInstances).toHaveLength(1)
       bus.stop()
 
-      expect(mockWebSocketInstances[0].close).toHaveBeenCalled()
+      expect(mockWebSocketInstances[0].close).toHaveBeenCalledWith()
     })
 
     it('should close EventSource on stop', () => {
@@ -482,10 +498,10 @@ describe('ClientEventBus', () => {
       const bus = new ClientEventBus({ connectToServerBus: true })
       bus.start()
 
-      expect(mockEventSourceInstances.length).toBe(1)
+      expect(mockEventSourceInstances).toHaveLength(1)
       bus.stop()
 
-      expect(mockEventSourceInstances[0].close).toHaveBeenCalled()
+      expect(mockEventSourceInstances[0].close).toHaveBeenCalledWith()
     })
   })
 })

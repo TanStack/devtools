@@ -1,10 +1,10 @@
 import { createMemo } from 'solid-js'
 import { createDevtoolsState } from '../context/use-devtools-context'
-import { tabs } from '../tabs'
 import { createStyles } from '../styles/use-styles'
+import { tabs } from '../tabs'
 import { PluginMarketplace } from '../tabs/plugin-marketplace'
 import { PluginWorkspace } from './plugin-workspace'
-import type { JSX } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 
 export const TabContent = (props: {
   isOpen: boolean

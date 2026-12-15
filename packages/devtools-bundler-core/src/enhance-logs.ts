@@ -1,9 +1,9 @@
 import chalk from 'chalk'
 import MagicString from 'magic-string'
 import { parseSync } from 'oxc-parser'
+import { walk } from './ast-utils'
 import { normalizePath } from './normalize-path'
 import { createLocMapper } from './offset-to-loc'
-import { walk } from './ast-utils'
 
 function escapeForStringLiteral(str: string): string {
   return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')
