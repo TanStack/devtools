@@ -100,7 +100,7 @@ function expectRegistered(
 ) {
   const call = calls[index]
   expect(call?.tool.name).toBe(name)
-  expect(call?.tool.annotations).toEqual({ debugging: true })
+  expect(call?.tool.annotations).toStrictEqual({ debugging: true })
   expect(call?.signal).toBeInstanceOf(AbortSignal)
 }
 
@@ -114,21 +114,21 @@ async function flushPromises() {
   await Promise.resolve()
 }
 
-beforeEach(() => {
-  consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-  clearModelContext()
-})
-
-afterEach(() => {
-  for (const stop of stops) {
-    stop()
-  }
-  stops.length = 0
-  consoleError.mockRestore()
-  clearModelContext()
-})
-
 describe('registerDevtoolsTools', () => {
+  beforeEach(() => {
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    clearModelContext()
+  })
+
+  afterEach(() => {
+    for (const stop of stops) {
+      stop()
+    }
+    stops.length = 0
+    consoleError.mockRestore()
+    clearModelContext()
+  })
+
   it('returns a cleanup without logging when modelContext is missing', () => {
     const watched = installDocumentContext()
     register({
@@ -186,7 +186,7 @@ describe('registerDevtoolsTools', () => {
       ],
     })
 
-    expect(documentContext.calls).toEqual([
+    expect(documentContext.calls).toStrictEqual([
       {
         tool: {
           name: 'tanstack.query.main.getQueryCache',
@@ -213,7 +213,7 @@ describe('registerDevtoolsTools', () => {
     registeredExecute?.({ queryHash: 'def' }, { signal: invoke.signal })
     expect(receivedSignals[1]).toBe(invoke.signal)
     expect(documentContext.calls[0]?.tool.inputSchema).toBe(inputSchema)
-    expect(navigatorContext.calls).toEqual([])
+    expect(navigatorContext.calls).toStrictEqual([])
   })
 
   it('uses navigator.modelContext when document.modelContext.registerTool is missing', () => {
@@ -296,7 +296,7 @@ describe('registerDevtoolsTools', () => {
     })
 
     expect(firstSignal.aborted).toBe(true)
-    expect(watched.calls).toEqual([])
+    expect(watched.calls).toStrictEqual([])
   })
 
   it('logs once and keeps the previous registration when pluginId is illegal', () => {
@@ -318,7 +318,7 @@ describe('registerDevtoolsTools', () => {
     expect(consoleError).toHaveBeenCalledWith(
       'Devtools WebMCP skipped registration. pluginId "tanstack query" is not legal. Use letters, digits, "_", "-", and ".".',
     )
-    expect(watched.calls).toEqual([])
+    expect(watched.calls).toStrictEqual([])
     expect(firstSignal.aborted).toBe(false)
     stop()
     expect(firstSignal.aborted).toBe(false)
@@ -387,10 +387,7 @@ describe('registerDevtoolsTools', () => {
     })
     stop()
     expect(rejectRegistration).toBeTypeOf('function')
-    if (rejectRegistration === undefined) {
-      throw new Error('registerTool did not return a promise')
-    }
-    rejectRegistration(new Error('aborted'))
+    rejectRegistration!(new Error('aborted'))
     await flushPromises()
 
     expect(watched.calls).toHaveLength(1)
@@ -463,10 +460,10 @@ describe('registerDevtoolsTools', () => {
 
     expect(consoleError).toHaveBeenCalledTimes(1)
     const logged = consoleError.mock.calls[0]?.[0]
-    expect(logged).toEqual(
+    expect(logged).toStrictEqual(
       expect.stringContaining('The full name is longer than 128 characters.'),
     )
-    expect(logged).toEqual(expect.stringContaining(longName))
+    expect(logged).toStrictEqual(expect.stringContaining(longName))
     expect(watched.calls).toHaveLength(1)
     expectRegistered(watched.calls, 0, 'tanstack.query.long.getQueryCache')
   })
@@ -492,7 +489,7 @@ describe('registerDevtoolsTools', () => {
     expect(consoleError).toHaveBeenCalledWith(
       'Devtools WebMCP skipped registration. instanceId "bad id" is not legal. Use letters, digits, "_", "-", and ".".',
     )
-    expect(watched.calls).toEqual([])
+    expect(watched.calls).toStrictEqual([])
     expect(firstSignal.aborted).toBe(false)
     stop()
     expect(firstSignal.aborted).toBe(false)

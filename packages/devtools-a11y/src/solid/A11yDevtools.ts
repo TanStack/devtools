@@ -1,6 +1,5 @@
 import { createSolidPanel } from '@tanstack/devtools-utils/solid'
 import { A11yDevtoolsCore } from '../core'
-
 import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/solid'
 
 const [A11yDevtoolsPanel, A11yDevtoolsPanelNoOp] =

@@ -1,3 +1,5 @@
+import { Portal } from '@solidjs/web'
+import { PackageIcon, X } from '@tanstack/devtools-ui/icons'
 import {
   For,
   Show,
@@ -6,18 +8,15 @@ import {
   createSignal,
   flush,
   onCleanup,
+  untrack,
 } from 'solid-js'
-import { Portal } from '@solidjs/web'
-import { PackageIcon, X } from '@tanstack/devtools-ui/icons'
-import { createSortable } from '../utils/create-sortable'
+import { PLUGIN_CONTAINER_ID } from '../constants'
 import {
   createPlugins,
   createStripDrag,
   createTheme,
 } from '../context/use-devtools-context'
 import { createStyles } from '../styles/use-styles'
-import { PLUGIN_CONTAINER_ID } from '../constants'
-import { TANSTACK_DEVTOOLS } from '../utils/storage'
 import {
   MAX_ACTIVE_PLUGINS,
   MIN_PANE_SIZE,
@@ -26,6 +25,7 @@ import {
   PLUGIN_GROUP_TAB_HEIGHT,
   PLUGIN_SPLITTER_SIZE,
 } from '../utils/constants'
+import { createSortable } from '../utils/create-sortable'
 import {
   activateTab,
   allGroups,
@@ -44,6 +44,7 @@ import {
   stackInto,
   zoneAt,
 } from '../utils/layout-tree'
+import { TANSTACK_DEVTOOLS } from '../utils/storage'
 import type { DropZone, Rect, SplitterHandle } from '../utils/layout-tree'
 
 type Box = { w: number; h: number }
@@ -427,6 +428,9 @@ export const PluginWorkspace = (props: {
 
   const commitDrop = (target: DropTarget, tabId: string) => {
     if (target === null) return
+    // A gesture can outlive its plugin: one removed from `plugins` mid-drag must
+    // not be dropped back into the layout as an empty pane.
+    if (pluginById(tabId) === undefined) return
     // Nothing is open, so the pane simply becomes the only one and fills the
     // workspace. Without this the drop resolved to no group and did nothing.
     if (target.groupId === null) {
@@ -803,8 +807,19 @@ export const PluginWorkspace = (props: {
             // the plugin actually closing. Solid runs cleanup before detaching
             // the node, so the plugin can still tidy its own DOM, and `For` is
             // keyed by id so reordering never triggers it.
+            //
+            // Keep the last plugin seen for this id: when a plugin is removed
+            // from `plugins`, the list has already changed by the time the pane
+            // is cleaned up, and it still has to be destroyed.
+            let lastPlugin = untrack(() => pluginById(pluginId))
+            createEffect(
+              () => pluginById(pluginId),
+              (plugin) => {
+                if (plugin) lastPlugin = plugin
+              },
+            )
             onCleanup(() => {
-              pluginById(pluginId)?.destroy?.(pluginId)
+              lastPlugin?.destroy?.(pluginId)
               setPluginRefs((previous) => {
                 const next = new Map(previous)
                 next.delete(pluginId)

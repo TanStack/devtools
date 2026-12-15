@@ -7,7 +7,7 @@
   "include": [
     "src",
     "tsup.config.ts",
-    "eslint.config.js",
+    "oxlint.config.ts",
     "vite.config.ts",
     "vite.config.preact.ts",
     "vite.config.vue.ts",

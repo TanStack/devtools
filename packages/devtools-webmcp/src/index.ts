@@ -1,5 +1,5 @@
-import { registerDevtoolsTools as registerDevtoolsToolsImpl } from './register'
 import { registerDevtoolsTools as registerDevtoolsToolsNoOp } from './noop'
+import { registerDevtoolsTools as registerDevtoolsToolsImpl } from './register'
 
 /**
  * Register WebMCP tools for one plugin on the page.

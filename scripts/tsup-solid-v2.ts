@@ -1,9 +1,10 @@
 // @ts-nocheck - untyped babel imports for the custom Solid 2 build plugin
-import { parse } from 'node:path'
+
 import { readFile } from 'node:fs/promises'
+import { parse } from 'node:path'
 import { transformAsync } from '@babel/core'
-import solid from '@solidjs/babel-plugin'
 import ts from '@babel/preset-typescript'
+import solid from '@solidjs/babel-plugin'
 import type { Options } from 'tsup'
 
 type Plugin = NonNullable<Options['esbuildPlugins']>[number]

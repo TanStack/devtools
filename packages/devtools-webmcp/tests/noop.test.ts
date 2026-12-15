@@ -43,7 +43,7 @@ describe('registerDevtoolsTools', () => {
       expect(() => {
         stop()
       }).not.toThrow()
-      expect(calls).toEqual([])
+      expect(calls).toStrictEqual([])
     } finally {
       delete document.modelContext
     }

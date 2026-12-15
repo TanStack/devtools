@@ -1,11 +1,10 @@
 /** @jsxImportSource @solidjs/web */
 
-import { For, Show, createMemo, createSignal } from 'solid-js'
 import { Button, Input, Select } from '@tanstack/devtools-ui'
-import { getAvailableRules } from '../utils/ally-audit.utils'
+import { For, Show, createMemo, createSignal } from 'solid-js'
 import { createAllyContext } from '../contexts/allyContext'
 import { CATEGORIES, CATEGORY_LABELS, createStyles } from '../styles/styles'
-
+import { getAvailableRules } from '../utils/ally-audit.utils'
 // types
 import type {
   RuleCategory,

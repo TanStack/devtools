@@ -7,10 +7,9 @@ import {
   createSolidPlugin,
   createSolidPanel,
 } from '@tanstack/devtools-utils/solid'
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/solid'
-
 // For class-based lazy loading (separate subpath)
 import { constructCoreClass } from '@tanstack/devtools-utils/solid/class'
+import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/solid'
 ```
 
 ## DevtoolsPanelProps
@@ -57,6 +56,7 @@ A `readonly [Plugin, NoOpPlugin]` tuple:
 ```tsx
 // packages/devtools-utils/src/solid/plugin.tsx
 /** @jsxImportSource @solidjs/web */
+
 import type { JSX } from '@solidjs/web'
 import type { DevtoolsPanelProps } from './panel'
 
@@ -158,6 +158,7 @@ Where `ClassType` is `ReturnType<typeof constructCoreClass>[0]` -- a class with 
 ```tsx
 // packages/devtools-utils/src/solid/panel.tsx
 /** @jsxImportSource @solidjs/web */
+
 import { onSettled } from 'solid-js'
 import type { ClassType } from './class'
 

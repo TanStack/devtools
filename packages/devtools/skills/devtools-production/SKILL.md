@@ -201,11 +201,9 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 export default function Devtools() {
   return (
     <TanStackDevtools
-      plugins={
-        [
-          // your plugins
-        ]
-      }
+      plugins={[
+        // your plugins
+      ]}
     />
   )
 }

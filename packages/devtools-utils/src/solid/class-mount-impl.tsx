@@ -1,11 +1,10 @@
 /** @jsxImportSource @solidjs/web - we use Solid.js as JSX here */
 
-import { Show, createComponent, createSignal } from 'solid-js'
 import { Portal, render } from '@solidjs/web'
-
-import type { Component } from 'solid-js'
+import { Show, createComponent, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
+import type { Component } from 'solid-js'
 
 export function __mountComponent(
   el: HTMLElement,

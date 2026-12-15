@@ -1,5 +1,5 @@
-import { For, Show } from 'solid-js'
 import { ChevronDownIcon } from '@tanstack/devtools-ui'
+import { For, Show } from 'solid-js'
 import { createStyles } from '../../styles/use-styles'
 import { PluginCardComponent } from './plugin-card'
 import type { Accessor } from 'solid-js'

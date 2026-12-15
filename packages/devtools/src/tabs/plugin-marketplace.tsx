@@ -1,16 +1,16 @@
-import { For, Show, createSignal, flush, onSettled } from 'solid-js'
 import { devtoolsEventClient } from '@tanstack/devtools-client'
+import { For, Show, createSignal, flush, onSettled } from 'solid-js'
 import { createPlugins } from '../context/use-devtools-context'
 import { createStyles } from '../styles/use-styles'
-import { PluginSectionComponent } from './marketplace/plugin-section'
-import { SettingsPanel } from './marketplace/settings-panel'
 import { MarketplaceHeader } from './marketplace/marketplace-header'
-import { FRAMEWORKS } from './marketplace/types'
+import { PluginSectionComponent } from './marketplace/plugin-section'
 import {
   buildPluginCards,
   detectFramework,
   groupIntoSections,
 } from './marketplace/plugin-utils'
+import { SettingsPanel } from './marketplace/settings-panel'
+import { FRAMEWORKS } from './marketplace/types'
 import type { PackageJson } from '@tanstack/devtools-client'
 import type { PluginCard, PluginSection } from './marketplace/types'
 
