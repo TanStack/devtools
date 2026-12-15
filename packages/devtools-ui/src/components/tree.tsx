@@ -19,9 +19,19 @@ import {
 import { CopyButton } from './copy-button'
 import type { JSX } from '@solidjs/web'
 import type { CollapsiblePaths } from '../utils/deep-keys'
-import type { Entry, TreeNode, TreePath } from '../utils/tree-entries'
+import type {
+  Entry,
+  TreeEntries,
+  TreeNode,
+  TreePath,
+} from '../utils/tree-entries'
 
 export type { TreeNode, TreePath }
+
+type SearchRows = WeakMap<
+  Entry,
+  () => { rows: Array<Entry>; data: TreeEntries }
+>
 
 type Action = 'edit' | 'delete' | 'clear' | 'bulk'
 type Options = {
@@ -69,32 +79,66 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
     const owner = getOwner()
     const size = pageSize(props)
     const format = props.config?.dateFormat
-    const matches = new WeakMap<Entry, () => Array<Entry>>()
+    const matches: SearchRows = new WeakMap()
     const changed = new Set<() => void>()
     const misses = new WeakSet<object>()
     function frame(node: Entry) {
-      const data = read(node, size)
+      const data = read(node, size, true)
       const rows: Array<Entry> = []
       const [entries, setEntries] = createSignal(rows)
-      if (data?.count) matches.set(node, entries)
-      return {
+      const result = {
         node,
+        data,
         rows,
         publish: () => setEntries([...rows]),
         children: data?.children()[Symbol.iterator](),
-        remaining: data?.count ?? 0,
-        pending: Boolean(data?.failed || data?.more),
+        index: 0,
+        remaining: data?.step ? Infinity : (data?.count ?? 0),
         included: false,
         cyclic: node.ancestors.some((a) => a === node.value),
       }
+      function showMore() {
+        if (result.remaining || !data?.more) return
+        data.more()
+        result.remaining = Infinity
+        result.included = false
+        // Search this page first, then continue the previous branch.
+        paused.push({ stack, visibleDepth, reveal })
+        stack = [result]
+        visibleDepth = 0
+        reveal = false
+        resume()
+      }
+      if (data)
+        matches.set(node, () => ({
+          rows: entries(),
+          data: {
+            ...data,
+            more: !result.remaining && data.more ? showMore : undefined,
+          },
+        }))
+      return result
     }
-    const stack = [frame(root())]
+    type Frame = ReturnType<typeof frame>
+    const paused: Array<{
+      stack: Array<Frame>
+      visibleDepth: number
+      reveal: boolean
+    }> = []
+    let stack = [frame(root())]
     let visibleDepth = 0
     let reveal = false
     function advance() {
       let budget = 200
       let rowsLeft = 200
-      while (stack.length) {
+      while (stack.length || paused.length) {
+        if (!stack.length) {
+          const previous = paused.pop()!
+          stack = previous.stack
+          visibleDepth = previous.visibleDepth
+          reveal = previous.reveal
+          continue
+        }
         // A match can have ancestors from earlier batches. Limit new rows too.
         while (reveal && visibleDepth < stack.length - 1) {
           if (!rowsLeft--) return true
@@ -114,6 +158,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
             stack[stack.length - 1]!.cyclic = true
           // Only reuse a complete miss. Cycles and filters can depend on the path.
           if (
+            stack.length &&
             !filter &&
             !parent.cyclic &&
             !parent.included &&
@@ -124,13 +169,18 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
           continue
         }
         if (!budget--) return true
-        const next = parent.children!.next()
-        if (next.done) {
+        const data = parent.data!
+        const node = data.step
+          ? data.step(parent.index)
+          : (parent.children!.next().value as Entry | undefined)
+        if (data.step) changed.add(parent.publish)
+        if (!node) {
+          reveal = Boolean(data.failed || data.more)
           parent.remaining = 0
           continue
         }
         parent.remaining--
-        const node = next.value
+        parent.index++
         const hit =
           (!filter || filter(node)) &&
           (!term ||
@@ -145,7 +195,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
           continue
         const child = frame(node)
         stack.push(child)
-        reveal = Boolean(hit || child.pending)
+        reveal = Boolean(hit)
       }
       return false
     }
@@ -207,21 +257,30 @@ function highlight(text: string, query: string) {
     }
   }
   let start = 0
+  let markStart = 0
   while (index !== -1) {
     const last = index + term.length - 1
     const from = offsets[index] ?? index
     const end = (offsets[last] ?? last) + 1
-    parts.push(text.slice(start, from), <mark>{text.slice(from, end)}</mark>)
+    if (from >= start) {
+      if (start) parts.push(<mark>{text.slice(markStart, start)}</mark>)
+      parts.push(text.slice(start, from))
+      markStart = from
+    }
     start = end
     index = lower.indexOf(term, last + 1)
   }
-  return [...parts, text.slice(start)]
+  return [
+    ...parts,
+    <mark>{text.slice(markStart, start)}</mark>,
+    text.slice(start),
+  ]
 }
 
 function Row(props: {
   reportInvalid?: (delta: number) => void
   resume?: () => void
-  matches?: WeakMap<Entry, () => Array<Entry>>
+  matches?: SearchRows
   expansion: Map<string, boolean>
   node: Entry
   options: Options & { value: unknown }
@@ -245,13 +304,16 @@ function Row(props: {
   const tree = () => styles().tree
   const root = () => !props.node.path.length
   const size = () => pageSize(opts)
-  const data = createMemo(() => props.read(props.node, size()))
+  const result = createMemo(() => props.matches?.get(props.node)?.())
+  const data = createMemo(() =>
+    props.matches ? result()?.data : props.read(props.node, size()),
+  )
   const query = () => opts.search ?? ''
   const target = createMemo(() => props.node.value)
   const pathKey = createMemo(() => JSON.stringify(props.node.path))
   const entries = createMemo(() =>
     props.matches
-      ? (props.matches.get(props.node)?.() ?? [])
+      ? (result()?.rows ?? [])
       : Array.from(data()?.children() ?? []),
   )
   // Use only entries the tree has read. Check the full value on click.
@@ -567,13 +629,14 @@ function Actions(props: {
     setDraft(undefined)
     if (button?.isConnected) button.focus()
   }
-  function isCurrent({ node, initial }: Draft) {
+  function isCurrent({ node, initial }: Draft, active: () => boolean) {
     let value = opts.value
+    if (!active()) return false
     if (node.path.length && value !== node.ancestors[0]) return false
     for (const [index, key] of node.path.entries()) {
       if (typeof value !== 'object' || value === null) return false
       const property = treeProperty(value, key)
-      if (!property) return false
+      if (!active() || !property) return false
       value = property.value
       // A different parent can have the same field value.
       if (index + 1 < node.path.length && value !== node.ancestors[index + 1])
@@ -593,7 +656,11 @@ function Actions(props: {
     }
   }
   function save(current: Draft, input: string) {
-    if (!isCurrent(current)) {
+    const version = revision
+    const active = () => revision === version && draft() === current
+    const valid = isCurrent(current, active)
+    if (!active()) return
+    if (!valid) {
       closeDraft()
       return
     }
@@ -612,16 +679,15 @@ function Actions(props: {
       setInvalid(true)
       return
     }
-    const version = revision
     const path = [...current.node.path]
-    if (allowed(current.bulk ? 'bulk' : 'edit')) {
+    if (allowed(current.bulk ? 'bulk' : 'edit') && active()) {
       const callback = current.bulk ? opts.onBulkEdit : opts.onEdit
-      if (revision !== version || draft() !== current) return
+      if (!active()) return
       try {
-        if (!isCurrent(current)) return
+        if (!isCurrent(current, active) || !active()) return
         callback?.(path, next)
       } finally {
-        if (revision === version) closeDraft(current.button)
+        if (active()) closeDraft(current.button)
       }
     }
   }

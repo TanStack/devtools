@@ -1,6 +1,6 @@
 import { Match, Switch, createSignal, onCleanup } from 'solid-js'
 import { createStyles } from '../styles/use-styles'
-import { treeProperty } from '../utils/tree-entries'
+import { hasCustomIterator, treeProperty } from '../utils/tree-entries'
 import { CopiedCopier, Copier, ErrorCopier } from './icons'
 import { createTheme } from './theme'
 
@@ -30,8 +30,7 @@ function serializeTree(value: unknown) {
       ])
     else if (item instanceof Set)
       result = Array.from(Set.prototype.values.call(item)).map(snapshot)
-    // Even checking whether an iterator getter returns a method can run user code.
-    else if (Symbol.iterator in item || Symbol.asyncIterator in item)
+    else if (hasCustomIterator(item))
       throw new TypeError('Cannot copy an iterable')
     else
       result = Object.fromEntries(

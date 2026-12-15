@@ -100,6 +100,70 @@ describe('JsonTree edits', () => {
     },
   )
 
+  it.each(['Edit', 'Bulk edit'])(
+    'honors cancellation during the first %s read',
+    (action) => {
+      const save = vi.fn<() => void>()
+      let cancel = false
+      const value = new Proxy(
+        { age: 1 },
+        {
+          get(target, key) {
+            if (key === 'age' && cancel) {
+              cancel = false
+              button('Cancel').click()
+            }
+            return Reflect.get(target, key)
+          },
+        },
+      )
+      mount(() => <JsonTree value={value} onEdit={save} onBulkEdit={save} />)
+      start('2', action)
+      cancel = true
+      button('Save').click()
+      expect(cancel).toBe(false)
+      expect(save).not.toHaveBeenCalled()
+      expect(container.querySelector('textarea')).toBeNull()
+    },
+  )
+
+  it.each(['Edit', 'Bulk edit'])(
+    'honors cancellation during the final %s read',
+    (action) => {
+      const save = vi.fn<() => void>()
+      let submitting = false
+      let cancelOnRead = false
+      const value = new Proxy(
+        { age: 1 },
+        {
+          get(target, key) {
+            if (key === 'age' && cancelOnRead) {
+              cancelOnRead = false
+              button('Cancel').click()
+            }
+            return Reflect.get(target, key)
+          },
+        },
+      )
+      mount(() => (
+        <JsonTree
+          value={value}
+          onEdit={save}
+          onBulkEdit={save}
+          canEdit={() => {
+            cancelOnRead = submitting
+            return true
+          }}
+        />
+      ))
+      start('2', action)
+      submitting = true
+      button('Save').click()
+      expect(save).not.toHaveBeenCalled()
+      expect(container.querySelector('textarea')).toBeNull()
+    },
+  )
+
   it('saves once when the callback clicks Save again', () => {
     let calls = 0
     function save() {

@@ -25,18 +25,34 @@ type Cursor = {
   failed: boolean
   items: Array<unknown>
   done: boolean
+  borrowed: boolean
+  users: number
   limit: number
 }
-function hasMethod(value: object, key: PropertyKey) {
+function methodDescriptor(value: object, key: PropertyKey) {
   for (
     let current: object | null = value;
     current;
     current = Object.getPrototypeOf(current)
   ) {
     const descriptor = Object.getOwnPropertyDescriptor(current, key)
-    if (descriptor) return typeof descriptor.value === 'function'
+    if (descriptor) return descriptor
   }
-  return false
+  return undefined
+}
+
+function hasMethod(value: object, key: PropertyKey) {
+  return typeof methodDescriptor(value, key)?.value === 'function'
+}
+
+export function hasCustomIterator(value: object) {
+  return [Symbol.iterator, Symbol.asyncIterator].some((key) => {
+    const descriptor = methodDescriptor(value, key)
+    // A getter may supply an iterator. Checking its value would run user code.
+    return (
+      descriptor?.get !== undefined || typeof descriptor?.value === 'function'
+    )
+  })
 }
 
 function iterable(value: object): value is Iterable<unknown> {
@@ -91,21 +107,36 @@ export function editText(value: unknown) {
   }
 }
 
+export type TreeEntries = {
+  count: number
+  failed: boolean
+  list: boolean
+  editable: boolean
+  children: () => Iterable<Entry>
+  more?: () => void
+  step?: (index: number) => Entry | undefined
+}
+
 export function createReader() {
   const cursors = new WeakMap<object, Cursor>()
   const pending = new Set<Iterator<unknown>>()
-  onCleanup(() => {
-    for (const iterator of pending) {
-      try {
-        if (hasMethod(iterator, 'return')) iterator.return?.()
-      } catch {
-        // One failed close must not prevent the other iterators from closing.
-      }
+  function close(iterator: Iterator<unknown>) {
+    if (!pending.delete(iterator)) return
+    try {
+      if (hasMethod(iterator, 'return')) iterator.return?.()
+    } catch {
+      // One failed close must not prevent the other iterators from closing.
     }
-    pending.clear()
+  }
+  onCleanup(() => {
+    for (const iterator of pending) close(iterator)
   })
   const [revision, refresh] = createSignal(0)
-  return function read(node: Entry, size: number) {
+  return function read(
+    node: Entry,
+    size: number,
+    searching = false,
+  ): TreeEntries | undefined {
     const { value } = node
     if (
       !value ||
@@ -148,10 +179,8 @@ export function createReader() {
             false,
           )
     }
-    let failed = false
     let count: number
     let children: () => Iterable<Entry>
-    let more: (() => void) | undefined
     if (array) {
       count = value.length
       children = function* () {
@@ -203,7 +232,7 @@ export function createReader() {
         }
       }
     } else if (iterable(value)) {
-      revision()
+      if (!searching) revision()
       const batch = Number.isFinite(size) ? size : 50
       let cursor = cursors.get(value)
       if (!cursor) {
@@ -211,47 +240,76 @@ export function createReader() {
           failed: false,
           items: [],
           done: false,
+          borrowed: false,
+          users: 0,
           limit: batch,
         }
         cursors.set(value, cursor)
       }
       const current = cursor
-      if (!current.done) {
+      current.users++
+      onCleanup(() => {
+        if (--current.users) return
+        // Another row or search can claim this cursor in the same update.
+        queueMicrotask(() => {
+          if (current.users || cursors.get(value) !== current) return
+          if (current.borrowed) return
+          cursors.delete(value)
+          if (current.iterator) close(current.iterator)
+        })
+      })
+      const pull = () => {
         try {
           if (!current.iterator) {
             current.iterator = value[Symbol.iterator]()
-            if (!Object.is(current.iterator, value))
-              pending.add(current.iterator)
+            current.borrowed = Object.is(current.iterator, value)
+            if (!current.borrowed) pending.add(current.iterator)
           }
-          while (current.items.length <= current.limit) {
-            const next = current.iterator.next()
-            if (next.done) {
-              current.done = true
-              break
-            }
+          const next = current.iterator.next()
+          if (!next.done) {
             current.items.push(next.value)
+            return
           }
         } catch {
           current.failed = true
-          current.done = true
-        } finally {
-          if (current.done && current.iterator) {
-            pending.delete(current.iterator)
-            current.iterator = undefined
+        }
+        current.done = true
+        if (current.iterator) pending.delete(current.iterator)
+        current.iterator = undefined
+      }
+      let limit = current.limit
+      if (!searching) {
+        while (!current.done && current.items.length <= limit) pull()
+      }
+      return {
+        get count() {
+          return Math.min(current.items.length, limit)
+        },
+        get failed() {
+          return current.failed
+        },
+        list: true,
+        editable: false,
+        children: function* () {
+          for (let i = 0; i < Math.min(current.items.length, limit); i++)
+            yield entry(i, current.items[i], String(i), false)
+        },
+        // Each step consumes at most one read, including the page lookahead.
+        step(index: number) {
+          if (!current.done && index === current.items.length) pull()
+          if (index < limit && index < current.items.length)
+            return entry(index, current.items[index], String(index), false)
+          return undefined
+        },
+        get more() {
+          if (current.items.length <= limit) return
+          return () => {
+            limit += batch
+            current.limit = Math.max(current.limit, limit)
+            if (!searching) refresh((n) => n + 1)
           }
-        }
+        },
       }
-      failed = current.failed
-      count = Math.min(current.items.length, current.limit)
-      children = function* () {
-        for (let i = 0; i < count; i++)
-          yield entry(i, current.items[i], String(i), false)
-      }
-      if (current.items.length > current.limit)
-        more = () => {
-          current.limit += batch
-          refresh((n) => n + 1)
-        }
     } else {
       const keys = Object.keys(value)
       count = keys.length
@@ -262,8 +320,7 @@ export function createReader() {
     return {
       count,
       children,
-      failed,
-      more,
+      failed: false,
       list:
         array ||
         value instanceof Set ||

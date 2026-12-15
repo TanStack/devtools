@@ -216,4 +216,107 @@ describe('Tree search', () => {
     expect(host.textContent).toContain('itemX')
     expect(buttons()).toHaveLength(0)
   })
+
+  it('bounds large pages and resumes filtering at the next item', () => {
+    let reads = 0
+    const seen: Array<unknown> = []
+    function* items() {
+      for (let i = 0; i < 405; i++) {
+        reads++
+        yield 'item' + i
+      }
+    }
+    const value = items()
+    mount(() => (
+      <JsonTree
+        value={value}
+        pageSize={10000}
+        filter={({ value }) => {
+          seen.push(value)
+          return value === 'item0' || value === 'item404'
+        }}
+      />
+    ))
+    expect(reads).toBe(200)
+    expect(host.textContent).toContain('item0')
+    buttons()[0]!.click()
+    flush()
+    expect(reads).toBe(400)
+    buttons()[0]!.click()
+    flush()
+    expect(seen).toStrictEqual(
+      Array.from({ length: 405 }, (_, i) => 'item' + i),
+    )
+    expect(host.textContent).toContain('item404')
+    expect(buttons()).toHaveLength(0)
+  })
+
+  it('shares one read budget across nested iterators and their completion calls', () => {
+    let reads = 0
+    function chain(depth: number): Iterable<unknown> {
+      return {
+        [Symbol.iterator]() {
+          let done = false
+          return {
+            next() {
+              reads++
+              if (done) return { done: true, value: undefined }
+              done = true
+              return { done: false, value: depth ? chain(depth - 1) : 'end' }
+            },
+          }
+        },
+      }
+    }
+    const value = chain(200)
+    mount(() => <JsonTree value={value} search="missing" />)
+    expect(reads).toBe(200)
+    buttons()[0]!.click()
+    flush()
+    expect(reads).toBe(400)
+    buttons()[0]!.click()
+    flush()
+    expect(reads).toBe(402)
+    expect(buttons()).toHaveLength(0)
+  })
+
+  it('pages past a batch boundary without repeating the first filters', () => {
+    const seen: Array<unknown> = []
+    const value = Array.from({ length: 202 }, (_, i) => 'item' + i).values()
+    mount(() => (
+      <JsonTree
+        value={value}
+        pageSize={200}
+        filter={(node) => {
+          seen.push(node.key)
+          return node.key === 201
+        }}
+      />
+    ))
+    expect(buttons('Show more')).toHaveLength(0)
+    buttons()[0]!.click()
+    flush()
+    expect(buttons()).toHaveLength(0)
+    buttons('Show more')[0]!.click()
+    flush()
+    expect(host.textContent).toContain('item201')
+    expect(seen).toStrictEqual(Array.from({ length: 202 }, (_, i) => i))
+    expect(buttons('Show more')).toHaveLength(0)
+  })
+
+  it('keeps a paused sibling search when the user opens another page', () => {
+    const value = {
+      items: ['first', 'second', 'needle-page'].values(),
+      sibling: [...Array.from({ length: 405 }, () => 'skip'), 'needle-end'],
+    }
+    mount(() => <JsonTree value={value} pageSize={2} search="needle" />)
+    expect(buttons()).toHaveLength(1)
+    buttons('Show more')[0]!.click()
+    flush()
+    expect(host.textContent).toContain('needle-page')
+    buttons()[0]!.click()
+    flush()
+    expect(host.textContent).toContain('needle-end')
+    expect(buttons()).toHaveLength(0)
+  })
 })

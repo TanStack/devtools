@@ -1,5 +1,5 @@
 ﻿import { render } from '@solidjs/web'
-import { createStore, flush } from 'solid-js'
+import { createSignal, createStore, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CopyButton } from '../src/components/copy-button'
 import { ThemeContextProvider } from '../src/components/theme'
@@ -76,6 +76,14 @@ describe('JsonTree', () => {
     },
   )
 
+  it('merges highlights that overlap in the original text', () => {
+    const text = '\u0130\u0130\u0130'
+    mount(() => <JsonTree value={{ text }} search={'\u0307i'} />)
+    const marks = container.querySelectorAll('mark')
+    expect(marks).toHaveLength(1)
+    expect(marks[0]).toHaveTextContent(text)
+  })
+
   it('searches before paging and restores closed branches', () => {
     const [state, update] = createStore({ search: '' })
     mount(() => (
@@ -138,6 +146,42 @@ describe('JsonTree', () => {
     (collection) => {
       renderTree(new Proxy(collection, {}))
       expect(container.textContent).toContain('{}')
+    },
+  )
+
+  it.each(['', 'missing'])(
+    'retires replaced cursors after the last alias for query "%s"',
+    async (search) => {
+      const close = vi.fn<() => IteratorResult<number>>(() => ({
+        done: true,
+        value: undefined,
+      }))
+      const factory = vi.fn<() => Iterator<number>>(() => ({
+        next: () => ({ done: false as const, value: 1 }),
+        return: close,
+      }))
+      const child = { [Symbol.iterator]: factory }
+      const [value, setValue] = createSignal<unknown>(child)
+      mount(() => <JsonTree value={value()} pageSize={2} search={search} />)
+      setValue({ left: child, right: child })
+      flush()
+      await Promise.resolve()
+      setValue({ right: child })
+      flush()
+      await Promise.resolve()
+      expect(close).not.toHaveBeenCalled()
+      expect(factory).toHaveBeenCalledTimes(1)
+      setValue({ right: 1 })
+      flush()
+      await Promise.resolve()
+      expect(close).toHaveBeenCalledTimes(1)
+      setValue(child)
+      flush()
+      expect(factory).toHaveBeenCalledTimes(2)
+      setValue(null)
+      flush()
+      await Promise.resolve()
+      expect(close).toHaveBeenCalledTimes(2)
     },
   )
 
@@ -665,6 +709,30 @@ describe('JsonTree', () => {
       expect(copy).toHaveAttribute('data-copy-state', 'ErrorCopy')
     },
   )
+
+  it('copies plain records with disabled iterator methods', async () => {
+    const value = {
+      value: 42,
+      [Symbol.iterator]: undefined,
+      [Symbol.asyncIterator]: null,
+    }
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    mount(() => <CopyButton value={value} />)
+    const copy = container.querySelector('button')!
+    copy.click()
+    await Promise.resolve()
+    flush()
+    expect(writeText).toHaveBeenCalledWith(
+      JSON.stringify({ value: 42 }, null, 2),
+    )
+    expect(copy).toHaveAttribute('data-copy-state', 'SuccessCopy')
+  })
 
   it('rejects nested generators without consuming them', () => {
     function* items() {
