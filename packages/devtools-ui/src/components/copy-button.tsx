@@ -5,7 +5,7 @@ import { CopiedCopier, Copier, ErrorCopier } from './icons'
 import { createTheme } from './theme'
 
 // Copy data without invoking user-defined toJSON methods.
-export function serializeTree(value: unknown) {
+function serializeTree(value: unknown) {
   const ancestors = new Set<object>()
   function snapshot(item: unknown): unknown {
     if (typeof item === 'function')
