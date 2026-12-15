@@ -465,6 +465,9 @@ const stylesFactory = (theme: TanStackDevtoolsTheme) => {
         position: relative;
       `,
       expander: css`
+        background: transparent;
+        border: none;
+        padding: 0;
         position: absolute;
         cursor: pointer;
         left: -16px;
@@ -516,7 +519,7 @@ const stylesFactory = (theme: TanStackDevtoolsTheme) => {
         }
       `,
       valueCollapsed: css`
-        color: ${semantic.color.text.secondary};
+        color: ${semantic.color.syntax.comment};
       `,
       valueFunction: css`
         color: ${semantic.color.syntax.keyword};
@@ -552,15 +555,22 @@ const stylesFactory = (theme: TanStackDevtoolsTheme) => {
           background: ${semantic.color.syntax.selectionFill};
           color: ${semantic.color.syntax.selectionText};
         }
+
+        & [data-tsd-tree-action] {
+          color: ${semantic.color.text.primary};
+          background: transparent;
+          border: 1px solid ${semantic.color.border.decorative};
+          border-radius: ${semantic.radius.control};
+          font: inherit;
+          &:focus-visible {
+            outline: 2px solid ${semantic.color.border.focus};
+            outline-offset: 2px;
+          }
+        }
+        & button[data-tsd-tree-action] {
+          cursor: pointer;
+        }
         margin-left: ${isRoot ? '0' : semantic.space[4]};
-
-        &:not(:hover) .actions {
-          display: none;
-        }
-
-        &:hover .actions {
-          display: inline-flex;
-        }
       `,
     },
     header: {
