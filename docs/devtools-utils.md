@@ -227,9 +227,9 @@ The Vue factory has a different API from the JSX-based frameworks. It takes a `n
 **Signature:**
 
 ```ts
-function createVuePlugin<TComponentProps extends Record<string, any>>(
+function createVuePlugin<TComponent extends Component>(
   name: string,
-  component: DefineComponent<TComponentProps, {}, unknown>,
+  component: TComponent,
 ): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -247,7 +247,7 @@ The returned functions differ from the JSX-based variants:
 - **`Plugin(props)`** -- returns `{ name, component, props }` where `component` is your Vue component.
 - **`NoOpPlugin(props)`** -- returns `{ name, component: Fragment, props }` where the component is Vue's built-in `Fragment` (renders nothing visible).
 
-Both accept props that get forwarded to the component.
+Both accept props that get forwarded to the component. Their type is inferred from the component's props: `theme` and `devtoolsOpen` are left out when the component accepts the values `@tanstack/vue-devtools` passes for them (and required otherwise, so they are overridden), and a component with a `devtoolsProps` prop (such as one created with `createVuePanel`) takes the props it expects there.
 
 ### createVuePanel
 

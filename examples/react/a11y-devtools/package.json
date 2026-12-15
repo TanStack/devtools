@@ -9,8 +9,8 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "@tanstack/devtools-a11y": "^0.3.0",
-    "@tanstack/react-devtools": "^0.10.15",
+    "@tanstack/devtools-a11y": "^0.4.0",
+    "@tanstack/react-devtools": "^0.10.16",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
