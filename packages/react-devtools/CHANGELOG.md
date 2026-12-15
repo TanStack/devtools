@@ -1,5 +1,18 @@
 # @tanstack/react-devtools
 
+## 0.10.16
+
+### Patch Changes
+
+- [#628](https://github.com/TanStack/devtools/pull/628) [`080f816`](https://github.com/TanStack/devtools/commit/080f816b59a2fb50cd57dc3f89b4b7308cbcfccb) - Render the current `config.customTrigger` instead of the one captured when the devtools were created, so changing it after mount updates the rendered trigger.
+
+- [#627](https://github.com/TanStack/devtools/pull/627) [`437e408`](https://github.com/TanStack/devtools/commit/437e408b01e51aa46cb3b651dbd317d5713936fc) - Implement `destroy` for plugins, so a plugin whose pane is closed (or that is removed from `plugins`) is unmounted instead of staying mounted in a detached element with its effects still running. The plugin's own `destroy` is still called. Plugin and title portals are now keyed, so the other plugins are not remounted when one is removed.
+
+- [#632](https://github.com/TanStack/devtools/pull/632) [`04cd191`](https://github.com/TanStack/devtools/commit/04cd191bd942b793fa0d80b2122853c2ea5b2589) - Forward `config.customTrigger` and `config.openSourceUrl` to the core after mount, so adding or removing a custom trigger or changing `openSourceUrl` reaches the already-mounted devtools.
+
+- Updated dependencies [[`908e24a`](https://github.com/TanStack/devtools/commit/908e24a7af4e00447ab1060cb20087e80b56d929), [`70adbda`](https://github.com/TanStack/devtools/commit/70adbdab109df2dfc9f3a2b796672b33b39c2bb3), [`3041c48`](https://github.com/TanStack/devtools/commit/3041c48e3458dd10996d84a08047fc6378962144), [`0c12637`](https://github.com/TanStack/devtools/commit/0c1263722208cd97dbda060facb8412d5adbb424)]:
+  - @tanstack/devtools@0.17.1
+
 ## 0.10.15
 
 ### Patch Changes
@@ -69,6 +82,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the
