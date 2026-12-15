@@ -73,7 +73,7 @@ describe('transform hook filters', () => {
       .filter((p) => p.transform)
       .filter((p) => typeof p.transform === 'function' || !p.transform!.filter)
       .map((p) => p.name)
-    expect(unfiltered).toEqual([])
+    expect(unfiltered).toStrictEqual([])
   })
 
   describe('inject-source', () => {
@@ -155,6 +155,10 @@ describe('transform hook filters', () => {
 
     it.each([
       ['/app/src/main.tsx', `createRoot(el).render(<App />)`],
+      [
+        '/app/src/solid.tsx',
+        `import { render } from '@solidjs/web'\nrender(() => <App />, el)`,
+      ],
       ['/app/src/entry-client.tsx', `hydrateRoot(document, <App />)`],
       ['/app/src/client.tsx', `hydrateRoot(document, <StartClient />)`],
       ['/app/src/routes/__root.tsx', `const Doc = () => <html lang="en" />`],
@@ -229,6 +233,10 @@ describe('transform hook filters', () => {
 
     it.each([
       [
+        '/app/node_modules/.vite/deps/chunk-123.js?v=abc',
+        'const port = __TANSTACK_DEVTOOLS_PORT__',
+      ],
+      [
         '/app/node_modules/@tanstack/event-bus/dist/esm/client/client.js',
         'const port = __TANSTACK_DEVTOOLS_PORT__',
       ],
@@ -297,7 +305,7 @@ describe('transform hook filters', () => {
 
 describe('transform hook filters in a Vite dev server', () => {
   let root: string
-  let server: ViteDevServer
+  let server: ViteDevServer | undefined
   const calls: Record<string, Array<string>> = {}
 
   const write = (file: string, code: string) => {
@@ -348,23 +356,25 @@ describe('transform hook filters in a Vite dev server', () => {
   })
 
   afterAll(async () => {
-    await server.close()
+    await server?.close()
     rmSync(root, { recursive: true, force: true })
   })
 
   it('calls the handlers only for the modules they transform', async () => {
-    const app = await server.transformRequest('/App.tsx')
-    await server.transformRequest('/ids.ts')
-    await server.transformRequest('/style.css')
-    const bus = await server.transformRequest(
+    const app = await server!.transformRequest('/App.tsx')
+    await server!.transformRequest('/ids.ts')
+    await server!.transformRequest('/style.css')
+    const bus = await server!.transformRequest(
       '/node_modules/@tanstack/event-bus/dist/client.js',
     )
-    await server.transformRequest('/node_modules/other/index.js')
+    await server!.transformRequest('/node_modules/other/index.js')
 
     expect(app?.code).toContain('data-tsd-source')
     expect(bus?.code).toContain('4206')
-    expect(calls['@tanstack/devtools:inject-source']).toEqual(['/App.tsx'])
-    expect(calls['@tanstack/devtools:connection-injection']).toEqual([
+    expect(calls['@tanstack/devtools:inject-source']).toStrictEqual([
+      '/App.tsx',
+    ])
+    expect(calls['@tanstack/devtools:connection-injection']).toStrictEqual([
       '/node_modules/@tanstack/event-bus/dist/client.js',
     ])
     expect(calls['@tanstack/devtools:inject-plugin']).toBeUndefined()

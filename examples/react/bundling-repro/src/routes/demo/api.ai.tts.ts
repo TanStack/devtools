@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { generateSpeech } from '@tanstack/ai'
 import { openaiSpeech } from '@tanstack/ai-openai'
+import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/demo/api/ai/tts')({
   server: {

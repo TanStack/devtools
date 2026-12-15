@@ -1,7 +1,5 @@
-import { Match, Switch } from 'solid-js'
 // query imports
 import { useQuery } from '@tanstack/solid-query'
-
 // router imports
 import {
   Link,
@@ -11,6 +9,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/solid-router'
+import { Match, Switch } from 'solid-js'
 
 const rootRoute = createRootRoute({
   component: () => (

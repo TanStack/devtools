@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/devtools-bundler-core",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Framework-agnostic core shared by TanStack devtools bundler plugins",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -42,8 +42,8 @@
   ],
   "scripts": {
     "clean": "premove ./build ./dist",
-    "lint:fix": "eslint ./src --fix",
-    "test:eslint": "eslint ./src",
+    "lint:fix": "oxlint ./src ./tests --fix",
+    "test:oxlint": "oxlint ./src ./tests",
     "test:lib": "vitest",
     "test:lib:dev": "pnpm test:lib --watch",
     "test:types": "tsc",

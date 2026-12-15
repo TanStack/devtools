@@ -1,7 +1,10 @@
 import type { TabName } from '../tabs'
 import type { LayoutNode } from '../utils/layout-tree'
 import type { TanStackDevtoolsPlugin } from './devtools-context'
-import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
+
+// The same type as in `@tanstack/devtools-ui`. It is written here so the
+// public types of this package do not import devtools-ui, which is bundled.
+export type TanStackDevtoolsTheme = 'light' | 'dark'
 
 type ModifierKey = 'Alt' | 'Control' | 'Meta' | 'Shift' | 'CtrlOrMeta'
 type KeyboardKey = ModifierKey | (string & {})
@@ -111,6 +114,21 @@ export type DevtoolsStore = {
      */
     urlFlag: string
     /**
+     * Whether to not render the dev tools in a browser driven by automation
+     * (Playwright, Cypress, Selenium), detected by `navigator.webdriver`.
+     * Keeps the dev tools out of end-to-end test selectors.
+     * @default false
+     */
+    hideInAutomation: boolean
+    /**
+     * Whether the open panel moves on top of a modal dialog of the app
+     * (`dialog.showModal()`), which otherwise makes the dev tools inert.
+     * While the panel is on top, the app dialog is inert. Open the panel with
+     * the open hotkey, because the trigger is inert while the dialog is open.
+     * @default false
+     */
+    openAsModal: boolean
+    /**
      * The theme of the dev tools
      * @default "dark"
      */
@@ -182,7 +200,19 @@ export type DevtoolsStore = {
   plugins?: Array<TanStackDevtoolsPlugin>
 }
 
+/**
+ * Settings that follow the config after mount. They are functions, which
+ * `JSON.stringify` drops, so local storage never holds a value that should win
+ * over them.
+ */
+export const LIVE_CONFIG_KEYS = ['customTrigger', 'openSourceUrl'] as const
+export type LiveConfig = Partial<
+  Pick<DevtoolsStore['settings'], (typeof LIVE_CONFIG_KEYS)[number]>
+>
+
 export const initialState: DevtoolsStore = {
+  // List every settings key, even optional ones as `undefined`: stored settings
+  // keep only the keys found here.
   settings: {
     defaultOpen: false,
     hideUntilHover: false,
@@ -196,6 +226,8 @@ export const initialState: DevtoolsStore = {
     inspectHotkey: ['Shift', 'Alt', 'CtrlOrMeta'],
     requireUrlFlag: false,
     urlFlag: 'tanstack-devtools',
+    hideInAutomation: false,
+    openAsModal: false,
     theme:
       typeof window !== 'undefined' &&
       typeof window.matchMedia !== 'undefined' &&

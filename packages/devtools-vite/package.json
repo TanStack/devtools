@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/devtools-vite",
-  "version": "0.8.5",
+  "version": "0.8.7",
   "description": "TanStack Vite plugin used to enhance the core devtools with additional functionalities",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -18,7 +18,8 @@
     "url": "https://github.com/sponsors/tannerlinsley"
   },
   "keywords": [
-    "devtools"
+    "devtools",
+    "tanstack-intent"
   ],
   "type": "module",
   "types": "dist/esm//index.d.ts",
@@ -32,9 +33,6 @@
     },
     "./package.json": "./package.json"
   },
-  "bin": {
-    "intent": "./bin/intent.js"
-  },
   "sideEffects": false,
   "engines": {
     "node": ">=18"
@@ -42,13 +40,12 @@
   "files": [
     "dist/",
     "src",
-    "skills",
-    "bin"
+    "skills"
   ],
   "scripts": {
     "clean": "premove ./build ./dist",
-    "lint:fix": "eslint ./src --fix",
-    "test:eslint": "eslint ./src",
+    "lint:fix": "oxlint ./src ./tests --fix",
+    "test:oxlint": "oxlint ./src ./tests",
     "test:lib": "vitest",
     "test:lib:dev": "pnpm test:lib --watch",
     "test:types": "tsc",

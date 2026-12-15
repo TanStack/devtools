@@ -1,5 +1,8 @@
+import {
+  createAngularPanel,
+  createAngularPlugin,
+} from '@tanstack/devtools-utils/angular'
 import { DevtoolsEventClient } from './eventClient'
-import { createAngularPanel, createAngularPlugin } from '@tanstack/devtools-utils/angular'
 
 class BasePanel {
   #unsubscribes = [] as Array<() => void>
@@ -37,9 +40,11 @@ class BasePanel {
   }
 }
 
-export const [CustomDevtoolPanel, NoOpCustomDevtoolPanel] = createAngularPanel(BasePanel)
+export const [CustomDevtoolPanel, NoOpCustomDevtoolPanel] =
+  createAngularPanel(BasePanel)
 
-export const [customDevtoolPlugin, noOpCustomDevtoolPlugin] = createAngularPlugin({
-  name: 'Custom Devtools (Plugin)',
-  render: CustomDevtoolPanel,
-})
+export const [customDevtoolPlugin, noOpCustomDevtoolPlugin] =
+  createAngularPlugin({
+    name: 'Custom Devtools (Plugin)',
+    render: CustomDevtoolPanel,
+  })

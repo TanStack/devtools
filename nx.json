@@ -21,7 +21,7 @@
     "production": [
       "default",
       "!{projectRoot}/tests/**/*",
-      "!{projectRoot}/eslint.config.js"
+      "!{projectRoot}/oxlint.config.ts"
     ]
   },
   "targetDefaults": {
@@ -31,10 +31,10 @@
       "inputs": ["default", "^production"],
       "outputs": ["{projectRoot}/coverage"]
     },
-    "test:eslint": {
+    "test:oxlint": {
       "cache": true,
       "dependsOn": ["^build"],
-      "inputs": ["default", "^production", "{workspaceRoot}/eslint.config.js"]
+      "inputs": ["default", "^production", "{workspaceRoot}/oxlint.config.ts"]
     },
     "test:types": {
       "cache": true,

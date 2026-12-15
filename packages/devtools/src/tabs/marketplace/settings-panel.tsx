@@ -1,5 +1,5 @@
-import { Show } from 'solid-js'
 import { Checkbox, CloseIcon } from '@tanstack/devtools-ui'
+import { Show } from 'solid-js'
 import { createStyles } from '../../styles/use-styles'
 import type { Accessor, Setter } from 'solid-js'
 
