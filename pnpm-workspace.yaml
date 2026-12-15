@@ -48,3 +48,9 @@ allowBuilds:
   unrs-resolver: false
   vue-demi: false
   workerd: false
+
+# Nx 22.7.10 pins these packages below their security fixes.
+overrides:
+  'nx@22.7.10>axios': 1.22.0
+  'nx@22.7.10>brace-expansion': 5.1.4
+  'nx@22.7.10>follow-redirects': 1.16.3
