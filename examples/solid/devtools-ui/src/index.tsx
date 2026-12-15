@@ -1,8 +1,9 @@
 import { render } from '@solidjs/web'
 import { JsonTree, ThemeContextProvider } from '@tanstack/devtools-ui'
 import { createEffect, createSignal } from 'solid-js'
+import { QueryPanel } from './query-panel'
+import { RouterPanel } from './router-panel'
 import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
-
 import './index.css'
 
 const JsonTreeDate = {
@@ -39,6 +40,15 @@ function App() {
       </button>
 
       <ThemeContextProvider theme={theme()}>
+        <h1>Query cache</h1>
+        <div class="panel-example query-example">
+          <QueryPanel />
+        </div>
+        <h1>Router state</h1>
+        <div class="panel-example">
+          <RouterPanel />
+        </div>
+
         <h1>Json tree - dates</h1>
 
         <div class="json-tree-container">
