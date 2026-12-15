@@ -19,7 +19,7 @@ describe('ServerEventBus', () => {
   })
 
   afterEach(async () => {
-    bus?.stop()
+    bus.stop()
     clearGlobals()
     process.env.NODE_ENV = originalNodeEnv
     // Small delay to let servers fully close

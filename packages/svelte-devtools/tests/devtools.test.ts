@@ -7,10 +7,11 @@ import type {
 } from '@tanstack/devtools'
 
 const { capturePlugins, captureSetConfig } = vi.hoisted(() => ({
-  capturePlugins: vi.fn(),
+  capturePlugins: vi.fn<(plugins: Array<TanStackDevtoolsPlugin>) => void>(),
   captureSetConfig: vi.fn<(init: TanStackDevtoolsInit) => void>(),
 }))
 
+// oxlint-disable-next-line vitest/prefer-import-in-mock -- the mocked core class has '#private' fields, so it is replaced with a plain constructor instead of a typed partial module
 vi.mock('@tanstack/devtools', () => ({
   TanStackDevtoolsCore: class {
     constructor(init: { plugins: Array<TanStackDevtoolsPlugin> }) {
@@ -32,9 +33,9 @@ describe('TanStackDevtoolsSvelteAdapter', () => {
   })
 
   it('updates panel props without replacing the mounted component', () => {
-    const recordDestroy = vi.fn()
-    const recordMount = vi.fn()
-    const recordUpdate = vi.fn()
+    const recordDestroy = vi.fn<() => void>()
+    const recordMount = vi.fn<() => void>()
+    const recordUpdate = vi.fn<(devtoolsOpen: boolean) => void>()
     const adapter = new TanStackDevtoolsSvelteAdapter()
     adapter.mount(document.createElement('div'), {
       plugins: [
@@ -47,8 +48,7 @@ describe('TanStackDevtoolsSvelteAdapter', () => {
       ],
     })
 
-    const plugins = capturePlugins.mock
-      .calls[0]![0] as Array<TanStackDevtoolsPlugin>
+    const plugins = capturePlugins.mock.calls[0]![0]
     const container = document.createElement('div')
     for (const devtoolsOpen of [true, false, true, false, true]) {
       plugins[0]!.render(container, { theme: 'dark', devtoolsOpen })
@@ -58,9 +58,9 @@ describe('TanStackDevtoolsSvelteAdapter', () => {
     expect(
       container.firstElementChild?.getAttribute('data-devtools-open'),
     ).toBe('true')
-    expect(recordMount).toHaveBeenCalledOnce()
+    expect(recordMount).toHaveBeenCalledTimes(1)
     expect(recordDestroy).not.toHaveBeenCalled()
-    expect(recordUpdate.mock.calls.map(([open]) => open)).toEqual([
+    expect(recordUpdate.mock.calls.map(([open]) => open)).toStrictEqual([
       true,
       false,
       true,
@@ -71,10 +71,10 @@ describe('TanStackDevtoolsSvelteAdapter', () => {
     plugins[0]!.destroy?.('test')
 
     expect(container.children).toHaveLength(0)
-    expect(recordDestroy).toHaveBeenCalledOnce()
+    expect(recordDestroy).toHaveBeenCalledTimes(1)
 
     adapter.destroy()
-    expect(recordDestroy).toHaveBeenCalledOnce()
+    expect(recordDestroy).toHaveBeenCalledTimes(1)
   })
 
   it('passes removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', () => {

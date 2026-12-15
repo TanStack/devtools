@@ -51,19 +51,15 @@ describe('EventClient', () => {
   describe('getGlobalTarget', () => {
     it('if the global target is set it should re-use it for emitting/listening/removing of events', () => {
       const target = new EventTarget()
-      const handleSuccessConnection = vi.fn()
+      const handleSuccessConnection = vi.fn<(event: Event) => void>()
       target.addEventListener('tanstack-connect', () => {
         target.dispatchEvent(new CustomEvent('tanstack-connect-success'))
       })
       globalThis.__TANSTACK_EVENT_TARGET__ = null
 
-      vi.spyOn(
-        globalThis,
-        '__TANSTACK_EVENT_TARGET__',
-        'get',
-      ).mockImplementation(() => {
-        return target
-      })
+      vi.spyOn(globalThis, '__TANSTACK_EVENT_TARGET__', 'get').mockReturnValue(
+        target,
+      )
       const client = new EventClient({
         debug: false,
         pluginId: 'test',
@@ -86,6 +82,7 @@ describe('EventClient', () => {
       vi.resetAllMocks()
       target.removeEventListener('tanstack-connect', handleSuccessConnection)
     })
+
     it('should use the window object if the globalTarget is not set for emitting/listening/removing of events', () => {
       const target = window
       const client = new EventClient({
@@ -124,12 +121,13 @@ describe('EventClient', () => {
         expect.any(Function),
       )
     })
+
     it('should register an event listener for the specified event and get events when they are emitted', () => {
       const client = new EventClient({
         debug: false,
         pluginId: 'test',
       })
-      const eventHandler = vi.fn()
+      const eventHandler = vi.fn<(event: unknown) => void>()
       const cleanup = client.on('event', eventHandler)
       client.emit('event', { foo: 'bar' })
       expect(eventHandler).toHaveBeenCalledWith({
@@ -145,7 +143,7 @@ describe('EventClient', () => {
         debug: false,
         pluginId: 'test',
       })
-      const eventHandler = vi.fn()
+      const eventHandler = vi.fn<(event: unknown) => void>()
       const cleanup = client.on('event', eventHandler)
       cleanup()
       client.emit('event', { foo: 'bar' })
@@ -157,7 +155,7 @@ describe('EventClient', () => {
         debug: false,
         pluginId: 'test',
       })
-      const eventHandler = vi.fn()
+      const eventHandler = vi.fn<(event: unknown) => void>()
       client.on('event', eventHandler)
       client.emit('other_event', { foo: 'bar' })
       expect(eventHandler).not.toHaveBeenCalled()
@@ -170,7 +168,7 @@ describe('EventClient', () => {
         debug: false,
         pluginId: 'test',
       })
-      const eventHandler = vi.fn()
+      const eventHandler = vi.fn<(event: unknown) => void>()
       client.on('event', eventHandler)
       client.emit('event', { foo: 'bar' })
       expect(eventHandler).toHaveBeenCalledWith({
@@ -187,7 +185,7 @@ describe('EventClient', () => {
         debug: false,
         pluginId: 'test',
       })
-      const eventHandler = vi.fn()
+      const eventHandler = vi.fn<(event: unknown) => void>()
       client.onAll(eventHandler)
       client.emit('event', { foo: 'bar' })
       expect(eventHandler).toHaveBeenCalledWith({
@@ -204,7 +202,7 @@ describe('EventClient', () => {
         }),
       )
 
-      expect(eventHandler).lastCalledWith({
+      expect(eventHandler).toHaveBeenLastCalledWith({
         type: 'other-plugin',
         payload: { foo: 'bar' },
       })
@@ -221,7 +219,7 @@ describe('EventClient', () => {
         pluginId: 'test-queued',
         reconnectEveryMs: 50,
       })
-      const eventHandler = vi.fn()
+      const eventHandler = vi.fn<(event: unknown) => void>()
       client.on('event', eventHandler)
 
       // Start bus first, then emit (to ensure bus is ready)
@@ -252,7 +250,7 @@ describe('EventClient', () => {
         pluginId: 'test-queue-multi-unique',
         reconnectEveryMs: 50,
       })
-      const eventHandler = vi.fn()
+      const eventHandler = vi.fn<(event: unknown) => void>()
       const cleanup = client.on('event', eventHandler)
 
       // Start bus FIRST, wait for it to be ready
@@ -268,17 +266,17 @@ describe('EventClient', () => {
       await vi.advanceTimersByTimeAsync(300)
 
       // All 3 events should have been received
-      expect(eventHandler).nthCalledWith(1, {
+      expect(eventHandler).toHaveBeenNthCalledWith(1, {
         type: 'test-queue-multi-unique:event',
         payload: { count: 1 },
         pluginId: 'test-queue-multi-unique',
       })
-      expect(eventHandler).nthCalledWith(2, {
+      expect(eventHandler).toHaveBeenNthCalledWith(2, {
         type: 'test-queue-multi-unique:event',
         payload: { count: 2 },
         pluginId: 'test-queue-multi-unique',
       })
-      expect(eventHandler).nthCalledWith(3, {
+      expect(eventHandler).toHaveBeenNthCalledWith(3, {
         type: 'test-queue-multi-unique:event',
         payload: { count: 3 },
         pluginId: 'test-queue-multi-unique',
@@ -294,7 +292,7 @@ describe('EventClient', () => {
         debug: false,
         pluginId: 'test-internal',
       })
-      const internalEventHandler = vi.fn()
+      const internalEventHandler = vi.fn<(event: unknown) => void>()
       client.on('event', internalEventHandler, {
         withEventTarget: true,
       })
@@ -335,7 +333,7 @@ describe('EventClient', () => {
           call[0] instanceof CustomEvent && call[0].type === 'tanstack-connect',
       )
       // Should be exactly 1 from the first emit (others are blocked by #connecting flag)
-      expect(connectCalls.length).toBe(1)
+      expect(connectCalls).toHaveLength(1)
 
       dispatchSpy.mockRestore()
     })
@@ -371,7 +369,7 @@ describe('EventClient', () => {
       )
 
       // Should be 0 because connection was already established
-      expect(connectCalls.length).toBe(0)
+      expect(connectCalls).toHaveLength(0)
 
       dispatchSpy.mockRestore()
     })
@@ -413,7 +411,7 @@ describe('EventClient', () => {
       )
 
       // Should be 0 because max retries reached
-      expect(additionalCalls.length).toBe(0)
+      expect(additionalCalls).toHaveLength(0)
 
       dispatchSpy.mockRestore()
     })
@@ -476,16 +474,16 @@ describe('EventClient', () => {
         debug: false,
         pluginId: 'test-all-events',
       })
-      const eventHandler = vi.fn()
+      const eventHandler = vi.fn<(event: unknown) => void>()
       client.onAllPluginEvents(eventHandler)
       client.emit('event', { foo: 'bar' })
       client.emit('event2', { foo: 'bar' })
-      expect(eventHandler).nthCalledWith(1, {
+      expect(eventHandler).toHaveBeenNthCalledWith(1, {
         type: 'test-all-events:event',
         payload: { foo: 'bar' },
         pluginId: 'test-all-events',
       })
-      expect(eventHandler).nthCalledWith(2, {
+      expect(eventHandler).toHaveBeenNthCalledWith(2, {
         type: 'test-all-events:event2',
         payload: { foo: 'bar' },
         pluginId: 'test-all-events',
@@ -497,7 +495,7 @@ describe('EventClient', () => {
         debug: false,
         pluginId: 'test-ignore',
       })
-      const eventHandler = vi.fn()
+      const eventHandler = vi.fn<(event: unknown) => void>()
       client.onAllPluginEvents(eventHandler)
       clientBusEmitTarget.dispatchEvent(
         new CustomEvent('tanstack-dispatch-event', {

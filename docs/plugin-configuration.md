@@ -10,7 +10,7 @@ Each plugin can have the following configuration options:
 - `name` (required) - A name to be displayed in the devtools UI.
 - `render` (required) - A React component that renders the plugin's UI.
 - `defaultOpen` (optional) - A boolean that determines if the plugin panel is open by default (default: false).
-- `id` (optional) - A unique identifier for the plugin. If not provided, an id is generated from the plugin's `name` and its index in `plugins`. Set it when the `plugins` list can change at runtime, so that removing or reordering a plugin does not change the ids of the others. See [Plugin Lifecycle](./plugin-lifecycle#id-optional).
+- `id` (optional) - A unique, nonempty string. If omitted or empty, the core generates an ID from the plugin's name and index, or just its index if `name` is a function. Set a stable ID for each plugin if the list can change at runtime. See [Plugin Lifecycle](./plugin-lifecycle#id-optional).
 
 Here's an example of how to configure plugins in the `TanStackDevtools` component:
 
