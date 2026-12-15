@@ -59,7 +59,7 @@ describe('core semantic color ownership', () => {
           return validMarker ? [] : [`${file}:${index + 1}: ${line.trim()}`]
         })
     })
-    expect(violations, violations.join('\n')).toEqual([])
+    expect(violations).toStrictEqual([])
   })
 
   it('keeps exemptions narrow and bans Marketplace gradients outright', () => {

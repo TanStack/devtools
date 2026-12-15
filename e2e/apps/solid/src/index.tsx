@@ -1,6 +1,6 @@
-import { createSignal, onCleanup, onSettled } from 'solid-js'
 import { render } from '@solidjs/web'
 import { TanStackDevtools } from '@tanstack/solid-devtools'
+import { createSignal, onCleanup, onSettled } from 'solid-js'
 
 declare global {
   interface Window {

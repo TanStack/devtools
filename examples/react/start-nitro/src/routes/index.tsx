@@ -1,6 +1,6 @@
-import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
+import { useState } from 'react'
 import { emitServerEvent } from '../devtools'
 
 // Server function that emits a devtools event.

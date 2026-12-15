@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import {
   Show,
   createEffect,
@@ -6,7 +7,6 @@ import {
   flush,
   onCleanup,
 } from 'solid-js'
-import clsx from 'clsx'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 import { createStyles } from '../styles/use-styles'
 import {
@@ -18,12 +18,13 @@ import {
 } from '../utils/constants'
 import { nativeListener } from '../utils/native-listener'
 import { TanStackTriggerMark } from './tanstack-trigger-mark'
+import type { Accessor } from 'solid-js'
 import type {
+  DevtoolsStore,
   TriggerCoords,
   TriggerCorner,
   TriggerEdge,
 } from '../context/devtools-store'
-import type { Accessor } from 'solid-js'
 
 // --- Throw physics (pure, unit-tested in trigger.test.tsx) ---
 const FRICTION = 0.95 // velocity retained each frame
@@ -753,6 +754,11 @@ export const Trigger = (props: {
     hideTooltip()
   })
 
+  // The container outlives a swap from one `customTrigger` to another, so it
+  // is emptied first or the new renderer draws next to what the old one left.
+  // A theme change calls the same renderer again on its own output.
+  let renderedTrigger: DevtoolsStore['settings']['customTrigger']
+  let renderedInto: HTMLElement | undefined
   createEffect(
     () => ({
       triggerComponent: settings().customTrigger,
@@ -760,7 +766,13 @@ export const Trigger = (props: {
       theme: settings().theme,
     }),
     ({ triggerComponent, el, theme }) => {
-      if (triggerComponent && el) triggerComponent(el, { theme })
+      if (!triggerComponent || !el) return
+      if (el === renderedInto && triggerComponent !== renderedTrigger) {
+        el.replaceChildren()
+      }
+      renderedTrigger = triggerComponent
+      renderedInto = el
+      triggerComponent(el, { theme })
     },
   )
 

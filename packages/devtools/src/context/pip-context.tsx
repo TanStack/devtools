@@ -1,3 +1,5 @@
+import { delegateEvents } from '@solidjs/web'
+import { ensureDevtoolsStyles } from '@tanstack/devtools-ui/internal'
 import {
   createContext,
   createEffect,
@@ -5,10 +7,8 @@ import {
   createSignal,
   useContext as getContext,
 } from 'solid-js'
-import { delegateEvents } from '@solidjs/web'
-import { ensureDevtoolsStyles } from '@tanstack/devtools-ui/internal'
-import type { Accessor } from 'solid-js'
 import type { JSX } from '@solidjs/web'
+import type { Accessor } from 'solid-js'
 
 interface PiPProviderProps {
   children: JSX.Element

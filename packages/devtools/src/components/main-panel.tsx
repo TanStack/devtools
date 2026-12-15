@@ -1,15 +1,15 @@
 import clsx from 'clsx'
 import { createEffect, createSignal } from 'solid-js'
+import { createPiPWindow } from '../context/pip-context'
 import {
   createDevtoolsSettings,
   createHeight,
 } from '../context/use-devtools-context'
 import { createStyles } from '../styles/use-styles'
 import { TANSTACK_DEVTOOLS } from '../utils/storage'
-import { createPiPWindow } from '../context/pip-context'
 import { CollapseToggle } from './workbench-secondary-tabs'
-import type { Accessor } from 'solid-js'
 import type { JSX } from '@solidjs/web'
+import type { Accessor } from 'solid-js'
 
 export const MainPanel = (props: {
   isOpen: Accessor<boolean>

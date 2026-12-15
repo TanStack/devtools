@@ -1,6 +1,6 @@
+import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/react'
+import { TanStackDevtools } from '@tanstack/react-devtools'
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools'
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-
 import {
   Link,
   Outlet,
@@ -9,8 +9,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router'
-import { TanStackDevtools } from '@tanstack/react-devtools'
-import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/react'
+import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { A11yAuditFixture } from './a11y-audit-fixture'
 import { PackageJsonPanel } from './package-json-panel'
 

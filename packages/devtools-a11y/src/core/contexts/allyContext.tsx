@@ -1,5 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 
+import { createTheme } from '@tanstack/devtools-ui'
 import {
   createContext,
   createEffect,
@@ -10,18 +11,16 @@ import {
   useContext as getContext,
   snapshot,
 } from 'solid-js'
-import { createTheme } from '@tanstack/devtools-ui'
 import { filterIssuesAboveThreshold, runAudit } from '../utils/ally-audit.utils'
 import { mergeConfig, saveConfig } from '../utils/config.utils'
 import { clearHighlights, highlightAllIssues } from '../utils/ui.utils'
-
+import type { ParentComponent } from 'solid-js'
 // types
 import type {
   A11yAuditResult,
   A11yPluginOptions,
   SeverityThreshold,
 } from '../types/types'
-import type { ParentComponent } from 'solid-js'
 
 //
 // context state

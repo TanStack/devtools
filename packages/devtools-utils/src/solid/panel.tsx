@@ -1,8 +1,8 @@
 /** @jsxImportSource @solidjs/web - we use Solid.js as JSX here */
 
 import { onSettled } from 'solid-js'
-import type { ClassType } from './class'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
+import type { ClassType } from './class'
 
 export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
 

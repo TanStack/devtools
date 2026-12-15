@@ -24,21 +24,24 @@ export function createVuePanel<
     props,
     setup(config) {
       const devToolRef = ref<HTMLElement | null>(null)
-      const devtools = ref<TCoreDevtoolsClass | null>(null)
+      // Keep the core instance out of Vue's reactivity so methods that use
+      // private fields are called on the instance itself, not a proxy.
+      let devtools: TCoreDevtoolsClass | null = null
 
       onMounted(() => {
         const instance = new CoreClass(config.devtoolsProps as TComponentProps)
-        devtools.value = instance
 
         if (devToolRef.value) {
           instance.mount(devToolRef.value, config.props)
+          devtools = instance
         }
       })
 
       onUnmounted(() => {
-        if (devToolRef.value && devtools.value) {
-          devtools.value.unmount()
-        }
+        // Vue nulls template refs before 'onUnmounted' runs, so track the
+        // mounted instance instead of checking 'devToolRef'.
+        devtools?.unmount()
+        devtools = null
       })
 
       return () => {

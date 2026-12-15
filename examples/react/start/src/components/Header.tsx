@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router'
-
-import { useState } from 'react'
+import { createServerFn } from '@tanstack/react-start'
 import {
   ChevronDown,
   ChevronRight,
@@ -11,7 +10,7 @@ import {
   StickyNote,
   X,
 } from 'lucide-react'
-import { createServerFn } from '@tanstack/react-start'
+import { useState } from 'react'
 
 const logger = createServerFn({ method: 'POST' }).handler(async ({ data }) => {
   console.log('triggered logger server function')

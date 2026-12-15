@@ -1,6 +1,6 @@
-import { defineConfig, mergeConfig } from 'vitest/config'
-import { tanstackViteConfig } from '@tanstack/vite-config'
 import solid from '@solidjs/vite-plugin'
+import { tanstackViteConfig } from '@tanstack/vite-config'
+import { defineConfig, mergeConfig } from 'vitest/config'
 import packageJson from './package.json'
 import type { Plugin } from 'vite'
 
@@ -11,9 +11,10 @@ const config = defineConfig({
     dir: './',
     watch: false,
     environment: 'jsdom',
+    typecheck: { enabled: true },
     setupFiles: ['./tests/test-setup.ts'],
     globals: true,
-    // Component tests render the full Solid + goober tree (see src/**/*.test.tsx).
+    // Component tests render the full Solid + goober tree (see tests/**/*.test.tsx).
     // These take 1-4s locally but run on shared CI runners that are ~4x slower,
     // pushing individual tests past vitest's default 5s timeout and causing
     // flaky `test:lib` failures. Give them headroom; fast tests are unaffected.

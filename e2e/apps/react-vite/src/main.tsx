@@ -1,7 +1,7 @@
+import { EventProbePanel } from '@tanstack/devtools-e2e/event-probe'
+import { TanStackDevtools } from '@tanstack/react-devtools'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import { TanStackDevtools } from '@tanstack/react-devtools'
-import { EventProbePanel } from '@tanstack/devtools-e2e/event-probe'
 
 function DemoPlugin() {
   return <div data-testid="demo-plugin">demo plugin content</div>

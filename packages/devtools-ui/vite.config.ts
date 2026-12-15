@@ -1,6 +1,6 @@
-import { defineConfig, mergeConfig } from 'vitest/config'
-import { tanstackViteConfig } from '@tanstack/vite-config'
 import solid from '@solidjs/vite-plugin'
+import { tanstackViteConfig } from '@tanstack/vite-config'
+import { defineConfig, mergeConfig } from 'vitest/config'
 import packageJson from './package.json'
 import type { Plugin } from 'vite'
 
@@ -17,8 +17,7 @@ const config = defineConfig({
   test: {
     name: packageJson.name,
     dir: './',
-    include: ['tests/**/*.{ts,tsx}'],
-    exclude: ['tests/test-setup.ts', '**/node_modules/**'],
+    include: ['tests/**/*.test.{ts,tsx}'],
     watch: false,
     environment: 'jsdom',
     setupFiles: ['./tests/test-setup.ts'],
@@ -30,6 +29,7 @@ const config = defineConfig({
     // are unaffected.
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    typecheck: { enabled: true },
   },
 })
 
