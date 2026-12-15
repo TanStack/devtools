@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest'
-import { JsonTree } from '../src'
+﻿import { describe, it } from 'vitest'
+import { JsonTree } from '../src/components/tree'
 
 const value = {
   user: { profile: { name: 'TanStack' } },
@@ -7,6 +7,23 @@ const value = {
 }
 
 describe('JsonTree', () => {
+  it('checks expansion paths and callback types', () => {
+    JsonTree({
+      value,
+      expandPaths: ['user.profile'],
+      onEdit(path, next) {
+        const segment: string | number | undefined = path[0]
+        void segment
+        // @ts-expect-error edit values must be narrowed first
+        next.trim()
+      },
+    })
+    // @ts-expect-error primitive values cannot expand
+    JsonTree({ value, expandPaths: ['user.profile.name'] })
+    // @ts-expect-error unknown path
+    JsonTree({ value, expandPaths: ['missing'] })
+  })
+
   it('should accept collapse paths that exist in the value', () => {
     JsonTree({ value, collapsePaths: ['user', 'user.profile', 'tags'] })
   })
