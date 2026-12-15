@@ -8,8 +8,11 @@ import { createTheme } from './theme'
 function serializeTree(value: unknown) {
   const ancestors = new Set<object>()
   function snapshot(item: unknown): unknown {
-    if (typeof item === 'function')
+    if (typeof item === 'function') {
+      if (hasCustomIterator(item))
+        throw new TypeError('Cannot copy an iterable')
       return Function.prototype.toString.call(item)
+    }
     if (typeof item === 'bigint') return String(item) + 'n'
     if (!item || typeof item !== 'object') return item
     if (item instanceof Date)

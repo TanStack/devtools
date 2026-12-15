@@ -1,4 +1,5 @@
 import { render } from '@solidjs/web'
+import { createSignal } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThemeContextProvider } from '../src/components/theme'
 import { JsonTree } from '../src/components/tree'
@@ -35,6 +36,99 @@ describe('JsonTree edits', () => {
     container.querySelector('textarea')!.value = input
     return trigger
   }
+
+  it.each(['Edit', 'Bulk edit'])(
+    'rejects a staged key change before %s',
+    (action) => {
+      const [key, setKey] = createSignal(1)
+      const save = vi.fn<() => void>()
+      const value = { age: 1 }
+      mount(() => (
+        <JsonTree
+          value={value}
+          editKey={key()}
+          onEdit={save}
+          onBulkEdit={save}
+        />
+      ))
+      start('2', action)
+      setKey(2)
+      button('Save').click()
+      expect(save).not.toHaveBeenCalled()
+      expect(container.querySelector('textarea')).toBeNull()
+    },
+  )
+
+  it.each(['Edit', 'Bulk edit'])(
+    'checks the root after the last %s read',
+    (action) => {
+      const save = vi.fn<() => void>()
+      let submitting = false
+      let replace = false
+      const host = {
+        value: new Proxy(
+          { age: 1 },
+          {
+            get(target, key) {
+              if (replace && key === 'age') host.value = { age: 1 }
+              return Reflect.get(target, key)
+            },
+          },
+        ),
+      }
+      mount(() => (
+        <JsonTree
+          value={host.value}
+          onEdit={save}
+          onBulkEdit={save}
+          canEdit={() => {
+            replace = submitting
+            return true
+          }}
+        />
+      ))
+      start('2', action)
+      submitting = true
+      button('Save').click()
+      expect(save).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['Edit', 'Bulk edit'])(
+    'stops %s when permission checks change the key or remove the tree',
+    (action) => {
+      const [key, setKey] = createSignal(1)
+      const [visible, setVisible] = createSignal(true)
+      const save = vi.fn<() => void>()
+      const value = { age: 1 }
+      let invalidate: (() => void) | undefined
+      mount(() => (
+        <>
+          {visible() && (
+            <JsonTree
+              value={value}
+              editKey={key()}
+              onEdit={save}
+              onBulkEdit={save}
+              canEdit={() => {
+                const change = invalidate
+                invalidate = undefined
+                change?.()
+                return true
+              }}
+            />
+          )}
+        </>
+      ))
+      for (const change of [() => setKey(2), () => setVisible(false)]) {
+        start('2', action)
+        invalidate = change
+        button('Save').click()
+        expect(save).not.toHaveBeenCalled()
+        expect(container.querySelector('textarea')).toBeNull()
+      }
+    },
+  )
 
   it('rejects an equal leaf under a replaced named parent', () => {
     const value = { user: { age: 1 } }

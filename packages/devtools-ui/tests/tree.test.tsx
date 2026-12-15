@@ -185,6 +185,63 @@ describe('JsonTree', () => {
     },
   )
 
+  it('reads an iterator return getter once and preserves its receiver', async () => {
+    const close = vi.fn<() => void>()
+    const get = vi.fn<() => typeof close>(() => close)
+    const iterator = Object.defineProperty(
+      { next: () => ({ done: false as const, value: 1 }) },
+      'return',
+      { get },
+    )
+    const [value, setValue] = createSignal<unknown>({
+      [Symbol.iterator]: () => iterator,
+    })
+    mount(() => <JsonTree value={value()} pageSize={1} />)
+    setValue(null)
+    flush()
+    await Promise.resolve()
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(close.mock.contexts).toStrictEqual([iterator])
+  })
+
+  it.each([true, false])(
+    'shares buffered values when the other row borrows the iterator (%s)',
+    async (direct) => {
+      function* items() {
+        yield 'first'
+        yield 'second'
+        yield 'third'
+        yield 'fourth'
+      }
+      const iterator = items()
+      const close = vi.spyOn(iterator, 'return')
+      const left = { [Symbol.iterator]: () => iterator }
+      const right = direct ? iterator : { [Symbol.iterator]: () => iterator }
+      const [value, setValue] = createSignal<unknown>({ left, right })
+      mount(() => (
+        <JsonTree value={value()} pageSize={1} defaultExpansionDepth={3} />
+      ))
+      const more = [...container.querySelectorAll('button')].filter(
+        (b) => b.textContent === 'Show more',
+      )
+      more.at(-1)!.click()
+      expect(container.textContent).toContain('right')
+      setValue({ right })
+      flush()
+      await Promise.resolve()
+      expect(close).not.toHaveBeenCalled()
+      expect(container.textContent).toContain('first')
+      button('Show more').click()
+      expect(container.textContent).toContain('second')
+      button('Show more').click()
+      expect(container.textContent).toContain('third')
+      setValue(null)
+      flush()
+      await Promise.resolve()
+      expect(close).toHaveBeenCalledTimes(direct ? 0 : 1)
+    },
+  )
+
   it('closes only unfinished factory iterators on disposal', () => {
     function* items() {
       yield 1
@@ -707,6 +764,29 @@ describe('JsonTree', () => {
       expect(get).not.toHaveBeenCalled()
       expect(writeText).not.toHaveBeenCalled()
       expect(copy).toHaveAttribute('data-copy-state', 'ErrorCopy')
+    },
+  )
+
+  it.each([Symbol.iterator, Symbol.asyncIterator])(
+    'rejects callable %s values directly and inside records',
+    (symbol) => {
+      const child = Object.assign(() => 42, { [symbol]: () => [1].values() })
+      const writeText = vi.fn<Clipboard['writeText']>()
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      })
+      mount(() => (
+        <>
+          <CopyButton value={child} />
+          <CopyButton value={{ child }} />
+        </>
+      ))
+      for (const copy of container.querySelectorAll('button')) {
+        copy.click()
+        expect(copy).toHaveAttribute('data-copy-state', 'ErrorCopy')
+      }
+      expect(writeText).not.toHaveBeenCalled()
     },
   )
 

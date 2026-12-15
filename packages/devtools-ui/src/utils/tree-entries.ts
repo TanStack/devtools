@@ -20,12 +20,17 @@ export function scalar(value: unknown, format?: string) {
   return typeof value === 'string' ? '"' + value + '"' : String(value)
 }
 
-type Cursor = {
+type Stream = {
   iterator?: Iterator<unknown>
   failed: boolean
   items: Array<unknown>
   done: boolean
   borrowed: boolean
+  cursors: number
+}
+type Cursor = {
+  stream: Stream
+  batch: number
   users: number
   limit: number
 }
@@ -119,11 +124,15 @@ export type TreeEntries = {
 
 export function createReader() {
   const cursors = new WeakMap<object, Cursor>()
+  const streams = new WeakMap<Iterator<unknown>, Stream>()
   const pending = new Set<Iterator<unknown>>()
   function close(iterator: Iterator<unknown>) {
     if (!pending.delete(iterator)) return
+    const stream = streams.get(iterator)
+    if (stream) stream.done = true
     try {
-      if (hasMethod(iterator, 'return')) iterator.return?.()
+      const finish = iterator.return
+      if (typeof finish === 'function') Reflect.apply(finish, iterator, [])
     } catch {
       // One failed close must not prevent the other iterators from closing.
     }
@@ -237,14 +246,22 @@ export function createReader() {
       let cursor = cursors.get(value)
       if (!cursor) {
         cursor = {
-          failed: false,
-          items: [],
-          done: false,
-          borrowed: false,
+          stream: {
+            failed: false,
+            items: [],
+            done: false,
+            borrowed: false,
+            cursors: 1,
+          },
+          batch,
           users: 0,
           limit: batch,
         }
         cursors.set(value, cursor)
+      }
+      if (cursor.batch !== batch) {
+        cursor.batch = batch
+        cursor.limit = batch
       }
       const current = cursor
       current.users++
@@ -253,56 +270,79 @@ export function createReader() {
         // Another row or search can claim this cursor in the same update.
         queueMicrotask(() => {
           if (current.users || cursors.get(value) !== current) return
-          if (current.borrowed) return
+          const stream = current.stream
+          if (stream.borrowed && Object.is(stream.iterator, value)) return
           cursors.delete(value)
-          if (current.iterator) close(current.iterator)
+          if (--stream.cursors === 0 && stream.iterator && !stream.borrowed) {
+            close(stream.iterator)
+          }
         })
       })
       const pull = () => {
+        const stream = current.stream
         try {
-          if (!current.iterator) {
-            current.iterator = value[Symbol.iterator]()
-            current.borrowed = Object.is(current.iterator, value)
-            if (!current.borrowed) pending.add(current.iterator)
+          if (!stream.iterator) {
+            const iterator = value[Symbol.iterator]()
+            const shared = streams.get(iterator)
+            if (shared) {
+              current.stream = shared
+              shared.cursors++
+              if (Object.is(iterator, value)) {
+                shared.borrowed = true
+                pending.delete(iterator)
+              }
+              // The caller starts at index zero and can reuse the buffered page.
+              return
+            }
+            streams.set(iterator, stream)
+            stream.iterator = iterator
+            stream.borrowed = Object.is(iterator, value)
+            if (!stream.borrowed) pending.add(iterator)
           }
-          const next = current.iterator.next()
+          const next = stream.iterator.next()
           if (!next.done) {
-            current.items.push(next.value)
+            stream.items.push(next.value)
             return
           }
         } catch {
-          current.failed = true
+          stream.failed = true
         }
-        current.done = true
-        if (current.iterator) pending.delete(current.iterator)
-        current.iterator = undefined
+        stream.done = true
+        if (stream.iterator) pending.delete(stream.iterator)
       }
       let limit = current.limit
       if (!searching) {
-        while (!current.done && current.items.length <= limit) pull()
+        while (!current.stream.done && current.stream.items.length <= limit)
+          pull()
       }
       return {
         get count() {
-          return Math.min(current.items.length, limit)
+          return Math.min(current.stream.items.length, limit)
         },
         get failed() {
-          return current.failed
+          return current.stream.failed
         },
         list: true,
         editable: false,
         children: function* () {
-          for (let i = 0; i < Math.min(current.items.length, limit); i++)
-            yield entry(i, current.items[i], String(i), false)
+          for (let i = 0; i < Math.min(current.stream.items.length, limit); i++)
+            yield entry(i, current.stream.items[i], String(i), false)
         },
         // Each step consumes at most one read, including the page lookahead.
         step(index: number) {
-          if (!current.done && index === current.items.length) pull()
-          if (index < limit && index < current.items.length)
-            return entry(index, current.items[index], String(index), false)
+          if (!current.stream.done && index === current.stream.items.length)
+            pull()
+          if (index < limit && index < current.stream.items.length)
+            return entry(
+              index,
+              current.stream.items[index],
+              String(index),
+              false,
+            )
           return undefined
         },
         get more() {
-          if (current.items.length <= limit) return
+          if (current.stream.items.length <= limit) return
           return () => {
             limit += batch
             current.limit = Math.max(current.limit, limit)

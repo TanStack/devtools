@@ -34,6 +34,27 @@ describe('Tree search', () => {
     mount(() => <JsonTree value={value} search="needle" />)
   }
 
+  it('resets the search page when the size changes and reuses buffered values', () => {
+    let reads = 0
+    function* items() {
+      while (reads < 10) yield 'needle' + ++reads
+    }
+    const value = items()
+    const [size, setSize] = createSignal(1)
+    mount(() => <JsonTree value={value} pageSize={size()} search="needle" />)
+    expect(reads).toBe(2)
+    setSize(3)
+    flush()
+    expect(host.querySelectorAll('mark')).toHaveLength(3)
+    expect(reads).toBe(4)
+    setSize(1)
+    flush()
+    expect(host.querySelectorAll('mark')).toHaveLength(1)
+    buttons('Show more')[0]!.click()
+    expect(host.textContent).toContain('needle2')
+    expect(reads).toBe(4)
+  })
+
   it('renders a match at the end of the first batch', async () => {
     mountChain(200)
     await new Promise((resolve) => setTimeout(resolve, 0))

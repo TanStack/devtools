@@ -5,6 +5,7 @@
   createMemo,
   createReaction,
   createSignal,
+  flush,
   getOwner,
   onCleanup,
   runWithOwner,
@@ -616,6 +617,10 @@ function Actions(props: {
   })
   // Solid can batch a host's Cancel or Edit click until Save returns.
   let revision = 0
+  let disposed = false
+  onCleanup(() => {
+    disposed = true
+  })
   const [invalid, setInvalid] = createSignal(false)
   function begin(button: HTMLButtonElement, bulk: boolean) {
     const text = editText(target())
@@ -630,7 +635,8 @@ function Actions(props: {
     if (button?.isConnected) button.focus()
   }
   function isCurrent({ node, initial }: Draft, active: () => boolean) {
-    let value = opts.value
+    const root = opts.value
+    let value = root
     if (!active()) return false
     if (node.path.length && value !== node.ancestors[0]) return false
     for (const [index, key] of node.path.entries()) {
@@ -642,7 +648,12 @@ function Actions(props: {
       if (index + 1 < node.path.length && value !== node.ancestors[index + 1])
         return false
     }
-    return Object.is(value, node.value) && editText(value) === initial
+    return (
+      Object.is(value, node.value) &&
+      editText(value) === initial &&
+      Object.is(root, opts.value) &&
+      active()
+    )
   }
   let submitting = false
   function submit(input: string) {
@@ -657,7 +668,12 @@ function Actions(props: {
   }
   function save(current: Draft, input: string) {
     const version = revision
-    const active = () => revision === version && draft() === current
+    const active = () => {
+      // Apply host updates before checking whether this editor still owns the draft.
+      flush()
+      return !disposed && revision === version && draft() === current
+    }
+    if (!active()) return
     const valid = isCurrent(current, active)
     if (!active()) return
     if (!valid) {
