@@ -1,5 +1,15 @@
 # @tanstack/devtools-ui
 
+## 0.9.0
+
+### Minor Changes
+
+- [#651](https://github.com/TanStack/devtools/pull/651) [`0091053`](https://github.com/TanStack/devtools/commit/00910536df6f5d1adfc6281db8b354bc5a45043d) - Build list and detail panels or multi-column panels with shared controls, rows, and resize handles. Use CopyButton on its own or add search, paging, and optional edit actions to JsonTree.
+
+### Patch Changes
+
+- [#615](https://github.com/TanStack/devtools/pull/615) [`fd69f70`](https://github.com/TanStack/devtools/commit/fd69f706e08e29ee1adc21cab6a79a8f61df359f) - Stop `Select`'s `value` and `onChange` props from widening the inferred option type with `NoInfer`, so `T` is inferred only from `options`. When `options` have literal values, a `value` outside them is now a type error instead of silently widening `T`; an explicit `Select<string>` or `string`-typed options still accept any string.
+
 ## 0.8.0
 
 ### Minor Changes
