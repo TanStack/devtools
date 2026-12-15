@@ -214,6 +214,12 @@ export function CachePanel(props: { theme: 'light' | 'dark' }) {
 
 `JsonTree` is read-only by default. Each edit gives you a path and a new value. Keep the path segments intact. For example, `['items', 0, 'a.b']` points to the key `a.b` in the first item. Validate the value before you write it to the cache.
 
+`JsonTree` rejects an edit if the target changed or disappeared, or if the new integer would lose precision.
+
+`JsonTree` searches large trees in batches. If paths remain, select **Continue search** to resume where the search stopped. **Show more** displays the next page of entries under an expanded node.
+
+The default copy action rejects unsupported iterables without consuming them. To copy these values, pass a custom `serialize` function to `CopyButton`.
+
 See the [Query panel example](https://github.com/TanStack/devtools/blob/main/examples/solid/devtools-ui/src/query-panel.tsx) for more rows and cache controls.
 
 #### Router: inspect a route and its match

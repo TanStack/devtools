@@ -1,5 +1,5 @@
 ﻿import dayjs from 'dayjs'
-import { createSignal } from 'solid-js'
+import { createSignal, onCleanup } from 'solid-js'
 
 export type TreePath = ReadonlyArray<string | number>
 export type TreeNode = { path: TreePath; key?: string | number; value: unknown }
@@ -27,16 +27,20 @@ type Cursor = {
   done: boolean
   limit: number
 }
-function iterable(value: object): value is Iterable<unknown> {
+function hasMethod(value: object, key: PropertyKey) {
   for (
     let current: object | null = value;
     current;
     current = Object.getPrototypeOf(current)
   ) {
-    const descriptor = Object.getOwnPropertyDescriptor(current, Symbol.iterator)
+    const descriptor = Object.getOwnPropertyDescriptor(current, key)
     if (descriptor) return typeof descriptor.value === 'function'
   }
   return false
+}
+
+function iterable(value: object): value is Iterable<unknown> {
+  return hasMethod(value, Symbol.iterator)
 }
 
 // Check the descriptor first. Read data through the proxy so Solid tracks it.
@@ -48,15 +52,15 @@ export function treeProperty(value: object, key: string | number) {
 
 export function editText(value: unknown) {
   const seen = new Set<object>()
-  function snapshot(item: unknown): unknown {
+  function snapshot(item: unknown, indent: string): string {
     if (item === null || typeof item === 'string' || typeof item === 'boolean')
-      return item
+      return JSON.stringify(item)
     if (
       typeof item === 'number' &&
       Number.isFinite(item) &&
       !Object.is(item, -0)
     )
-      return item
+      return Number.isInteger(item) ? BigInt(item).toString() : String(item)
     if (typeof item !== 'object' || seen.has(item)) throw new TypeError()
     seen.add(item)
     const array = Array.isArray(item)
@@ -69,15 +73,19 @@ export function editText(value: unknown) {
     if (Reflect.ownKeys(item).length !== keys.length + (array ? 1 : 0))
       throw new TypeError()
     if (array && keys.length !== item.length) throw new TypeError()
+    if (!keys.length) return array ? '[]' : '{}'
+    const childIndent = indent + '  '
     const entries = keys.map((key, index) => {
       const property = treeProperty(item, key)
       if (!property || (array && key !== String(index))) throw new TypeError()
-      return [key, snapshot(property.value)] as const
+      const prefix = array ? '' : JSON.stringify(key) + ': '
+      return childIndent + prefix + snapshot(property.value, childIndent)
     })
-    return array ? entries.map(([, v]) => v) : Object.fromEntries(entries)
+    const body = '\n' + entries.join(',\n') + '\n' + indent
+    return array ? '[' + body + ']' : '{' + body + '}'
   }
   try {
-    return JSON.stringify(snapshot(value), null, 2)
+    return snapshot(value, '')
   } catch {
     return undefined
   }
@@ -85,6 +93,17 @@ export function editText(value: unknown) {
 
 export function createReader() {
   const cursors = new WeakMap<object, Cursor>()
+  const pending = new Set<Iterator<unknown>>()
+  onCleanup(() => {
+    for (const iterator of pending) {
+      try {
+        if (hasMethod(iterator, 'return')) iterator.return?.()
+      } catch {
+        // One failed close must not prevent the other iterators from closing.
+      }
+    }
+    pending.clear()
+  })
   const [revision, refresh] = createSignal(0)
   return function read(node: Entry, size: number) {
     const { value } = node
@@ -120,31 +139,70 @@ export function createReader() {
       const property = treeProperty(value, key)
       return property
         ? entry(key, property.value)
-        : entry(key, '[Accessor]', String(key), false)
+        : entry(
+            key,
+            Object.prototype.hasOwnProperty.call(value, key)
+              ? '[Accessor]'
+              : '[Empty]',
+            String(key),
+            false,
+          )
     }
     let failed = false
-    let entries: Array<Entry>
+    let count: number
+    let children: () => Iterable<Entry>
     let more: (() => void) | undefined
-    if (array)
-      entries = Array.from({ length: value.length }, (_, i) => propertyEntry(i))
-    else if (value instanceof Map)
-      entries = Array.from(
-        Map.prototype.entries.call(value),
-        ([key, item], i) =>
-          entry(
+    if (array) {
+      count = value.length
+      children = function* () {
+        for (let i = 0; i < count; i++) yield propertyEntry(i)
+      }
+    } else if (value instanceof Map) {
+      try {
+        count = Reflect.get(Map.prototype, 'size', value)
+      } catch {
+        return {
+          count: 0,
+          children: () => [],
+          failed: false,
+          list: false,
+          editable: false,
+        }
+      }
+      children = function* () {
+        let i = 0
+        for (const [key, item] of Map.prototype.entries.call(value)) {
+          yield entry(
             i,
             key !== null && typeof key === 'object'
               ? { key, value: item }
               : item,
             typeof key === 'string' ? key : (scalar(key) ?? 'Key ' + i),
             false,
-          ),
-      )
-    else if (value instanceof Set)
-      entries = Array.from(Set.prototype.values.call(value), (item, i) =>
-        entry(i, item, String(i), false),
-      )
-    else if (iterable(value)) {
+          )
+          i++
+        }
+      }
+    } else if (value instanceof Set) {
+      try {
+        count = Reflect.get(Set.prototype, 'size', value)
+      } catch {
+        return {
+          count: 0,
+          children: () => [],
+          failed: false,
+          list: false,
+          editable: false,
+        }
+      }
+      children = function* () {
+        let i = 0
+        for (const item of Set.prototype.values.call(value)) {
+          yield entry(i, item, String(i), false)
+          i++
+        }
+      }
+    } else if (iterable(value)) {
       revision()
       const batch = Number.isFinite(size) ? size : 50
       let cursor = cursors.get(value)
@@ -160,7 +218,11 @@ export function createReader() {
       const current = cursor
       if (!current.done) {
         try {
-          current.iterator ??= value[Symbol.iterator]()
+          if (!current.iterator) {
+            current.iterator = value[Symbol.iterator]()
+            if (!Object.is(current.iterator, value))
+              pending.add(current.iterator)
+          }
           while (current.items.length <= current.limit) {
             const next = current.iterator.next()
             if (next.done) {
@@ -172,20 +234,34 @@ export function createReader() {
         } catch {
           current.failed = true
           current.done = true
+        } finally {
+          if (current.done && current.iterator) {
+            pending.delete(current.iterator)
+            current.iterator = undefined
+          }
         }
       }
       failed = current.failed
-      entries = current.items
-        .slice(0, current.limit)
-        .map((item, i) => entry(i, item, String(i), false))
+      count = Math.min(current.items.length, current.limit)
+      children = function* () {
+        for (let i = 0; i < count; i++)
+          yield entry(i, current.items[i], String(i), false)
+      }
       if (current.items.length > current.limit)
         more = () => {
           current.limit += batch
           refresh((n) => n + 1)
         }
-    } else entries = Object.keys(value).map(propertyEntry)
+    } else {
+      const keys = Object.keys(value)
+      count = keys.length
+      children = function* () {
+        for (const key of keys) yield propertyEntry(key)
+      }
+    }
     return {
-      entries,
+      count,
+      children,
       failed,
       more,
       list:

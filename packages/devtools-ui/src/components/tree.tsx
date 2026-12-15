@@ -1,4 +1,14 @@
-﻿import { For, Show, createMemo, createSignal } from 'solid-js'
+﻿import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createReaction,
+  createSignal,
+  getOwner,
+  onCleanup,
+  runWithOwner,
+} from 'solid-js'
 import { createStyles } from '../styles/use-styles'
 import {
   createReader,
@@ -42,71 +52,231 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
 ) {
   const read = createReader()
   const expansion = new Map<string, boolean>()
+  const root = createMemo<Entry>(() => ({
+    value: props.value,
+    path: [],
+    ancestors: [],
+    address: '',
+    label: props.label ?? '',
+    safe: true,
+  }))
+  const [revision, reset] = createSignal(0)
+  const search = createMemo(() => {
+    const term = props.search?.toLowerCase() ?? ''
+    const filter = props.filter
+    if (!term && !filter) return
+    revision()
+    const owner = getOwner()
+    const size = pageSize(props)
+    const format = props.config?.dateFormat
+    const matches = new WeakMap<Entry, () => Array<Entry>>()
+    const changed = new Set<() => void>()
+    const misses = new WeakSet<object>()
+    function frame(node: Entry) {
+      const data = read(node, size)
+      const rows: Array<Entry> = []
+      const [entries, setEntries] = createSignal(rows)
+      if (data?.count) matches.set(node, entries)
+      return {
+        node,
+        rows,
+        publish: () => setEntries([...rows]),
+        children: data?.children()[Symbol.iterator](),
+        remaining: data?.count ?? 0,
+        pending: Boolean(data?.failed || data?.more),
+        included: false,
+        cyclic: node.ancestors.some((a) => a === node.value),
+      }
+    }
+    const stack = [frame(root())]
+    let visibleDepth = 0
+    let reveal = false
+    function advance() {
+      let budget = 200
+      let rowsLeft = 200
+      while (stack.length) {
+        // A match can have ancestors from earlier batches. Limit new rows too.
+        while (reveal && visibleDepth < stack.length - 1) {
+          if (!rowsLeft--) return true
+          const ancestor = stack[visibleDepth++]!
+          const current = stack[visibleDepth]!
+          current.included = true
+          ancestor.rows.push(current.node)
+          changed.add(ancestor.publish)
+        }
+        reveal = false
+        const parent = stack[stack.length - 1]!
+        if (!parent.remaining) {
+          stack.pop()
+          if (parent.included) visibleDepth--
+          const value = parent.node.value
+          if (parent.cyclic && stack.length)
+            stack[stack.length - 1]!.cyclic = true
+          // Only reuse a complete miss. Cycles and filters can depend on the path.
+          if (
+            !filter &&
+            !parent.cyclic &&
+            !parent.included &&
+            value &&
+            typeof value === 'object'
+          )
+            misses.add(value)
+          continue
+        }
+        if (!budget--) return true
+        const next = parent.children!.next()
+        if (next.done) {
+          parent.remaining = 0
+          continue
+        }
+        parent.remaining--
+        const node = next.value
+        const hit =
+          (!filter || filter(node)) &&
+          (!term ||
+            node.label.toLowerCase().includes(term) ||
+            text(node, format)?.toLowerCase().includes(term))
+        if (
+          !hit &&
+          node.value &&
+          typeof node.value === 'object' &&
+          misses.has(node.value)
+        )
+          continue
+        const child = frame(node)
+        stack.push(child)
+        reveal = Boolean(hit || child.pending)
+      }
+      return false
+    }
+    const [more, setMore] = createSignal(advance())
+    changed.clear()
+    function resume() {
+      // Track reads from each batch until the search changes.
+      let remaining = false
+      runWithOwner(owner, () => {
+        const track = createReaction(() => {
+          reset((n) => n + 1)
+        })
+        track(() => {
+          remaining = advance()
+        })
+      })
+      for (const publish of changed) publish()
+      changed.clear()
+      setMore(remaining)
+    }
+    return { matches, more, resume }
+  })
   return (
     <Row
       expansion={expansion}
       options={props}
       read={read}
-      node={{
-        value: props.value,
-        path: [],
-        ancestors: [],
-        address: '',
-        label: props.label ?? '',
-        safe: true,
-      }}
+      node={root()}
+      matches={search()?.matches}
+      resume={search()?.more() ? search()?.resume : undefined}
     />
   )
+}
+
+function pageSize(opts: Options) {
+  return opts.pageSize && opts.pageSize >= 1
+    ? Math.floor(opts.pageSize)
+    : Infinity
+}
+function text(node: Entry, format?: string) {
+  return node.ancestors.some((a) => a === node.value)
+    ? '[Circular]'
+    : scalar(node.value, format)
 }
 
 function highlight(text: string, query: string) {
   if (!query) return text
   const parts: Array<JSX.Element> = []
-  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+  const lower = text.toLowerCase()
+  const term = query.toLowerCase()
+  let index = lower.indexOf(term)
+  if (index < 0) return text
+
+  // A single character such as ? can occupy two positions in lowercase text.
+  const offsets: Array<number> = []
+  if (lower.length !== text.length) {
+    for (let i = 0; i < text.length; i++) {
+      for (let j = 0; j < text[i]!.toLowerCase().length; j++) offsets.push(i)
+    }
+  }
   let start = 0
-  for (const match of text.matchAll(pattern)) {
-    parts.push(text.slice(start, match.index), <mark>{match[0]}</mark>)
-    start = match.index + match[0].length
+  while (index !== -1) {
+    const last = index + term.length - 1
+    const from = offsets[index] ?? index
+    const end = (offsets[last] ?? last) + 1
+    parts.push(text.slice(start, from), <mark>{text.slice(from, end)}</mark>)
+    start = end
+    index = lower.indexOf(term, last + 1)
   }
   return [...parts, text.slice(start)]
 }
 
 function Row(props: {
+  reportInvalid?: (delta: number) => void
+  resume?: () => void
+  matches?: WeakMap<Entry, () => Array<Entry>>
   expansion: Map<string, boolean>
   node: Entry
   options: Options & { value: unknown }
   read: ReturnType<typeof createReader>
 }) {
+  // Break long paths into separate Solid updates before the call stack fills.
+  const depth = props.node.path.length
+  const [ready, setReady] = createSignal(depth === 0 || depth % 24 !== 0)
+  if (!ready()) {
+    let disposed = false
+    onCleanup(() => {
+      disposed = true
+    })
+    queueMicrotask(() => {
+      if (!disposed) setReady(true)
+    })
+  }
   const expansion = props.expansion
   const opts = props.options
   const styles = createStyles()
   const tree = () => styles().tree
   const root = () => !props.node.path.length
-  const size = () =>
-    opts.pageSize && opts.pageSize >= 1 ? Math.floor(opts.pageSize) : Infinity
+  const size = () => pageSize(opts)
   const data = createMemo(() => props.read(props.node, size()))
   const query = () => opts.search ?? ''
-  const text = (node: Entry) =>
-    node.ancestors.some((a) => a === node.value)
-      ? '[Circular]'
-      : scalar(node.value, opts.config?.dateFormat)
-  function matches(node: Entry): boolean {
-    const term = query().toLowerCase()
-    if (
-      (!opts.filter || opts.filter(node)) &&
-      (!term ||
-        node.label.toLowerCase().includes(term) ||
-        text(node)?.toLowerCase().includes(term))
-    )
-      return true
-    const children = props.read(node, size())
-    return Boolean(
-      children?.failed || children?.more || children?.entries.some(matches),
-    )
-  }
-  const entries = createMemo(() => data()?.entries.filter(matches) ?? [])
   const target = createMemo(() => props.node.value)
   const pathKey = createMemo(() => JSON.stringify(props.node.path))
+  const entries = createMemo(() =>
+    props.matches
+      ? (props.matches.get(props.node)?.() ?? [])
+      : Array.from(data()?.children() ?? []),
+  )
+  // Use only entries the tree has read. Check the full value on click.
+  const [invalidChildren, setInvalidChildren] = createSignal(0)
+  const reportInvalid = (delta: number) => setInvalidChildren((n) => n + delta)
+  const invalidBulk = createMemo(() => {
+    if (!opts.onBulkEdit) return false
+    if (invalidChildren()) return true
+    return entries().some(({ safe, value, ancestors }) => {
+      if (!safe) return true
+      if (value === null || typeof value !== 'object')
+        return editText(value) === undefined
+      return (
+        ancestors.includes(value) ||
+        Object.getPrototypeOf(value) !==
+          (Array.isArray(value) ? Array.prototype : Object.prototype)
+      )
+    })
+  })
+  createEffect(invalidBulk, (invalid) => {
+    if (!invalid || !props.reportInvalid) return
+    const report = props.reportInvalid
+    report(1)
+    return () => report(-1)
+  })
   const [pages, setPages] = createSignal(() => {
     query()
     opts.filter
@@ -152,7 +322,7 @@ function Row(props: {
     setOpen(next)
   }
   const nonempty = () =>
-    Boolean(data()?.failed || data()?.entries.length || data()?.more)
+    Boolean(data()?.failed || data()?.count || data()?.more)
   const value = () => props.node.value
   const syntax = () =>
     typeof value() === 'number' || typeof value() === 'bigint'
@@ -216,7 +386,7 @@ function Row(props: {
           </span>
           <Show when={nonempty()}>
             <span class={tree().info}>
-              {data()?.entries.length}
+              {data()?.count}
               {data()?.more ? '+' : ''} items{' '}
             </span>
           </Show>
@@ -237,7 +407,10 @@ function Row(props: {
               }
             >
               {custom() === undefined
-                ? highlight(text(props.node) ?? '', query())
+                ? highlight(
+                    text(props.node, opts.config?.dateFormat) ?? '',
+                    query(),
+                  )
                 : custom()}
             </span>
           }
@@ -251,9 +424,11 @@ function Row(props: {
               data-tsd-separator={root() ? undefined : ''}
               class={tree().expandedLine(!root())}
             >
-              <For each={[...visible().keys()]}>
+              <For each={ready() ? [...visible().keys()] : []}>
                 {(key) => (
                   <Row
+                    reportInvalid={reportInvalid}
+                    matches={props.matches}
                     expansion={expansion}
                     options={opts}
                     read={props.read}
@@ -268,6 +443,7 @@ function Row(props: {
                 <button
                   type="button"
                   data-tsd-control
+                  data-tsd-tree-action
                   onClick={() => {
                     if (visible().size === entries().length) data()?.more?.()
                     setPages((p) => p + 1)
@@ -296,18 +472,63 @@ function Row(props: {
               node={props.node}
               options={opts}
               collection={Boolean(data()?.editable)}
+              invalidBulk={invalidBulk()}
             />
           </Show>
         </span>
       </span>
+      <Show when={props.resume}>
+        <button
+          type="button"
+          data-tsd-control
+          data-tsd-tree-action
+          onClick={() => props.resume?.()}
+        >
+          Continue search
+        </button>
+      </Show>
     </span>
   )
+}
+
+// JSON.parse has checked the syntax. Skip strings and read each number in full.
+function hasRoundedInteger(input: string) {
+  const tokens = /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g
+  for (const [token] of input.matchAll(tokens)) {
+    if (token.startsWith('"')) continue
+    const value = Number(token)
+    if (!Number.isFinite(value)) return true
+    if (!Number.isInteger(value)) continue
+
+    const negative = token.startsWith('-')
+    const [mantissa, exponent = '0'] = token
+      .slice(negative ? 1 : 0)
+      .split(/[eE]/)
+    const [whole, fraction = ''] = mantissa!.split('.')
+    const digits = (whole + fraction).replace(/^0+/, '')
+    if (!digits) continue
+    const length = digits.length + Number(exponent) - fraction.length
+    if (
+      length < digits.length &&
+      /[1-9]/.test(digits.slice(Math.max(0, length)))
+    )
+      continue
+    // Compare lengths before padding so even a huge exponent cannot grow the string.
+    const exact = BigInt(Math.abs(value)).toString()
+    if (
+      length !== exact.length ||
+      digits.slice(0, length).padEnd(length, '0') !== exact
+    )
+      return true
+  }
+  return false
 }
 
 function Actions(props: {
   node: Entry
   options: Options & { value: unknown }
   collection: boolean
+  invalidBulk: boolean
 }) {
   const opts = props.options
   const allowed = (action: Action) => opts.canEdit?.(props.node, action) ?? true
@@ -317,9 +538,7 @@ function Actions(props: {
     target() === null ||
     ['string', 'boolean', 'number'].includes(typeof target())
   const initial = createMemo(() =>
-    (opts.onBulkEdit && props.collection) || (opts.onEdit && editable())
-      ? editText(target())
-      : undefined,
+    opts.onEdit && editable() ? editText(target()) : undefined,
   )
   type Draft = {
     node: Entry
@@ -331,42 +550,51 @@ function Actions(props: {
     opts.editKey
     target()
     pathKey()
-    initial()
     return undefined
   })
+  // Solid can batch a host's Cancel or Edit click until Save returns.
+  let revision = 0
   const [invalid, setInvalid] = createSignal(false)
   function begin(button: HTMLButtonElement, bulk: boolean) {
     const text = editText(target())
     if (text === undefined) return
+    revision++
     setInvalid(false)
     setDraft({ node: props.node, button, bulk, initial: text })
   }
-  function cancel() {
-    draft()?.button.focus()
+  function closeDraft(button = draft()?.button) {
+    revision++
     setDraft(undefined)
+    if (button?.isConnected) button.focus()
   }
   function isCurrent({ node, initial }: Draft) {
     let value = opts.value
+    if (node.path.length && value !== node.ancestors[0]) return false
     for (const [index, key] of node.path.entries()) {
       if (typeof value !== 'object' || value === null) return false
       const property = treeProperty(value, key)
       if (!property) return false
       value = property.value
-      // A different array item can have the same field value.
-      if (
-        typeof key === 'number' &&
-        index + 1 < node.path.length &&
-        value !== node.ancestors[index + 1]
-      )
+      // A different parent can have the same field value.
+      if (index + 1 < node.path.length && value !== node.ancestors[index + 1])
         return false
     }
     return Object.is(value, node.value) && editText(value) === initial
   }
+  let submitting = false
   function submit(input: string) {
     const current = draft()
-    if (!current) return
+    if (!current || submitting) return
+    submitting = true
+    try {
+      save(current, input)
+    } finally {
+      submitting = false
+    }
+  }
+  function save(current: Draft, input: string) {
     if (!isCurrent(current)) {
-      cancel()
+      closeDraft()
       return
     }
     let next: unknown
@@ -377,16 +605,24 @@ function Actions(props: {
       return
     }
     if (
+      hasRoundedInteger(input) ||
       editText(next) === undefined ||
       (!current.bulk && next !== null && typeof next === 'object')
     ) {
       setInvalid(true)
       return
     }
+    const version = revision
+    const path = [...current.node.path]
     if (allowed(current.bulk ? 'bulk' : 'edit')) {
       const callback = current.bulk ? opts.onBulkEdit : opts.onEdit
-      cancel()
-      callback?.(props.node.path, next)
+      if (revision !== version || draft() !== current) return
+      try {
+        if (!isCurrent(current)) return
+        callback?.(path, next)
+      } finally {
+        if (revision === version) closeDraft(current.button)
+      }
     }
   }
   let field: HTMLTextAreaElement | undefined
@@ -402,6 +638,7 @@ function Actions(props: {
       >
         <button
           data-tsd-control
+          data-tsd-tree-action
           type="button"
           onClick={(e) => begin(e.currentTarget, false)}
         >
@@ -413,6 +650,7 @@ function Actions(props: {
       >
         <button
           data-tsd-control
+          data-tsd-tree-action
           type="button"
           onClick={() => opts.onDelete?.(props.node.path)}
         >
@@ -422,6 +660,7 @@ function Actions(props: {
       <Show when={opts.onClear && props.collection && allowed('clear')}>
         <button
           data-tsd-control
+          data-tsd-tree-action
           type="button"
           onClick={() => opts.onClear?.(props.node.path)}
         >
@@ -432,12 +671,13 @@ function Actions(props: {
         when={
           opts.onBulkEdit &&
           props.collection &&
-          initial() !== undefined &&
+          !props.invalidBulk &&
           allowed('bulk')
         }
       >
         <button
           data-tsd-control
+          data-tsd-tree-action
           type="button"
           onClick={(e) => begin(e.currentTarget, true)}
         >
@@ -447,6 +687,7 @@ function Actions(props: {
       <Show when={draft()}>
         <textarea
           data-tsd-control
+          data-tsd-tree-action
           ref={field}
           aria-label="JSON value"
           aria-invalid={invalid() ? 'true' : 'false'}
@@ -454,18 +695,24 @@ function Actions(props: {
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.preventDefault()
-              cancel()
+              closeDraft()
             }
           }}
         />
         <button
           data-tsd-control
+          data-tsd-tree-action
           type="button"
           onClick={() => submit(field?.value ?? '')}
         >
           Save
         </button>
-        <button data-tsd-control type="button" onClick={cancel}>
+        <button
+          data-tsd-control
+          data-tsd-tree-action
+          type="button"
+          onClick={() => closeDraft()}
+        >
           Cancel
         </button>
         <Show when={invalid()}>

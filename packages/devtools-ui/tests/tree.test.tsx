@@ -59,6 +59,23 @@ describe('JsonTree', () => {
     return target
   }
 
+  it.each([
+    ['k', 'KK', 'K'],
+    ['i', 'İİ', 'İ'],
+    ['x', 'İXİX', 'X'],
+    ['i\u0307x', 'İXİX', 'İX'],
+  ])(
+    'highlights the original text for a search for %s',
+    (search, text, match) => {
+      mount(() => <JsonTree value={{ [text]: text }} search={search} />)
+      const marks = Array.from(
+        container.querySelectorAll('mark'),
+        (el) => el.textContent,
+      )
+      expect(marks).toStrictEqual([match, match, match, match])
+    },
+  )
+
   it('searches before paging and restores closed branches', () => {
     const [state, update] = createStore({ search: '' })
     mount(() => (
@@ -101,6 +118,98 @@ describe('JsonTree', () => {
     expect(container.textContent).toContain('Custom')
     expect(container.textContent).not.toContain('secret')
     expect(container.textContent).not.toContain('Edit')
+  })
+
+  it('keeps holes and accessors distinct and read-only', () => {
+    const items = new Array<string>(3)
+    const get = vi.fn<() => string>(() => 'hidden')
+    Object.defineProperty(items, 1, { get })
+    items[2] = 'last'
+    mount(() => <JsonTree value={items} onEdit={vi.fn<() => void>()} />)
+    expect(container.textContent).toContain('[Empty]')
+    expect(container.textContent.match(/\[Accessor\]/g)).toHaveLength(1)
+    expect(container.textContent).toMatch(/2.*last/)
+    expect(container.textContent.match(/Edit/g)).toHaveLength(1)
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it.each([new Map(), new Set()])(
+    'shows a collection proxy as an empty object',
+    (collection) => {
+      renderTree(new Proxy(collection, {}))
+      expect(container.textContent).toContain('{}')
+    },
+  )
+
+  it('closes only unfinished factory iterators on disposal', () => {
+    function* items() {
+      yield 1
+      yield 2
+      yield 3
+      yield 4
+      yield 5
+    }
+    const owned = items()
+    const borrowed = items()
+    const close = vi.spyOn(owned, 'return')
+    const other = vi.spyOn(borrowed, 'return')
+    const child = { [Symbol.iterator]: () => owned }
+    mount(() => (
+      <JsonTree
+        value={{ child, alias: child, borrowed }}
+        pageSize={3}
+        defaultExpansionDepth={2}
+      />
+    ))
+    expect(container.textContent).toContain('borrowed')
+    expect(close).not.toHaveBeenCalled()
+    dispose()
+    dispose = () => {}
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(other).not.toHaveBeenCalled()
+    expect(borrowed.next().value).toBe(5)
+  })
+
+  it('forgets finished and failed cursors and continues after a close throws', () => {
+    function* items() {
+      yield 1
+      yield 2
+      yield 3
+      yield 4
+      yield 5
+    }
+    const finished = [1].values()
+    const failed = items()
+    const broken = items()
+    const last = items()
+    const done = vi.fn<() => IteratorResult<number>>(() => ({
+      done: true,
+      value: undefined,
+    }))
+    Object.defineProperty(finished, 'return', { value: done })
+    vi.spyOn(failed, 'next').mockImplementation(() => {
+      throw new Error('read')
+    })
+    const failedClose = vi.spyOn(failed, 'return')
+    const brokenClose = vi.spyOn(broken, 'return').mockImplementation(() => {
+      throw new Error('close')
+    })
+    const lastClose = vi.spyOn(last, 'return')
+    const value = [finished, failed, broken, last].map((iterator) => ({
+      [Symbol.iterator]: () => iterator,
+    }))
+    mount(() => (
+      <JsonTree value={value} pageSize={4} defaultExpansionDepth={2} />
+    ))
+    expect(container.querySelector('[role="alert"]')).toHaveTextContent(
+      'Could not read iterable',
+    )
+    dispose()
+    dispose = () => {}
+    expect(done).not.toHaveBeenCalled()
+    expect(failedClose).not.toHaveBeenCalled()
+    expect(brokenClose).toHaveBeenCalledTimes(1)
+    expect(lastClose).toHaveBeenCalledTimes(1)
   })
 
   it('reports a failed iterator factory once across shared branches', () => {
@@ -510,30 +619,113 @@ describe('JsonTree', () => {
     expect(fn).not.toHaveBeenCalled()
   })
 
-  it('handles unavailable clipboard and serialization errors', () => {
+  it('reports an unavailable clipboard', () => {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: undefined,
     })
-    mount(() => (
-      <CopyButton
-        label="Copy"
-        value={1}
-        serialize={() => {
-          throw new Error('invalid')
-        }}
-      />
-    ))
+    mount(() => <CopyButton value={1} />)
     const copy = container.querySelector('button')!
     copy.click()
     expect(copy).toHaveAttribute('data-copy-state', 'ErrorCopy')
-    const writeText = vi.fn<() => void>()
+  })
+
+  it('reports a throwing serializer without writing', () => {
+    const serialize = vi.fn<() => never>(() => {
+      throw new Error('invalid')
+    })
+    const writeText = vi.fn<Clipboard['writeText']>()
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText },
     })
+    mount(() => <CopyButton value={1} serialize={serialize} />)
+    const copy = container.querySelector('button')!
+    copy.click()
+    expect(serialize).toHaveBeenCalledWith(1)
+    expect(copy).toHaveAttribute('data-copy-state', 'ErrorCopy')
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it.each([Symbol.iterator, Symbol.asyncIterator])(
+    'rejects nested %s getters without invoking them',
+    (symbol) => {
+      const get = vi.fn<() => unknown>(() => () => [42].values())
+      const child = Object.defineProperty({}, symbol, { get })
+      const writeText = vi.fn<Clipboard['writeText']>()
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      })
+      mount(() => <CopyButton value={{ child }} />)
+      const copy = container.querySelector('button')!
+      copy.click()
+      expect(get).not.toHaveBeenCalled()
+      expect(writeText).not.toHaveBeenCalled()
+      expect(copy).toHaveAttribute('data-copy-state', 'ErrorCopy')
+    },
+  )
+
+  it('rejects nested generators without consuming them', () => {
+    function* items() {
+      yield 'first'
+    }
+    const value = items()
+    const writeText = vi.fn<Clipboard['writeText']>()
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    mount(() => <CopyButton value={{ value }} />)
+    const copy = container.querySelector('button')!
     copy.click()
     expect(writeText).not.toHaveBeenCalled()
+    expect(copy).toHaveAttribute('data-copy-state', 'ErrorCopy')
+    expect(value.next().value).toBe('first')
+  })
+
+  it('allows a custom serializer to copy an iterable without reading it', async () => {
+    const factory = vi.fn<() => Iterator<number>>(() => [1].values())
+    const value = { [Symbol.iterator]: factory }
+    const serialize = vi.fn<(item: unknown) => string>(() => 'custom')
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    mount(() => <CopyButton value={value} serialize={serialize} />)
+    const copy = container.querySelector('button')!
+    copy.click()
+    await Promise.resolve()
+    flush()
+    expect(serialize.mock.calls[0]?.[0]).toBe(value)
+    expect(writeText).toHaveBeenCalledWith('custom')
+    expect(copy).toHaveAttribute('data-copy-state', 'SuccessCopy')
+    expect(factory).not.toHaveBeenCalled()
+  })
+
+  it('clears feedback while a second copy waits', async () => {
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    mount(() => <CopyButton value={1} />)
+    const copy = container.querySelector('button')!
+    copy.click()
+    await Promise.resolve()
+    flush()
+    expect(copy).toHaveAttribute('data-copy-state', 'SuccessCopy')
+    copy.click()
+    expect(copy).toHaveAttribute('data-copy-state', 'NoCopy')
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('')
+    await Promise.resolve()
+    flush()
+    expect(copy).toHaveAttribute('data-copy-state', 'SuccessCopy')
   })
 
   it('copies plain text and clears the feedback timer on disposal', async () => {

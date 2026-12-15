@@ -30,6 +30,9 @@ function serializeTree(value: unknown) {
       ])
     else if (item instanceof Set)
       result = Array.from(Set.prototype.values.call(item)).map(snapshot)
+    // Even checking whether an iterator getter returns a method can run user code.
+    else if (Symbol.iterator in item || Symbol.asyncIterator in item)
+      throw new TypeError('Cannot copy an iterable')
     else
       result = Object.fromEntries(
         Object.keys(item).map((key) => [
@@ -64,6 +67,7 @@ export function CopyButton(props: {
   async function copy(button: HTMLButtonElement) {
     const id = ++request
     clearTimeout(timer)
+    setState('NoCopy')
     let success = false
     try {
       const win = button.ownerDocument.defaultView

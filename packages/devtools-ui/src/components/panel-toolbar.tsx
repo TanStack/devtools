@@ -91,11 +91,15 @@ export function PanelTabs<
   const TOptions extends Array<Tab<T>> = Array<Tab<T>>,
 >(props: Choice<TOptions[number]['value']> & { options: TOptions }) {
   let list: HTMLDivElement | undefined
-  // Moving a focused button can drop focus even when Solid reuses the node.
-  const tabs = createMemo(() => ({
-    options: props.options,
-    focused: list?.querySelector<HTMLButtonElement>('button:focus'),
-  }))
+  const tabs = createMemo(() => {
+    const options = props.options
+    // Track disabled changes before the browser moves focus, even for a stable array.
+    for (const option of options) void option.disabled
+    return {
+      options,
+      focused: list?.querySelector<HTMLButtonElement>('button:focus'),
+    }
+  })
   createEffect(tabs, ({ focused }) => {
     if (!list || !focused) return
     const { activeElement, body } = list.ownerDocument

@@ -285,6 +285,37 @@ describe('Panel controls', () => {
     expect(second.tabIndex).toBe(0)
   })
 
+  it('moves focus when a tab becomes disabled in the same options array', () => {
+    const [disabled, setDisabled] = createSignal(false)
+    const options = [
+      {
+        value: 1,
+        label: 'One',
+        panelId: 'first',
+        get disabled() {
+          return disabled()
+        },
+      },
+      { value: 2, label: 'Two', panelId: 'second' },
+    ]
+    mount('light', () => (
+      <PanelTabs
+        label="Views"
+        options={options}
+        value={1}
+        onChange={() => {}}
+      />
+    ))
+    const [first, second] =
+      host.querySelectorAll<HTMLButtonElement>('[role=tab]')
+    first!.focus()
+    setDisabled(true)
+    flush()
+    expect(first).toBeDisabled()
+    expect(second).toHaveAttribute('tabindex', '0')
+    expect(second).toHaveFocus()
+  })
+
   it('moves focus and selection across enabled tabs', () => {
     const [value, setValue] = createSignal<number>(1)
     const change = vi.fn<(next: number) => void>((next: number) =>

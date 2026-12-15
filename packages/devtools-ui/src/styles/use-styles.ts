@@ -556,8 +556,7 @@ const stylesFactory = (theme: TanStackDevtoolsTheme) => {
           color: ${semantic.color.syntax.selectionText};
         }
 
-        & button:not([aria-expanded]):not([data-copy-state]),
-        & textarea {
+        & [data-tsd-tree-action] {
           color: ${semantic.color.text.primary};
           background: transparent;
           border: 1px solid ${semantic.color.border.decorative};
@@ -568,7 +567,7 @@ const stylesFactory = (theme: TanStackDevtoolsTheme) => {
             outline-offset: 2px;
           }
         }
-        & button {
+        & button[data-tsd-tree-action] {
           cursor: pointer;
         }
         margin-left: ${isRoot ? '0' : semantic.space[4]};

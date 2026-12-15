@@ -1,0 +1,219 @@
+﻿import { render } from '@solidjs/web'
+import { createSignal, flush } from 'solid-js'
+import { afterEach, describe, expect, it } from 'vitest'
+import { ThemeContextProvider } from '../src/components/theme'
+import { JsonTree } from '../src/components/tree'
+import type { JSX } from '@solidjs/web'
+
+const host = document.createElement('div')
+let dispose: () => void
+function mount(view: () => JSX.Element) {
+  dispose = render(
+    () => <ThemeContextProvider theme="light">{view()}</ThemeContextProvider>,
+    host,
+  )
+}
+
+describe('Tree search', () => {
+  afterEach(() => dispose())
+
+  function buttons(name = 'Continue search') {
+    return [...host.querySelectorAll('button')].filter(
+      (b) => b.textContent === name,
+    )
+  }
+  function shared(depth: number, leaf: unknown) {
+    let value = leaf
+    for (let i = 0; i < depth; i++) value = { left: value, right: value }
+    return value
+  }
+
+  function mountChain(depth: number) {
+    let value: unknown = 'needle'
+    for (let i = 0; i < depth; i++) value = { child: value }
+    mount(() => <JsonTree value={value} search="needle" />)
+  }
+
+  it('renders a match at the end of the first batch', async () => {
+    mountChain(200)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(host.querySelector('mark')?.textContent).toBe('needle')
+    expect(buttons()).toHaveLength(0)
+  })
+
+  it('renders a deep match after continuing the search', async () => {
+    mountChain(201)
+    expect(host.querySelector('mark')).toBeNull()
+    // The second batch reveals 200 ancestors. The third reveals the leaf.
+    buttons()[0]!.click()
+    flush()
+    buttons()[0]!.click()
+    flush()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(host.querySelector('mark')?.textContent).toBe('needle')
+    expect(buttons()).toHaveLength(0)
+  })
+
+  it('rejects a bulk edit when search hides an accessor', () => {
+    let reads = 0
+    const value = {
+      label: 'needle',
+      get hidden() {
+        return ++reads
+      },
+    }
+    mount(() => (
+      <JsonTree value={value} search="needle" onBulkEdit={() => {}} />
+    ))
+    buttons('Bulk edit')[0]!.click()
+    flush()
+    expect(host.querySelector('textarea')).toBeNull()
+    expect(reads).toBe(0)
+  })
+
+  it('does not snapshot shared collections while searching', () => {
+    let reads = 0
+    const leaf = new Proxy(['needle'], {
+      get(target, key, receiver) {
+        if (key === '0') reads++
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    mount(() => (
+      <JsonTree value={shared(8, leaf)} search="needle" onBulkEdit={() => {}} />
+    ))
+    expect(reads).toBe(host.querySelectorAll('mark').length)
+    expect(buttons()).toHaveLength(1)
+  })
+
+  it('reuses complete misses while checking each alias label', () => {
+    let reads = 0
+    const leaf = new Proxy(
+      { value: 1 },
+      {
+        ownKeys(target) {
+          reads++
+          return Reflect.ownKeys(target)
+        },
+      },
+    )
+    const branch = shared(10, leaf)
+    mount(() => (
+      <JsonTree value={{ first: branch, needle: branch }} search="needle" />
+    ))
+    expect(reads).toBe(1)
+    expect(host.querySelector('mark')?.textContent).toBe('needle')
+    expect(buttons()).toHaveLength(0)
+  })
+
+  it('bounds automatic expansion and keeps earlier matches', () => {
+    mount(() => <JsonTree value={shared(8, 'needle')} search="needle" />)
+    const count = host.querySelectorAll('mark').length
+    expect(count).toBeGreaterThan(0)
+    expect(count).toBeLessThan(256)
+    expect(buttons()).toHaveLength(1)
+    buttons()[0]!.click()
+    flush()
+    expect(host.querySelectorAll('mark').length).toBeGreaterThan(count)
+  })
+
+  it.each(['', 'needle'])(
+    'resumes a path filter with search "%s" and stops at cycles',
+    (search) => {
+      const leaf: Record<string, unknown> = { value: 'needle' }
+      leaf.loop = leaf
+      const paths: Array<string> = []
+      mount(() => (
+        <JsonTree
+          value={shared(7, leaf)}
+          search={search}
+          defaultExpansionDepth={10}
+          filter={(node) => {
+            paths.push(node.path.join('.'))
+            return node.path[0] === 'right' && node.value === 'needle'
+          }}
+        />
+      ))
+      expect(paths).toHaveLength(200)
+      expect(host.textContent).not.toContain('needle')
+      for (let i = 0; i < 2; i++) {
+        buttons()[0]!.click()
+        flush()
+      }
+      expect(buttons()).toHaveLength(0)
+      expect(paths).toHaveLength(510)
+      expect(new Set(paths).size).toBe(paths.length)
+      expect(host.textContent.match(/needle/g)).toHaveLength(64)
+    },
+  )
+
+  it('reads wide arrays in batches and keeps an open editor', () => {
+    let reads = 0
+    const value = new Proxy(
+      Array.from({ length: 201 }, (_, i) => i),
+      {
+        get(target, key, receiver) {
+          if (typeof key === 'string' && /^\d+$/.test(key)) reads++
+          return Reflect.get(target, key, receiver)
+        },
+      },
+    )
+    mount(() => (
+      <JsonTree
+        value={value}
+        search="0"
+        pageSize={1}
+        onEdit={() => {}}
+        onBulkEdit={() => {}}
+      />
+    ))
+    expect(reads).toBe(200)
+    buttons('Edit')[0]!.click()
+    flush()
+    const editor = host.querySelector('textarea')!
+    editor.value = '42'
+    buttons()[0]!.click()
+    flush()
+    expect(host.querySelector('textarea')).toBe(editor)
+    expect(editor.value).toBe('42')
+    expect(buttons()).toHaveLength(0)
+  })
+
+  it('tracks filter dependencies first read in a later batch', () => {
+    const [enabled, setEnabled] = createSignal(true)
+    const value = Array.from({ length: 201 }, (_, i) => i)
+    mount(() => (
+      <JsonTree
+        value={value}
+        filter={(node) => node.key === 200 && enabled()}
+      />
+    ))
+    buttons()[0]!.click()
+    flush()
+    expect(host.textContent).toContain('200')
+    setEnabled(false)
+    flush()
+    expect(host.textContent).not.toContain('200')
+    expect(buttons()).toHaveLength(1)
+  })
+
+  it('resets the cursor for new queries and values and pages matching rows', () => {
+    const [query, setQuery] = createSignal('missing')
+    const [value, setValue] = createSignal(
+      Array.from({ length: 401 }, (_, i) => 'item' + i),
+    )
+    mount(() => <JsonTree value={value()} search={query()} pageSize={1} />)
+    buttons()[0]!.click()
+    flush()
+    setQuery('item')
+    flush()
+    expect(host.textContent).toContain('item0')
+    buttons('Show more')[0]!.click()
+    flush()
+    expect(host.textContent).toContain('item1')
+    setValue(['itemX'])
+    flush()
+    expect(host.textContent).toContain('itemX')
+    expect(buttons()).toHaveLength(0)
+  })
+})
