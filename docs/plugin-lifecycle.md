@@ -21,6 +21,7 @@ interface TanStackDevtoolsPlugin {
     | string
     | ((el: HTMLHeadingElement, props: TanStackDevtoolsPluginProps) => void)
   render: (el: HTMLDivElement, props: TanStackDevtoolsPluginProps) => void
+  destroyTitle?: (heading: HTMLHeadingElement) => void
   destroy?: (pluginId: string) => void
   defaultOpen?: boolean
 }
@@ -66,6 +67,10 @@ Displayed as the tab title in the sidebar. This can be:
   render: (el) => { /* ... */ }
 }
 ```
+
+### `destroyTitle` (optional)
+
+The plugin strip calls `destroyTitle(heading)` when it removes a title, including when the plugin opens. Use the heading to release resources created by `name`. Theme changes can render the same heading again without calling this hook. React and Preact automatically unmount JSX titles.
 
 ### `render` (required)
 

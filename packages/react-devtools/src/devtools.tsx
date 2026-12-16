@@ -181,6 +181,16 @@ export const TanStackDevtools = ({
                     e,
                     props,
                   ),
+          destroyTitle: (heading) => {
+            const id = portalIds.get(heading)
+            if (id !== undefined) {
+              // A replacement heading can already own the same portal key.
+              setTitlePortals((prev) =>
+                prev[id]?.container === heading ? omitKey(prev, id) : prev,
+              )
+            }
+            plugin.destroyTitle?.(heading)
+          },
           render: (e, props) =>
             registerPortal(plugin.render, setPluginPortals, e, props),
           // The core calls this when a plugin's pane closes. Dropping the

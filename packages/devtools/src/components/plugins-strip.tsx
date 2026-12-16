@@ -1,4 +1,4 @@
-import { For, createEffect, createMemo } from 'solid-js'
+import { For, createEffect, createMemo, onCleanup } from 'solid-js'
 import { PLUGIN_TITLE_CONTAINER_ID } from '../constants'
 import {
   createCollapsed,
@@ -126,6 +126,9 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
           }
           // Runs after the ref is set, and again when the name inputs change.
           createEffect(nameProps, renderName)
+          onCleanup(() => {
+            if (heading) plugin.destroyTitle?.(heading)
+          })
 
           return (
             <WorkbenchSecondaryTab

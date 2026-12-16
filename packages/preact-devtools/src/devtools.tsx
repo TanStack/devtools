@@ -222,6 +222,16 @@ export const TanStackDevtools = ({
                     props,
                   )
                 },
+          destroyTitle: (heading) => {
+            const id = portalIds.get(heading)
+            if (id !== undefined) {
+              // A replacement heading can already own the same portal key.
+              setTitlePortals((prev) =>
+                prev[id]?.container === heading ? omitKey(prev, id) : prev,
+              )
+            }
+            plugin.destroyTitle?.(heading)
+          },
           render: (e, props) => {
             const id = registerPortal(plugin.render, setPluginPortals, e, props)
             if (id !== undefined) panesRef.current.set(id, e)

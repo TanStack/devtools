@@ -1482,6 +1482,21 @@ describe('workbench', { timeout: 30_000 }, () => {
     ).toStrictEqual(['one', 'one', 'two'])
   })
 
+  it('retires only the removed heading when a plugin opens', () => {
+    const destroyTitle = vi.fn<(heading: HTMLHeadingElement) => void>()
+    mountWorkbench(
+      [plugin('one'), plugin('two')].map((entry) => ({
+        ...entry,
+        destroyTitle,
+      })),
+    )
+    const heading = document.querySelector('#plugin-title-container-one')!
+    expect(destroyTitle).not.toHaveBeenCalled()
+    click('Plugin one')
+    expect(heading.isConnected).toBe(false)
+    expect(destroyTitle).toHaveBeenCalledExactlyOnceWith(heading)
+  })
+
   it('styles string title controls semantically while isolating callback title resets', () => {
     const stringTitle: TanStackDevtoolsPlugin = {
       id: 'string',

@@ -228,6 +228,45 @@ describe('TanStackDevtools (Preact adapter)', () => {
     expect(getCorePlugins()[0]!.name).toBe('P')
   })
 
+  it('retires a renamed title without unmounting its replacement', () => {
+    const cleanup = vi.fn<() => void>()
+    function Title() {
+      useEffect(() => cleanup, [])
+      return <span>title</span>
+    }
+    const name = (heading: HTMLElement) => {
+      heading.id = 'renamed'
+      return <Title />
+    }
+    act(() => {
+      render(
+        <TanStackDevtools plugins={[{ id: 'p', name, render: <div /> }]} />,
+        host,
+      )
+    })
+    const plugin = getCorePlugins()[0]!
+    const renderTitle = plugin.name as Exclude<typeof plugin.name, string>
+    const first = createContainer('h3', 'title-p')
+    act(() => {
+      renderTitle(first, props)
+    })
+    expect(first.textContent).toBe('title')
+    act(() => {
+      first.remove()
+      plugin.destroyTitle?.(first)
+    })
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(first.textContent).toBe('')
+
+    const next = createContainer('h3', 'title-p')
+    act(() => {
+      renderTitle(next, props)
+      plugin.destroyTitle?.(first)
+    })
+    expect(next.textContent).toBe('title')
+    expect(cleanup).toHaveBeenCalledTimes(1)
+  })
+
   it('renders an element name into the title container', () => {
     act(() => {
       render(
