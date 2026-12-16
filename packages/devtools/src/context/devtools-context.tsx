@@ -86,6 +86,8 @@ export interface TanStackDevtoolsPlugin {
    * ```
    */
   render: (el: HTMLDivElement, props: TanStackDevtoolsPluginProps) => void
+  /** Called when the plugin strip removes this title heading, including when the pane opens. */
+  destroyTitle?: (heading: HTMLHeadingElement) => void
   destroy?: (pluginId: string) => void
 }
 export const DevtoolsContext = createContext<{

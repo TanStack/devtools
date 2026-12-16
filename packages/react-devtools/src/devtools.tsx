@@ -119,21 +119,29 @@ export interface TanStackDevtoolsReactInit {
   eventBusConfig?: ClientEventBusConfig
 }
 
-const convertRender = (
+type Portals = Record<string, { container: HTMLElement; element: JSX.Element }>
+
+// Plugins can change the mount id during render. Keep the original portal
+// key for updates and cleanup across theme and open-state changes.
+const portalIds = new WeakMap<HTMLElement, string>()
+
+const registerPortal = (
   Component: PluginRender,
-  setComponents: React.Dispatch<
-    React.SetStateAction<Record<string, JSX.Element>>
-  >,
+  setPortals: React.Dispatch<React.SetStateAction<Portals>>,
   e: HTMLElement,
   props: TanStackDevtoolsPluginProps,
 ) => {
+  const id = portalIds.get(e) ?? e.id
+  const isFound = e.ownerDocument.getElementById(e.id) !== null
+  if (isFound) portalIds.set(e, id)
   const element =
     typeof Component === 'function' ? Component(e, props) : Component
 
-  setComponents((prev) => ({
-    ...prev,
-    [e.getAttribute('id') as string]: element,
-  }))
+  setPortals((prev) => {
+    const container = isFound ? e : prev[id]?.container
+    if (!container) return prev
+    return { ...prev, [id]: { container, element } }
+  })
 }
 
 const omitKey = <T,>(record: Record<string, T>, key: string) => {
@@ -149,25 +157,14 @@ export const TanStackDevtools = ({
 }: TanStackDevtoolsReactInit): ReactElement | null => {
   const devToolRef = useRef<HTMLDivElement>(null)
 
-  const [pluginContainers, setPluginContainers] = useState<
-    Record<string, HTMLElement>
-  >({})
-  const [titleContainers, setTitleContainers] = useState<
-    Record<string, HTMLElement>
-  >({})
+  const [pluginPortals, setPluginPortals] = useState<Portals>({})
+  const [titlePortals, setTitlePortals] = useState<Portals>({})
   // The core calls `customTrigger` with its element and props. The element
   // itself is derived from the current `config.customTrigger` at render time.
   const [triggerTarget, setTriggerTarget] = useState<{
     el: HTMLElement
     props: TriggerProps
   } | null>(null)
-
-  const [PluginComponents, setPluginComponents] = useState<
-    Record<string, JSX.Element>
-  >({})
-  const [TitleComponents, setTitleComponents] = useState<
-    Record<string, JSX.Element>
-  >({})
 
   const pluginsMap: Array<TanStackDevtoolsPlugin> = useMemo(
     () =>
@@ -177,44 +174,32 @@ export const TanStackDevtools = ({
           name:
             typeof plugin.name === 'string'
               ? plugin.name
-              : (e, props) => {
-                  const id = e.getAttribute('id')!
-                  const target = e.ownerDocument.getElementById(id)
-
-                  if (target) {
-                    setTitleContainers((prev) => ({
-                      ...prev,
-                      [id]: e,
-                    }))
-                  }
-
-                  convertRender(
+              : (e, props) =>
+                  registerPortal(
                     plugin.name as PluginRender,
-                    setTitleComponents,
+                    setTitlePortals,
                     e,
                     props,
-                  )
-                },
-          render: (e, theme) => {
-            const id = e.getAttribute('id')!
-            const target = e.ownerDocument.getElementById(id)
-
-            if (target) {
-              setPluginContainers((prev) => ({
-                ...prev,
-                [id]: e,
-              }))
+                  ),
+          destroyTitle: (heading) => {
+            const id = portalIds.get(heading)
+            if (id !== undefined) {
+              // A replacement heading can already own the same portal key.
+              setTitlePortals((prev) =>
+                prev[id]?.container === heading ? omitKey(prev, id) : prev,
+              )
             }
-
-            convertRender(plugin.render, setPluginComponents, e, theme)
+            plugin.destroyTitle?.(heading)
           },
+          render: (e, props) =>
+            registerPortal(plugin.render, setPluginPortals, e, props),
           // The core calls this when a plugin's pane closes. Dropping the
-          // container and component state unmounts the portal on the next React
-          // commit, which may land after the core has detached the pane element.
+          // portal state unmounts the portal on the next React commit, which
+          // may land after the core has detached the pane element.
           destroy: (pluginId) => {
-            const id = `${PLUGIN_CONTAINER_ID}-${pluginId}`
-            setPluginContainers((prev) => omitKey(prev, id))
-            setPluginComponents((prev) => omitKey(prev, id))
+            setPluginPortals((prev) =>
+              omitKey(prev, `${PLUGIN_CONTAINER_ID}-${pluginId}`),
+            )
             plugin.destroy?.(pluginId)
           },
         }
@@ -272,13 +257,6 @@ export const TanStackDevtools = ({
     return () => devtools.unmount()
   }, [devtools])
 
-  const hasPlugins =
-    Object.values(pluginContainers).length > 0 &&
-    Object.values(PluginComponents).length > 0
-  const hasTitles =
-    Object.values(titleContainers).length > 0 &&
-    Object.values(TitleComponents).length > 0
-
   const customTrigger = config?.customTrigger
   const triggerPortal =
     triggerTarget && customTrigger
@@ -294,17 +272,13 @@ export const TanStackDevtools = ({
     <>
       <div style={{ position: 'absolute' }} ref={devToolRef} />
 
-      {hasPlugins
-        ? Object.entries(pluginContainers).map(([key, pluginContainer]) =>
-            createPortal(<>{PluginComponents[key]}</>, pluginContainer, key),
-          )
-        : null}
+      {Object.entries(pluginPortals).map(([key, { container, element }]) =>
+        createPortal(<>{element}</>, container, key),
+      )}
 
-      {hasTitles
-        ? Object.entries(titleContainers).map(([key, titleContainer]) =>
-            createPortal(<>{TitleComponents[key]}</>, titleContainer, key),
-          )
-        : null}
+      {Object.entries(titlePortals).map(([key, { container, element }]) =>
+        createPortal(<>{element}</>, container, key),
+      )}
 
       {triggerPortal}
     </>

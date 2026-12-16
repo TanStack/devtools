@@ -21,6 +21,7 @@ interface TanStackDevtoolsPlugin {
     | string
     | ((el: HTMLHeadingElement, props: TanStackDevtoolsPluginProps) => void)
   render: (el: HTMLDivElement, props: TanStackDevtoolsPluginProps) => void
+  destroyTitle?: (heading: HTMLHeadingElement) => void
   destroy?: (pluginId: string) => void
   defaultOpen?: boolean
 }
@@ -67,6 +68,10 @@ Displayed as the tab title in the sidebar. This can be:
 }
 ```
 
+### `destroyTitle` (optional)
+
+The plugin strip calls `destroyTitle(heading)` when it removes a title, including when the plugin opens. Use the heading to release resources created by `name`. Theme changes can render the same heading again without calling this hook. React and Preact automatically unmount JSX titles. If the hook throws synchronously, the strip logs the error and continues cleanup.
+
 ### `render` (required)
 
 The main rendering function receives a `<div>` container element and the current `{ theme, devtoolsOpen }` props. Your job is to render your plugin UI into this container using whatever approach you prefer - raw DOM manipulation, a framework portal, or anything else.
@@ -86,7 +91,7 @@ The `render` function is called:
 
 Called when the plugin is removed from the active set (e.g., the user deactivates the tab), when an open plugin is removed from `plugins` while the devtools are running, or when the devtools unmount entirely. It receives the `pluginId` as its argument. Use this for cleanup - cancelling timers, closing WebSocket connections, removing event listeners, etc.
 
-Most plugins don't need to implement `destroy` because framework adapters handle cleanup automatically.
+Most plugins don't need to implement `destroy` because framework adapters handle cleanup automatically. If a plugin's `destroy` hook throws synchronously, the workspace logs the error and continues removing the pane.
 
 ### `defaultOpen` (optional)
 
