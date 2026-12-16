@@ -1,5 +1,4 @@
-catalog:
-  unused: prune
+cleanupUnusedCatalogs: true
 autoDedupe: true
 lockfile:
   includeResolutionSettings: true
