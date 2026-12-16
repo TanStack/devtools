@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { createApp, defineComponent, h } from 'vue'
+import { createVuePlugin } from '../../src/vue/plugin'
+
+const Component = defineComponent({
+  props: { extra: { type: String, required: true } },
+  setup: (props) => () => h('p', props.extra),
+})
+
+function render(component: Parameters<typeof h>[0], props: object) {
+  const host = document.createElement('div')
+  const app = createApp({ render: () => h(component, props) })
+  app.mount(host)
+  return { host, app }
+}
+
+describe('createVuePlugin', () => {
+  it('should return the name, the component, and the props', () => {
+    const [Plugin] = createVuePlugin('Test', Component)
+    const props = { extra: 'value' }
+
+    expect(Plugin(props)).toStrictEqual({
+      name: 'Test',
+      component: Component,
+      props,
+    })
+  })
+
+  it('should render the component of the plugin', () => {
+    const [Plugin] = createVuePlugin('Test', Component)
+    const { component, props } = Plugin({ extra: 'value' })
+    const { host, app } = render(component, props)
+
+    expect(host.innerHTML).toBe('<p>value</p>')
+    app.unmount()
+  })
+
+  it('should keep the name and the props of the no-op plugin but render nothing', () => {
+    const [, NoOpPlugin] = createVuePlugin('Test', Component)
+    const props = { extra: 'value' }
+    const noop = NoOpPlugin(props)
+
+    expect(noop.name).toBe('Test')
+    expect(noop.props).toBe(props)
+    expect(noop.component).not.toBe(Component)
+
+    const { host, app } = render(noop.component, noop.props)
+
+    expect(host.children).toHaveLength(0)
+    expect(host.textContent).toBe('')
+    app.unmount()
+  })
+})

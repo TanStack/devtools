@@ -1,4 +1,3 @@
-import { Fragment } from 'vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type {
   AllowedComponentProps,
@@ -129,28 +128,39 @@ type PluginProps<TProps> = TProps extends unknown
     >
   : never
 
-type PluginFactories<TComponent, TProps> = readonly [
-  (props: TProps) => { name: string; component: TComponent; props: TProps },
-  (props: TProps) => {
-    name: string
-    component: typeof Fragment
-    props: TProps
-  },
-]
+/**
+ * The real plugin and the no-op plugin share this type, so
+ * `isDev ? Plugin : NoOpPlugin` keeps a single type. `component` is a plain
+ * `Component`, as `@tanstack/vue-devtools` takes it: Vue requires the props
+ * options of a `Component<Props>` to list every prop, so a union of components
+ * with different props is not a `Component` of the props they all accept.
+ */
+type VuePlugin<TProps> = (props: TProps) => {
+  name: string
+  component: Component
+  props: TProps
+}
+
+type PluginFactories<TProps> = readonly [VuePlugin<TProps>, VuePlugin<TProps>]
+
+// Renders nothing in place of the plugin component.
+function NoOp() {
+  return null
+}
 
 export function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
-): PluginFactories<TComponent, VuePluginProps<TComponent>>
+): PluginFactories<VuePluginProps<TComponent>>
 // Keep calls that explicitly specify the component props working.
 export function createVuePlugin<TProps extends Record<string, any>>(
   name: string,
   component: DefineComponent<TProps, {}, unknown>,
-): PluginFactories<DefineComponent<TProps, {}, unknown>, TProps>
+): PluginFactories<TProps>
 export function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
-) {
+): PluginFactories<VuePluginProps<TComponent>> {
   function Plugin(props: VuePluginProps<TComponent>) {
     return {
       name,
@@ -161,7 +171,7 @@ export function createVuePlugin<TComponent extends Component>(
   function NoOpPlugin(props: VuePluginProps<TComponent>) {
     return {
       name,
-      component: Fragment,
+      component: NoOp,
       props,
     }
   }
