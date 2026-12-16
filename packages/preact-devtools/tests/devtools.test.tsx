@@ -163,6 +163,58 @@ describe('TanStackDevtools (Preact adapter)', () => {
     expect(pluginEl.textContent).toBe('render fn')
   })
 
+  it('does not render into a container whose id is not found in the document', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'p', name: 'P', render: <span>plugin</span> }]}
+        />,
+        host,
+      )
+    })
+    const detachedEl = document.createElement('div')
+    detachedEl.id = 'plugin-container-p'
+
+    act(() => {
+      getCorePlugins()[0]!.render(detachedEl, props)
+    })
+
+    expect(detachedEl.textContent).toBe('')
+  })
+
+  it('keeps the registered container when the core renders into an element whose id is no longer found in the document', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[
+            {
+              id: 'p',
+              name: 'P',
+              render: (_, { theme }) => <span>{theme}</span>,
+            },
+          ]}
+        />,
+        host,
+      )
+    })
+    const pluginEl = createContainer('div', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugins()[0]!.render(pluginEl, props)
+    })
+
+    pluginEl.remove()
+    const detachedEl = document.createElement('div')
+    detachedEl.id = 'plugin-container-p'
+
+    act(() => {
+      getCorePlugins()[0]!.render(detachedEl, { ...props, theme: 'light' })
+    })
+
+    expect(pluginEl.textContent).toBe('light')
+    expect(detachedEl.textContent).toBe('')
+  })
+
   it('passes a string name through to the core unchanged', () => {
     act(() => {
       render(
