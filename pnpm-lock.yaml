@@ -1951,9 +1951,15 @@ importers:
       '@tanstack/devtools':
         specifier: workspace:^
         version: link:../devtools
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.2.3(@types/react@19.2.14)
       preact:
         specifier: ^11.0.1
         version: 11.0.1
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.2.6(react@19.2.6)
       solid-js:
         specifier: ^2.0.0
         version: 2.0.0
