@@ -35,44 +35,36 @@ render(
 )
 ```
 
-Import the desired devtools and provide it to the `TanStackDevtools` component along with a label for the menu.
-
-Currently TanStack offers:
-
-- `QueryDevtools`
-- `RouterDevtools`
-- `FormDevtools`
+Render `TanStackDevtools` inside the same providers as your app so plugins can read their context. For example, if you use TanStack Query, wrap both components in `QueryClientProvider` and reuse your app's query client.
 
 ```tsx
-import { render } from '@solidjs/web';
-
+import { render } from '@solidjs/web'
+import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { TanStackDevtools } from '@tanstack/solid-devtools'
-
 import { SolidQueryDevtoolsPanel } from '@tanstack/solid-query-devtools'
-import { TanStackRouterDevtoolsPanel } from '@tanstack/solid-router-devtools'
-import { SolidFormDevtoolsPanel } from '@tanstack/solid-form'
-
 import App from './App'
 
-render(() => (
-  <>
-    <App />
+const queryClient = new QueryClient()
 
-    <TanStackDevtools
-      plugins={[
-        {
-          name: 'TanStack router',
-          render: () => <TanStackRouterDevtoolsPanel />,
-        },
-        {
-          name: 'TanStack Form',
-          render: () => <SolidFormDevtoolsPanel />,
-        },
-      ]}
-    />
-  </>
-), document.getElementById('root')!)
+render(
+  () => (
+    <QueryClientProvider client={queryClient}>
+      <App />
+      <TanStackDevtools
+        plugins={[
+          {
+            name: 'TanStack Query',
+            render: <SolidQueryDevtoolsPanel />,
+          },
+        ]}
+      />
+    </QueryClientProvider>
+  ),
+  document.getElementById('root')!,
+)
 ```
+
+If the router panel is outside your router's context, pass your existing router instance to it with `<TanStackRouterDevtoolsPanel router={router} />`.
 
 Finally add any additional configuration you desire to the `TanStackDevtools` component, more information can be found under the [TanStack Devtools Configuration](../../configuration) section.
 

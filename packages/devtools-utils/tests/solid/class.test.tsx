@@ -57,6 +57,34 @@ describe('constructCoreClass', () => {
       expect(() => instance.unmount()).toThrow('Devtools is not mounted')
     })
 
+    it('allows panel cleanup after a failed mount and disposes the next mount', async () => {
+      const [DevtoolsCore] = constructCoreClass(importFn)
+      const instance = new DevtoolsCore()
+      const el = document.createElement('div')
+      const props = { theme: 'dark' as const, devtoolsOpen: true }
+      const failure = new Error('Failed to render panel')
+      mountComponentMock.mockImplementationOnce(() => {
+        throw failure
+      })
+      const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        await instance.mount(el, props)
+        expect(report).toHaveBeenCalledWith(
+          '[TanStack Devtools] Failed to load:',
+          failure,
+        )
+      } finally {
+        report.mockRestore()
+      }
+      expect(() => instance.unmount()).not.toThrow()
+      expect(disposeMock).not.toHaveBeenCalled()
+      expect(() => instance.unmount()).toThrow('Devtools is not mounted')
+
+      await instance.mount(el, props)
+      instance.unmount()
+      expect(disposeMock).toHaveBeenCalledTimes(1)
+    })
+
     it('should allow mount after unmount', async () => {
       const [DevtoolsCore] = constructCoreClass(importFn)
       const instance = new DevtoolsCore()

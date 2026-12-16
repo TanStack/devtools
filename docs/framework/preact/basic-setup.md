@@ -31,7 +31,7 @@ render(
 )
 ```
 
-Import the desired devtools and provide it to the `TanStackDevtools` component along with a label for the menu.
+Render `TanStackDevtools` inside the same providers as your app so plugins can read their context. A provider inside `App` cannot supply context to a plugin rendered alongside `App`.
 
 Currently TanStack offers:
 
