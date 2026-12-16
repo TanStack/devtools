@@ -4,6 +4,7 @@
   "ignoreWorkspaces": ["examples/**", "e2e/**"],
   "workspaces": {
     ".": {
+      "ignore": [".source/workflows/*.ts"],
       "entry": ["scripts/generate-docs.ts", "scripts/verify-links.ts"]
     },
     "packages/devtools-a11y": {

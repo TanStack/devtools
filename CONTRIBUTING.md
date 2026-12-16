@@ -53,6 +53,32 @@ Before proceeding with development, ensure you match one of the following criter
 - Commit your work and open a pull request
 - Submit PR for review
 
+## CI checks and releases
+
+Use TanStack Source for daily work. GitHub sync stays active. Keep the GitHub links for issue and pull request templates.
+
+Start Source workflows manually. GitHub still runs automatic checks on pull requests.
+
+- `pr/test` runs the full CI checks with `pnpm run test:ci`.
+- `pr/e2e` builds all packages and runs the Chromium tests.
+- `validate-skills/validate` checks the skill files.
+- `autofix/format` checks formatting without changing files.
+- `previews/packages` builds packages without uploading previews. `previews/versions` reports the versions that Changesets proposes.
+
+Run `src ci plan --json` to validate the workflow definitions and inspect the jobs. Use `src ci runs` to find a manual run. For a PR, use `src pr checks <pr>` to see results and `src ci runs --pr <pr>` to find Source runs. Read failed steps with `src ci view <run> --log-failed`.
+
+PR jobs inherit network access, secrets and permissions from the base branch. A new job cannot grant itself access in the PR that adds it. Untrusted runs can require maintainer approval and have no write access.
+
+### For maintainers
+
+For linked PRs and GitHub forks, GitHub decides which checks block a merge. Run `src ci checks <pr>` to see the requirements. Only GitHub can satisfy a `github:<name>` check.
+
+Test the manual jobs first. Before you enable automatic Source checks, verify the required checks and fork approval rules. Check whether GitHub sync starts duplicate runs or asks for approval twice. Resolve any duplicates before activation.
+
+Manual runs cannot verify PR triggers. Confirm that the Source jobs run on PRs and satisfy the merge rules before you retire matching GitHub jobs. Keep GitHub-only jobs.
+
+Keep security reviews and releases on GitHub. The GitHub `Release` workflow runs tests, applies Changesets and publishes packages on `main`, `alpha`, `beta` and `rc`.
+
 ## Adding a new example
 
 - Clone an existing example into the appropriate `examples` directory
