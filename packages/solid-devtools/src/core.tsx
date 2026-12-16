@@ -197,9 +197,8 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
   const pluginsMap = createMemo<Array<TanStackDevtoolsPlugin> | undefined>(() =>
     props.plugins?.map((plugin) => {
       // The pane elements of this plugin. The shell calls `destroy` when a
-      // pane closes, so their roots are disposed then.
-      // ponytail: title roots stay until the adapter unmounts, because the
-      // shell does not say when a title element goes away.
+      // pane closes, so their roots are disposed then. Title roots are
+      // disposed in `destroyTitle`, when the strip removes their heading.
       const panes = new Set<Element>()
       return {
         ...plugin,
@@ -207,6 +206,14 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
           typeof plugin.name === 'string'
             ? plugin.name
             : (el, renderProps) => convertRender(el, plugin.name, renderProps),
+        destroyTitle: (heading: HTMLHeadingElement) => {
+          // Notify the plugin even if disposing the title throws.
+          try {
+            mounts.get(heading)?.()
+          } finally {
+            plugin.destroyTitle?.(heading)
+          }
+        },
         render: (
           el: HTMLDivElement,
           renderProps: TanStackDevtoolsPluginProps,
