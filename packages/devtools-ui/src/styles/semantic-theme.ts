@@ -17,14 +17,14 @@ export const forcedColorsCss = `
 
 export const devtoolsFontCss = `
 @font-face {
-  font-family: 'Bricolage Grotesque';
+  font-family: 'TanStack Devtools Bricolage Grotesque';
   src: url('${bricolageGrotesqueUrl}') format('truetype');
   font-style: normal;
   font-weight: 700;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Inter';
+  font-family: 'TanStack Devtools Inter';
   src: url('${interUrl}') format('woff2');
   font-style: normal;
   font-weight: 100 900;
@@ -145,8 +145,9 @@ function deepFreeze<const TValue extends object>(value: TValue) {
 
 const commonTheme = {
   font: {
-    display: "'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif",
-    body: "'Inter', ui-sans-serif, system-ui, sans-serif",
+    display:
+      "'TanStack Devtools Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif",
+    body: "'TanStack Devtools Inter', ui-sans-serif, system-ui, sans-serif",
     mono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
   },
   space: { 1: '4px', 2: '8px', 3: '12px', 4: '16px' },
