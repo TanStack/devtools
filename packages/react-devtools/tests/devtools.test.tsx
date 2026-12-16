@@ -144,6 +144,53 @@ describe('TanStackDevtools (React adapter)', () => {
     expect(within(pluginEl).getByTestId('render-fn')).toBeInTheDocument()
   })
 
+  it('should not portal into a container whose id is not found in the document', () => {
+    render(
+      <TanStackDevtools
+        plugins={[{ id: 'p', name: 'P', render: <div data-testid="x" /> }]}
+      />,
+    )
+
+    const detachedEl = document.createElement('div')
+    detachedEl.setAttribute('id', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugin().render(detachedEl, props)
+    })
+
+    expect(detachedEl).toBeEmptyDOMElement()
+  })
+
+  it('should keep the registered container when the core renders into an element whose id is no longer found in the document', () => {
+    const renderFn = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element
+    >((_, { theme }) => <div data-testid={theme} />)
+
+    render(
+      <TanStackDevtools plugins={[{ id: 'p', name: 'P', render: renderFn }]} />,
+    )
+
+    const pluginEl = createContainer('div', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugin().render(pluginEl, props)
+    })
+
+    pluginEl.remove()
+    const detachedEl = document.createElement('div')
+    detachedEl.setAttribute('id', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugin().render(detachedEl, { ...props, theme: 'light' })
+    })
+
+    // The registered container is detached too, so its content is checked
+    // directly instead of with `toBeInTheDocument`.
+    expect(pluginEl).toContainHTML('<div data-testid="light"></div>')
+    expect(pluginEl).not.toContainHTML('<div data-testid="dark"></div>')
+    expect(detachedEl).toBeEmptyDOMElement()
+  })
+
   it('should unmount the plugin when the core destroys its pane and forward the plugin destroy', () => {
     const cleanup = vi.fn<() => void>()
     const destroy = vi.fn<(pluginId: string) => void>()
