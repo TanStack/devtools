@@ -91,7 +91,7 @@ The `render` function is called:
 
 Called when the plugin is removed from the active set (e.g., the user deactivates the tab), when an open plugin is removed from `plugins` while the devtools are running, or when the devtools unmount entirely. It receives the `pluginId` as its argument. Use this for cleanup - cancelling timers, closing WebSocket connections, removing event listeners, etc.
 
-Most plugins don't need to implement `destroy` because framework adapters handle cleanup automatically.
+Most plugins don't need to implement `destroy` because framework adapters handle cleanup automatically. If a plugin's `destroy` hook throws synchronously, the workspace logs the error and continues removing the pane.
 
 ### `defaultOpen` (optional)
 

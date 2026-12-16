@@ -819,7 +819,14 @@ export const PluginWorkspace = (props: {
               },
             )
             onCleanup(() => {
-              lastPlugin?.destroy?.(pluginId)
+              try {
+                lastPlugin?.destroy?.(pluginId)
+              } catch (error) {
+                console.error(
+                  `[TanStack Devtools] Failed to clean up pane for plugin "${pluginId}"`,
+                  error,
+                )
+              }
               setPluginRefs((previous) => {
                 const next = new Map(previous)
                 next.delete(pluginId)

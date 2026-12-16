@@ -138,6 +138,24 @@ describe('devtools', () => {
       expect(writeText).toHaveBeenCalledWith('src/example.tsx:12:4')
     })
 
+    it('still disposes the shell when stopping the event bus throws', async () => {
+      const dispose = vi.fn<() => void>()
+      const mount = vi.spyOn(mountImpl, 'mountDevtools').mockReturnValue({
+        dispose,
+        eventBus: {
+          stop: () => {
+            throw new Error('stop failed')
+          },
+        },
+      })
+      const core = new TanStackDevtoolsCore({})
+      core.mount(document.createElement('div'))
+      await vi.waitFor(() => expect(mount).toHaveBeenCalledTimes(1))
+      expect(() => core.unmount()).toThrow('stop failed')
+      expect(dispose).toHaveBeenCalledTimes(1)
+      expect(() => core.unmount()).toThrow('Devtools is not mounted')
+    })
+
     it('allows a fresh mount when disposal throws', async () => {
       const stop = vi.fn<() => void>()
       const dispose = vi.fn<() => void>(() => {

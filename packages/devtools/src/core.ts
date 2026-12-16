@@ -121,9 +121,12 @@ export class TanStackDevtoolsCore {
       throw new Error('Devtools is not mounted')
     }
     try {
-      this.#mountAbortController?.abort()
-      this.#eventBus?.stop()
-      this.#dispose?.()
+      try {
+        this.#mountAbortController?.abort()
+        this.#eventBus?.stop()
+      } finally {
+        this.#dispose?.()
+      }
     } finally {
       // A later mount can be aborted before it installs its own callbacks.
       this.#mountAbortController = undefined

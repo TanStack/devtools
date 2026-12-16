@@ -1482,6 +1482,30 @@ describe('workbench', { timeout: 30_000 }, () => {
     ).toStrictEqual(['one', 'one', 'two'])
   })
 
+  it('isolates a throwing pane cleanup and removes the entire workbench', () => {
+    const error = new Error('pane cleanup failed')
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const host = mountWorkbench([
+      {
+        ...plugin('one'),
+        destroy: () => {
+          throw error
+        },
+      },
+      plugin('two'),
+    ])
+    click('Plugin one')
+    click('Plugin two')
+    expect(document.querySelectorAll('[data-plugin-mount]')).toHaveLength(2)
+
+    const dispose = disposers.pop()!
+    expect(dispose).not.toThrow()
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('one'), error)
+    expect(events.filter((event) => event === 'destroy:two')).toHaveLength(1)
+    expect(document.querySelector('[data-plugin-mount]')).toBeNull()
+    expect(host).toBeEmptyDOMElement()
+  })
+
   it('isolates a throwing title cleanup during shutdown', () => {
     const error = new Error('title cleanup failed')
     const report = vi.spyOn(console, 'error').mockImplementation(() => {})
