@@ -127,7 +127,15 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
           // Runs after the ref is set, and again when the name inputs change.
           createEffect(nameProps, renderName)
           onCleanup(() => {
-            if (heading) plugin.destroyTitle?.(heading)
+            if (!heading) return
+            try {
+              plugin.destroyTitle?.(heading)
+            } catch (error) {
+              console.error(
+                `[TanStack Devtools] Failed to clean up title for plugin "${plugin.id}"`,
+                error,
+              )
+            }
           })
 
           return (

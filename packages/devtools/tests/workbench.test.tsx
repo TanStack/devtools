@@ -1482,6 +1482,25 @@ describe('workbench', { timeout: 30_000 }, () => {
     ).toStrictEqual(['one', 'one', 'two'])
   })
 
+  it('isolates a throwing title cleanup during shutdown', () => {
+    const error = new Error('title cleanup failed')
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mountWorkbench([
+      plugin('one'),
+      {
+        ...plugin('two'),
+        destroyTitle: () => {
+          throw error
+        },
+      },
+    ])
+    expect(document.querySelector('#plugin-title-container-two')).not.toBeNull()
+    const dispose = disposers.pop()!
+    expect(dispose).not.toThrow()
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('two'), error)
+    expect(document.querySelector('#plugin-title-container-two')).toBeNull()
+  })
+
   it('retires only the removed heading when a plugin opens', () => {
     const destroyTitle = vi.fn<(heading: HTMLHeadingElement) => void>()
     mountWorkbench(

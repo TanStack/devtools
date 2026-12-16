@@ -138,6 +138,28 @@ describe('devtools', () => {
       expect(writeText).toHaveBeenCalledWith('src/example.tsx:12:4')
     })
 
+    it('allows a fresh mount when disposal throws', async () => {
+      const stop = vi.fn<() => void>()
+      const dispose = vi.fn<() => void>(() => {
+        throw new Error('disposal failed')
+      })
+      const mount = vi.spyOn(mountImpl, 'mountDevtools').mockReturnValue({
+        dispose,
+        eventBus: { stop },
+      })
+      const core = new TanStackDevtoolsCore({})
+      const host = document.createElement('div')
+      core.mount(host)
+      await vi.waitFor(() => expect(mount).toHaveBeenCalledTimes(1))
+      expect(() => core.unmount()).toThrow('disposal failed')
+
+      // Abort the next mount before it loads. It must not reuse the old shell.
+      core.mount(host)
+      core.unmount()
+      expect(stop).toHaveBeenCalledTimes(1)
+      expect(dispose).toHaveBeenCalledTimes(1)
+    })
+
     it('aborts a pending dynamic mount and resets after repeated mount errors', async () => {
       // Spy on the live ESM export. Vitest 4's module runner does not apply
       // `vi.mock` to `import('./mount-impl')` inside core.ts, so a file-level

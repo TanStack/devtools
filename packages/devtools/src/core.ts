@@ -120,10 +120,19 @@ export class TanStackDevtoolsCore {
     if (this.#state === 'unmounted') {
       throw new Error('Devtools is not mounted')
     }
-    this.#mountAbortController?.abort()
-    this.#eventBus?.stop()
-    this.#dispose?.()
-    this.#state = 'unmounted'
+    try {
+      this.#mountAbortController?.abort()
+      this.#eventBus?.stop()
+      this.#dispose?.()
+    } finally {
+      // A later mount can be aborted before it installs its own callbacks.
+      this.#mountAbortController = undefined
+      this.#eventBus = undefined
+      this.#dispose = undefined
+      this.#setPlugins = undefined
+      this.#setLiveConfig = undefined
+      this.#state = 'unmounted'
+    }
   }
 
   /**
