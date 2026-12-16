@@ -1,5 +1,53 @@
 # @tanstack/devtools
 
+## 0.17.1
+
+### Patch Changes
+
+- [#631](https://github.com/TanStack/devtools/pull/631) [`908e24a`](https://github.com/TanStack/devtools/commit/908e24a7af4e00447ab1060cb20087e80b56d929) - Apply `customTrigger` and `openSourceUrl` passed to `TanStackDevtoolsCore.setConfig` to an already-mounted shell. They used to be read only before mount, so removing `customTrigger` afterwards left an empty trigger button instead of the default one, and adding or swapping either had no effect. Passing either key as `undefined` now clears it, and leaving it out keeps the current value. Settings that are persisted in local storage still only take effect before mount.
+
+- [#626](https://github.com/TanStack/devtools/pull/626) [`70adbda`](https://github.com/TanStack/devtools/commit/70adbdab109df2dfc9f3a2b796672b33b39c2bb3) - Close the pane of a plugin that is removed from `plugins` while it is open. Its pane and tab used to stay in the workspace and in the saved layout, and `destroy` was never called for it, not even when the tab was closed afterwards. The pane is now closed and `destroy` is called, the same as when the user closes it.
+
+- [#625](https://github.com/TanStack/devtools/pull/625) [`3041c48`](https://github.com/TanStack/devtools/commit/3041c48e3458dd10996d84a08047fc6378962144) - Stop `TanStackDevtoolsCore.setConfig` from writing the whole init object into the shell settings. It used to spread `plugins`, `config` and `eventBusConfig` into the settings, so `plugins` ended up saved in local storage and a `config` passed before mount was ignored. Now only `config` is merged into the settings and `plugins` updates the plugin list.
+
+- [#641](https://github.com/TanStack/devtools/pull/641) [`0c12637`](https://github.com/TanStack/devtools/commit/0c1263722208cd97dbda060facb8412d5adbb424) - Ignore keys in the saved `tanstack_devtools_settings` that are not settings. Earlier versions could save `plugins`, `config` and `eventBusConfig` there, and they were loaded back into the settings on every page load. They are now dropped on load and removed from local storage on the next settings save.
+
+## 0.17.0
+
+### Minor Changes
+
+- [#563](https://github.com/TanStack/devtools/pull/563) [`560cbec`](https://github.com/TanStack/devtools/commit/560cbec67149068e08671d89f3626019f255232b) - Move the devtools to Solid 2.
+  - `@tanstack/devtools` bundles its own production copy of Solid 2. It works the same in React, Vue, Svelte, Angular, Preact, Solid 1 and Solid 2 apps, and it adds no Solid warnings to the app's console. It no longer installs `solid-js`, `@solidjs/web` or `@tanstack/devtools-ui`.
+  - `@tanstack/solid-devtools` works in Solid 1 (`solid-js` 1.9.13 or later) and Solid 2 apps.
+  - `@tanstack/devtools-ui`, `@tanstack/devtools-a11y` and `@tanstack/devtools-utils/solid` use Solid 2 (`solid-js` and `@solidjs/web` 2.0.0 or later). In a Solid 1 app built with `vite-plugin-solid`, these versions stop the dev server, because the plugin gives every package the app's copy of `solid-js`. Solid 1 apps stay on `@tanstack/devtools-a11y` 0.2.x and `@tanstack/devtools-utils` 0.7.x.
+  - `@tanstack/devtools-ui` and `@tanstack/devtools-a11y` need Node 22.12 or later, the same as Solid 2.
+  - Panels built on `@tanstack/devtools-ui` 0.7.x keep working in React and Solid 1 apps. Moving a panel to `@tanstack/devtools-ui` 0.8 means moving it to Solid 2.
+
+### Patch Changes
+
+- [#371](https://github.com/TanStack/devtools/pull/371) [`e672e44`](https://github.com/TanStack/devtools/commit/e672e444a6cbf3f3e4acce57ad8167b0abcc2a74) - Remove the solid-js peer dependency from `@tanstack/devtools` and `@tanstack/devtools-ui`. Both keep solid-js as a regular dependency, so panels from libraries on either Solid 1 or Solid 2 can be mounted in the shell.
+
+## 0.16.0
+
+### Minor Changes
+
+- [#549](https://github.com/TanStack/devtools/pull/549) [`8b3a032`](https://github.com/TanStack/devtools/commit/8b3a032c4709ecad6e3166c25627c326373d4142) - Add the `hideInAutomation` config option. When it is `true`, the devtools do not render in a browser that automation drives (Playwright, Cypress, Selenium), detected by `navigator.webdriver`. This keeps the devtools out of end-to-end test selectors. The default is `false`.
+
+- [#550](https://github.com/TanStack/devtools/pull/550) [`7b5f1ee`](https://github.com/TanStack/devtools/commit/7b5f1eef8b9ac990cb4604f93a499581e1f3a5fb) - Add the `openAsModal` config option. A dialog opened with `dialog.showModal()` makes the devtools inert. With this option, the open panel moves on top of such a dialog and takes input, and the app dialog is inert until the panel closes. Open the panel with the open hotkey while the dialog is open.
+
+### Patch Changes
+
+- [#544](https://github.com/TanStack/devtools/pull/544) [`f315fe8`](https://github.com/TanStack/devtools/commit/f315fe821b879bfadb1d38ce0d5c1c5ff3d8e988) - Listen to `pointermove` on the trigger buttons directly instead of through Solid's event delegation. The delegated document handler left `event.currentTarget` on `<html>` for every later `pointermove` listener, which broke libraries such as react-resizable-panels.
+
+- [#542](https://github.com/TanStack/devtools/pull/542) [`9c58288`](https://github.com/TanStack/devtools/commit/9c58288d01882cac321ac176b3b664ac94a3ccf8) - Remove the `intent` bin from the published packages. It took over `node_modules/.bin/intent` from `@tanstack/intent` and imported the removed `@tanstack/intent/intent-library` subpath. The packages now have the `tanstack-intent` keyword, which current `@tanstack/intent` uses to find their skills.
+
+- [#543](https://github.com/TanStack/devtools/pull/543) [`bbe529a`](https://github.com/TanStack/devtools/commit/bbe529ad6420c44cc56f01d14c3d660cd367f037) - Require solid-js 1.9.13 or later. Our compiled output imports `use` from `solid-js/web`, and the server build of solid-js 1.9.12 and earlier does not export it. Before this fix, SSR apps with an older solid-js in their lockfile could not start the dev server.
+
+- [#557](https://github.com/TanStack/devtools/pull/557) [`f4ca00c`](https://github.com/TanStack/devtools/commit/f4ca00c9e856ac954be11bfbcdbc94d33aca7355) - Cap the `solid-js` peer range at `^1`. The previous open-ended `>=` range would accept Solid 2.0.0 once it is released, but these packages are built against Solid 1 and do not work with Solid 2.
+
+- Updated dependencies [[`bbe529a`](https://github.com/TanStack/devtools/commit/bbe529ad6420c44cc56f01d14c3d660cd367f037), [`f4ca00c`](https://github.com/TanStack/devtools/commit/f4ca00c9e856ac954be11bfbcdbc94d33aca7355)]:
+  - @tanstack/devtools-ui@0.7.2
+
 ## 0.15.0
 
 ### Minor Changes
@@ -106,6 +154,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the

@@ -23,5 +23,5 @@
     "strictTemplates": true,
     "compilationMode": "partial"
   },
-  "include": ["src", "provider", "tests", "eslint.config.js", "vite.config.ts"]
+  "include": ["src", "provider", "tests", "oxlint.config.ts", "vite.config.ts"]
 }

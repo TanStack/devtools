@@ -1,8 +1,22 @@
-import { Show, createEffect, createSignal, onCleanup } from 'solid-js'
 import { createShortcut } from '@solid-primitives/keyboard'
-import { Portal } from 'solid-js/web'
-import { ThemeContextProvider } from '@tanstack/devtools-ui'
+import { Portal } from '@solidjs/web'
 import { devtoolsEventClient } from '@tanstack/devtools-client'
+import { ThemeContextProvider } from '@tanstack/devtools-ui'
+import {
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+} from 'solid-js'
+import { ContentPanel } from './components/content-panel'
+import { MainPanel } from './components/main-panel'
+import { PluginsStrip } from './components/plugins-strip'
+import { SourceInspector } from './components/source-inspector'
+import { TabContent } from './components/tab-content'
+import { Trigger } from './components/trigger'
+import { WorkbenchHeader } from './components/workbench-header'
+import { createPiPWindow } from './context/pip-context'
 import {
   createCollapsed,
   createDevtoolsSettings,
@@ -11,18 +25,10 @@ import {
   createPersistOpen,
   createTheme,
 } from './context/use-devtools-context'
-import { createDisableTabbing } from './hooks/use-disable-tabbing'
-import { TANSTACK_DEVTOOLS } from './utils/storage'
-import { getHotkeyPermutations } from './utils/hotkey'
-import { Trigger } from './components/trigger'
-import { MainPanel } from './components/main-panel'
-import { ContentPanel } from './components/content-panel'
-import { TabContent } from './components/tab-content'
-import { createPiPWindow } from './context/pip-context'
-import { SourceInspector } from './components/source-inspector'
-import { WorkbenchHeader } from './components/workbench-header'
-import { PluginsStrip } from './components/plugins-strip'
+import { createModalHost } from './hooks/use-modal-host'
 import { PANEL_CLOSE_THRESHOLD } from './utils/constants'
+import { getHotkeyPermutations } from './utils/hotkey'
+import { TANSTACK_DEVTOOLS } from './utils/storage'
 
 const themeDocumentOwners = new WeakMap<Document, Map<symbol, string>>()
 const previousThemeAttributes = new WeakMap<Document, string | null>()
@@ -68,15 +74,24 @@ export default function DevTools() {
   const { setHeight } = createHeight()
   const { persistOpen, setPersistOpen } = createPersistOpen()
   const [rootEl, setRootEl] = createSignal<HTMLDivElement>()
-  const [isOpen, setIsOpen] = createSignal(
-    settings().defaultOpen || persistOpen(),
-  )
+  // Follows the stored open state; local writes (toggle, resize) win until
+  // `defaultOpen` or the persisted state changes.
+  const defaultOpen = createMemo(() => settings().defaultOpen)
+  const [isOpen, setIsOpen] = createSignal(() => defaultOpen() || persistOpen())
   const pip = createPiPWindow()
   let panelRef: HTMLDivElement | undefined
   const [isResizing, setIsResizing] = createSignal(false)
   const { isCollapsed } = createCollapsed()
   const [showMarketplace, setShowMarketplace] = createSignal(false)
   const themeOwner = Symbol('tanstack-devtools-theme')
+  // Playwright, Cypress, and Selenium set navigator.webdriver.
+  const hiddenInAutomation = () =>
+    settings().hideInAutomation && navigator.webdriver
+
+  const isPanelVisible = () =>
+    pip().pipWindow !== null ||
+    !settings().requireUrlFlag ||
+    window.location.search.includes(settings().urlFlag)
 
   const updateHeight = (nextHeight: number) => {
     setHeight(nextHeight)
@@ -91,17 +106,16 @@ export default function DevTools() {
     devtoolsEventClient.emit('trigger-toggled', { isOpen: newState })
   }
 
-  createEffect(() => {
-    const unsubscribe = devtoolsEventClient.on('trigger-toggled', (event) => {
+  onCleanup(
+    devtoolsEventClient.on('trigger-toggled', (event) => {
       if (pip().pipWindow) return
-      const payload = event.payload as unknown as { isOpen: boolean }
+      const payload = event.payload
       if (payload.isOpen !== isOpen()) {
         setIsOpen(payload.isOpen)
         setPersistOpen(payload.isOpen)
       }
-    })
-    onCleanup(unsubscribe)
-  })
+    }),
+  )
 
   // Only the plugins and SEO destinations have a secondary strip. The collapse
   // tab folds that strip away and nothing else — the header, the panel height
@@ -142,16 +156,18 @@ export default function DevTools() {
     document.addEventListener('mouseup', stop)
   }
 
-  createEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && isOpen()) toggleOpen()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    onCleanup(() => window.removeEventListener('keydown', onKeyDown))
-  })
-  createDisableTabbing(isOpen)
-  createEffect(() => {
-    const element = rootEl()
+  const onEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && isOpen() && !hiddenInAutomation())
+      toggleOpen()
+  }
+  window.addEventListener('keydown', onEscape)
+  onCleanup(() => window.removeEventListener('keydown', onEscape))
+  createModalHost(
+    () => settings().openAsModal && isPanelVisible(),
+    rootEl,
+    isOpen,
+  )
+  createEffect(rootEl, (element) => {
     if (element) {
       element.style.setProperty(
         '--tsrd-font-size',
@@ -159,71 +175,73 @@ export default function DevTools() {
       )
     }
   })
-  createEffect(() => {
-    const isEditableTarget = (element: Element | null) => {
-      if (!element || !(element instanceof HTMLElement)) return false
-      if (element.isContentEditable) return true
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName)) return true
-      return element.getAttribute('role') === 'textbox'
-    }
+  const isEditableTarget = (element: Element | null) => {
+    if (!element || !(element instanceof HTMLElement)) return false
+    if (element.isContentEditable) return true
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName)) return true
+    return element.getAttribute('role') === 'textbox'
+  }
+  // A memo owns what it creates, so changing the hotkey disposes the old
+  // shortcuts before registering the new ones.
+  createMemo(() => {
     for (const permutation of getHotkeyPermutations(settings().openHotkey)) {
       createShortcut(permutation, () => {
-        if (!isEditableTarget(document.activeElement)) toggleOpen()
+        if (!hiddenInAutomation() && !isEditableTarget(document.activeElement))
+          toggleOpen()
       })
     }
   })
 
   const { theme } = createTheme()
-  createEffect(() => {
-    const activeDocument = pip().pipWindow?.document ?? document
-    setDocumentTheme(activeDocument, themeOwner, theme())
-    onCleanup(() => clearDocumentTheme(activeDocument, themeOwner))
-  })
+  createEffect(
+    () => ({
+      activeDocument: pip().pipWindow?.document ?? document,
+      theme: theme(),
+    }),
+    ({ activeDocument, theme: activeTheme }) => {
+      setDocumentTheme(activeDocument, themeOwner, activeTheme)
+      return () => clearDocumentTheme(activeDocument, themeOwner)
+    },
+  )
 
   return (
     <ThemeContextProvider theme={theme()}>
-      <Portal mount={(pip().pipWindow ?? window).document.body}>
-        <div ref={setRootEl} data-testid={TANSTACK_DEVTOOLS}>
-          <Show
-            when={
-              pip().pipWindow !== null
-                ? true
-                : settings().requireUrlFlag
-                  ? window.location.search.includes(settings().urlFlag)
-                  : true
-            }
-          >
-            <Trigger isOpen={isOpen} setIsOpen={toggleOpen} />
-            <MainPanel
-              isResizing={isResizing}
-              isOpen={isOpen}
-              isCollapsed={isCollapsed}
-              hasSubheader={hasSubheader}
-            >
-              <ContentPanel
-                ref={(ref) => (panelRef = ref)}
-                handleDragStart={(event) => handleDragStart(panelRef, event)}
-                handleHeightChange={updateHeight}
+      <Show when={!hiddenInAutomation()}>
+        <Portal mount={(pip().pipWindow ?? window).document.body}>
+          <div ref={setRootEl} data-testid={TANSTACK_DEVTOOLS}>
+            <Show when={isPanelVisible()}>
+              <Trigger isOpen={isOpen} setIsOpen={toggleOpen} />
+              <MainPanel
+                isResizing={isResizing}
+                isOpen={isOpen}
+                isCollapsed={isCollapsed}
+                hasSubheader={hasSubheader}
               >
-                <WorkbenchHeader
-                  showMarketplace={showMarketplace}
-                  setShowMarketplace={setShowMarketplace}
-                  toggleOpen={toggleOpen}
-                />
-                {/* Stays mounted while folded so it can slide shut. */}
-                <Show when={showsPluginsStrip()}>
-                  <PluginsStrip isOpen={isOpen} />
-                </Show>
-                <TabContent
-                  isOpen={isOpen()}
-                  showMarketplace={showMarketplace()}
-                />
-              </ContentPanel>
-            </MainPanel>
-          </Show>
-          <SourceInspector />
-        </div>
-      </Portal>
+                <ContentPanel
+                  ref={(ref) => (panelRef = ref)}
+                  handleDragStart={(event) => handleDragStart(panelRef, event)}
+                  handleHeightChange={updateHeight}
+                >
+                  <WorkbenchHeader
+                    showMarketplace={showMarketplace}
+                    setShowMarketplace={setShowMarketplace}
+                    toggleOpen={toggleOpen}
+                  />
+                  {/* Stays mounted while folded so it can slide shut. */}
+                  <Show when={showsPluginsStrip()}>
+                    <PluginsStrip isOpen={isOpen} />
+                  </Show>
+                  <TabContent
+                    isOpen={isOpen()}
+                    showMarketplace={showMarketplace()}
+                  />
+                </ContentPanel>
+              </MainPanel>
+            </Show>
+            <SourceInspector />
+          </div>
+        </Portal>
+      </Show>
     </ThemeContextProvider>
   )
 }

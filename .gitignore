@@ -51,6 +51,9 @@ yarn.lock
 
 .svelte-kit
 .nx/cache
+.nx/migrate-runs
+.nx/polygraph
+.nx/self-healing
 .nx/workspace-data
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
@@ -59,5 +62,4 @@ vite.config.ts.timestamp-*
 .nitro
 .sonda
 *settings.local.json
-.claude/worktrees
 .agent/scratch/

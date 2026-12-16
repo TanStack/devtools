@@ -1,5 +1,47 @@
 # @tanstack/devtools-a11y
 
+## 0.4.0
+
+### Minor Changes
+
+- [#617](https://github.com/TanStack/devtools/pull/617) [`bba2053`](https://github.com/TanStack/devtools/commit/bba20532e71eff165caef18427404b7af4f60b20) - Rename the Solid panel export from `A11yDevtools` to `A11yDevtoolsPanel`.
+
+  Breaking for `@tanstack/devtools-a11y/solid`: `A11yDevtools` is no longer exported. Import `A11yDevtoolsPanel` instead. The root entry now uses the same name as `@tanstack/devtools-a11y/solid/production` and the React and Angular entries, so switching between the root and production entries no longer breaks the import. `@tanstack/devtools-a11y/solid/production` also now takes the panel from its own production module, like the other frameworks.
+
+### Patch Changes
+
+- Updated dependencies [[`fd69f70`](https://github.com/TanStack/devtools/commit/fd69f706e08e29ee1adc21cab6a79a8f61df359f), [`0091053`](https://github.com/TanStack/devtools/commit/00910536df6f5d1adfc6281db8b354bc5a45043d)]:
+  - @tanstack/devtools-ui@0.9.0
+
+## 0.3.0
+
+### Minor Changes
+
+- [#563](https://github.com/TanStack/devtools/pull/563) [`560cbec`](https://github.com/TanStack/devtools/commit/560cbec67149068e08671d89f3626019f255232b) - Move the devtools to Solid 2.
+  - `@tanstack/devtools` bundles its own production copy of Solid 2. It works the same in React, Vue, Svelte, Angular, Preact, Solid 1 and Solid 2 apps, and it adds no Solid warnings to the app's console. It no longer installs `solid-js`, `@solidjs/web` or `@tanstack/devtools-ui`.
+  - `@tanstack/solid-devtools` works in Solid 1 (`solid-js` 1.9.13 or later) and Solid 2 apps.
+  - `@tanstack/devtools-ui`, `@tanstack/devtools-a11y` and `@tanstack/devtools-utils/solid` use Solid 2 (`solid-js` and `@solidjs/web` 2.0.0 or later). In a Solid 1 app built with `vite-plugin-solid`, these versions stop the dev server, because the plugin gives every package the app's copy of `solid-js`. Solid 1 apps stay on `@tanstack/devtools-a11y` 0.2.x and `@tanstack/devtools-utils` 0.7.x.
+  - `@tanstack/devtools-ui` and `@tanstack/devtools-a11y` need Node 22.12 or later, the same as Solid 2.
+  - Panels built on `@tanstack/devtools-ui` 0.7.x keep working in React and Solid 1 apps. Moving a panel to `@tanstack/devtools-ui` 0.8 means moving it to Solid 2.
+
+### Patch Changes
+
+- Updated dependencies [[`560cbec`](https://github.com/TanStack/devtools/commit/560cbec67149068e08671d89f3626019f255232b), [`e672e44`](https://github.com/TanStack/devtools/commit/e672e444a6cbf3f3e4acce57ad8167b0abcc2a74)]:
+  - @tanstack/devtools-ui@0.8.0
+  - @tanstack/devtools-utils@0.8.0
+
+## 0.2.3
+
+### Patch Changes
+
+- [#543](https://github.com/TanStack/devtools/pull/543) [`bbe529a`](https://github.com/TanStack/devtools/commit/bbe529ad6420c44cc56f01d14c3d660cd367f037) - Require solid-js 1.9.13 or later. Our compiled output imports `use` from `solid-js/web`, and the server build of solid-js 1.9.12 and earlier does not export it. Before this fix, SSR apps with an older solid-js in their lockfile could not start the dev server.
+
+- [#557](https://github.com/TanStack/devtools/pull/557) [`f4ca00c`](https://github.com/TanStack/devtools/commit/f4ca00c9e856ac954be11bfbcdbc94d33aca7355) - Cap the `solid-js` peer range at `^1`. The previous open-ended `>=` range would accept Solid 2.0.0 once it is released, but these packages are built against Solid 1 and do not work with Solid 2.
+
+- Updated dependencies [[`9c58288`](https://github.com/TanStack/devtools/commit/9c58288d01882cac321ac176b3b664ac94a3ccf8), [`bbe529a`](https://github.com/TanStack/devtools/commit/bbe529ad6420c44cc56f01d14c3d660cd367f037), [`f4ca00c`](https://github.com/TanStack/devtools/commit/f4ca00c9e856ac954be11bfbcdbc94d33aca7355)]:
+  - @tanstack/devtools-utils@0.7.2
+  - @tanstack/devtools-ui@0.7.2
+
 ## 0.2.2
 
 ### Patch Changes
@@ -61,6 +103,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the

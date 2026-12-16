@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { extname, join } from 'node:path'
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 const sourceRoot = join(process.cwd(), 'src')
 const sourceExtensions = new Set(['.ts', '.tsx'])
@@ -37,14 +37,8 @@ describe('import.meta compatibility', () => {
       })
     })
 
-    if (violations.length > 0) {
-      throw new Error(
-        [
-          'Found direct `import.meta` usage in devtools source.',
-          'Rspack only supports property access on `import.meta`.',
-          ...violations,
-        ].join('\n'),
-      )
-    }
+    // Rspack only supports property access on `import.meta`, so any direct
+    // `import.meta` usage in devtools source is listed here.
+    expect(violations).toStrictEqual([])
   })
 })

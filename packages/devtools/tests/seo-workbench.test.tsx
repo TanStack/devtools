@@ -1,18 +1,13 @@
-import { render } from 'solid-js/web'
-import { afterEach, describe, expect, it } from 'vitest'
+import { render } from '@solidjs/web'
 import { ThemeContextProvider } from '@tanstack/devtools-ui'
 import { resolveSemanticTheme } from '@tanstack/devtools-ui/internal'
-import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
+import { afterEach, describe, expect, it } from 'vitest'
 import { DevtoolsProvider } from '../src/context/devtools-context'
 import { SeoTab } from '../src/tabs/seo-tab'
+import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
 import type { TanStackDevtoolsConfig } from '../src/context/devtools-context'
 
 const disposers: Array<() => void> = []
-
-afterEach(() => {
-  while (disposers.length) disposers.pop()!()
-  document.body.replaceChildren()
-})
 
 const resolvedCssColor = (color: string) => {
   const probe = document.body.appendChild(document.createElement('span'))
@@ -42,6 +37,11 @@ const mountSeo = (theme: TanStackDevtoolsTheme) => {
 }
 
 describe.each(['light', 'dark'] as const)('%s SEO workbench', (theme) => {
+  afterEach(() => {
+    while (disposers.length) disposers.pop()!()
+    document.body.replaceChildren()
+  })
+
   it('uses shared filled tabs and semantic preview title foregrounds', () => {
     const host = mountSeo(theme)
     const semantic = resolveSemanticTheme(theme)

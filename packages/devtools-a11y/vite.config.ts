@@ -1,7 +1,7 @@
-import { defineConfig, mergeConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
+import solid from '@solidjs/vite-plugin'
 import { tanstackViteConfig } from '@tanstack/vite-config'
-import solid from 'vite-plugin-solid'
+import { defineConfig, mergeConfig } from 'vitest/config'
 import packageJson from './package.json'
 import type { Plugin } from 'vite'
 
@@ -9,9 +9,6 @@ const config = defineConfig({
   plugins: [
     solid({
       ssr: process.env.VITEST !== 'true',
-      // Vitest 4's module runner treats `/@solid-refresh` as `file:///@solid-refresh`
-      // and throws. HMR is not used in tests.
-      hot: process.env.VITEST !== 'true',
     }) as any satisfies Plugin,
   ],
   test: {
@@ -19,6 +16,7 @@ const config = defineConfig({
     dir: './',
     watch: false,
     environment: 'jsdom',
+    typecheck: { enabled: true },
     setupFiles: ['./tests/test-setup.ts'],
     globals: true,
     // Solid component mounts in tests/theme.test.ts share the same CI-load
@@ -27,6 +25,9 @@ const config = defineConfig({
     testTimeout: 30_000,
     hookTimeout: 30_000,
     alias: {
+      '@tanstack/devtools-utils/angular': fileURLToPath(
+        new URL('../devtools-utils/src/angular/index.ts', import.meta.url),
+      ),
       '@tanstack/devtools-utils/react': fileURLToPath(
         new URL('../devtools-utils/src/react/index.ts', import.meta.url),
       ),

@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { devtools } from '../src/plugin'
 import type { Plugin } from 'vite'
-import type * as Core from '@tanstack/devtools-bundler-core'
 
 let capturedOnConsolePipe: ((entries: Array<any>) => void) | undefined
 
-vi.mock('@tanstack/devtools-bundler-core', async (importOriginal) => {
-  const actual = await importOriginal<typeof Core>()
+vi.mock(import('@tanstack/devtools-bundler-core'), async (importOriginal) => {
+  const actual = await importOriginal()
   return {
     ...actual,
-    handleDevToolsRequest: vi.fn(
+    handleDevToolsRequest: vi.fn<typeof actual.handleDevToolsRequest>(
       (_req: any, _res: any, _next: any, handlers: any) => {
         if (typeof handlers === 'object' && handlers?.onConsolePipe) {
           capturedOnConsolePipe = handlers.onConsolePipe
@@ -22,6 +21,13 @@ vi.mock('@tanstack/devtools-bundler-core', async (importOriginal) => {
 // Helper to find a plugin by name from the array returned by devtools()
 function findPlugin(plugins: Array<Plugin>, name: string): Plugin | undefined {
   return plugins.find((p) => p.name === name)
+}
+
+// Helper to call a plugin's transform handler directly, without its filter
+function getTransform(plugin: Plugin) {
+  const hook = plugin.transform
+  const handler = typeof hook === 'function' ? hook : hook?.handler
+  return handler as unknown as (code: string, id: string) => string | undefined
 }
 
 // Helper to create a mock Vite server
@@ -43,11 +49,11 @@ function createMockServer(
       mode: 'development',
     },
     httpServer: options.httpServer ?? {
-      on: vi.fn(),
-      address: vi.fn().mockReturnValue({ port: 5173 }),
+      on: vi.fn<(event: string, listener: () => void) => void>(),
+      address: vi.fn<() => { port: number }>().mockReturnValue({ port: 5173 }),
     },
     middlewares: {
-      use: vi.fn(),
+      use: vi.fn<(handler: unknown) => void>(),
     },
   }
 }
@@ -87,10 +93,7 @@ describe('devtools plugin', () => {
     })
 
     it('should replace __TANSTACK_DEVTOOLS_PORT__ in matching modules', () => {
-      const transform = connectionPlugin.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin)
       const code = 'const port = __TANSTACK_DEVTOOLS_PORT__'
       const result = transform(
         code,
@@ -103,10 +106,7 @@ describe('devtools plugin', () => {
     })
 
     it('should replace __TANSTACK_DEVTOOLS_HOST__ in matching modules', () => {
-      const transform = connectionPlugin.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin)
       const code = 'const host = __TANSTACK_DEVTOOLS_HOST__'
       const result = transform(
         code,
@@ -119,10 +119,7 @@ describe('devtools plugin', () => {
     })
 
     it('should replace __TANSTACK_DEVTOOLS_PROTOCOL__ in matching modules', () => {
-      const transform = connectionPlugin.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin)
       const code = 'const protocol = __TANSTACK_DEVTOOLS_PROTOCOL__'
       const result = transform(
         code,
@@ -135,10 +132,7 @@ describe('devtools plugin', () => {
     })
 
     it('should replace all three placeholders in the same code', () => {
-      const transform = connectionPlugin.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin)
       const code = [
         'const port = __TANSTACK_DEVTOOLS_PORT__;',
         'const host = __TANSTACK_DEVTOOLS_HOST__;',
@@ -155,10 +149,7 @@ describe('devtools plugin', () => {
     })
 
     it('should return undefined for code without any placeholders', () => {
-      const transform = connectionPlugin.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin)
       const result = transform(
         'const x = 42',
         'node_modules/@tanstack/event-bus/dist/client.js',
@@ -166,11 +157,17 @@ describe('devtools plugin', () => {
       expect(result).toBeUndefined()
     })
 
+    it('should replace placeholders in Vite pre-bundled dependency chunks', () => {
+      const transform = getTransform(connectionPlugin)
+      const result = transform(
+        'const port = __TANSTACK_DEVTOOLS_PORT__',
+        '/app/node_modules/.vite/deps/BRS44MK7-KeTQTbh5.js?v=1a2b3c',
+      )
+      expect(result).toBe('const port = 4206')
+    })
+
     it('should return undefined for non-tanstack module IDs', () => {
-      const transform = connectionPlugin.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin)
       const result = transform(
         'const port = __TANSTACK_DEVTOOLS_PORT__',
         'node_modules/some-other-package/index.js',
@@ -197,9 +194,11 @@ describe('devtools plugin', () => {
       expect(connectionPlugin).toBeDefined()
 
       const mockHttpServer = {
-        on: vi.fn(),
-        address: vi.fn().mockReturnValue({ port: 5173 }),
-        listenerCount: vi.fn().mockReturnValue(0),
+        on: vi.fn<(event: string, listener: () => void) => void>(),
+        address: vi
+          .fn<() => { port: number }>()
+          .mockReturnValue({ port: 5173 }),
+        listenerCount: vi.fn<(event: string) => number>().mockReturnValue(0),
       }
 
       const server = createMockServer({
@@ -216,10 +215,7 @@ describe('devtools plugin', () => {
       await configureServer(server)
 
       // Now test the transform to verify protocol was set to 'https'
-      const transform = connectionPlugin!.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin!)
       const result = transform(
         'const protocol = __TANSTACK_DEVTOOLS_PROTOCOL__',
         'node_modules/@tanstack/event-bus/dist/client.js',
@@ -250,10 +246,7 @@ describe('devtools plugin', () => {
       ) => Promise<void>
       await configureServer(server)
 
-      const transform = connectionPlugin!.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin!)
       const result = transform(
         'const protocol = __TANSTACK_DEVTOOLS_PROTOCOL__',
         'node_modules/@tanstack/event-bus/dist/client.js',
@@ -284,10 +277,7 @@ describe('devtools plugin', () => {
       ) => Promise<void>
       await configureServer(server)
 
-      const transform = connectionPlugin!.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin!)
       const result = transform(
         'const host = __TANSTACK_DEVTOOLS_HOST__',
         'node_modules/@tanstack/event-bus/dist/client.js',
@@ -318,10 +308,7 @@ describe('devtools plugin', () => {
       ) => Promise<void>
       await configureServer(server)
 
-      const transform = connectionPlugin!.transform as (
-        code: string,
-        id: string,
-      ) => string | undefined
+      const transform = getTransform(connectionPlugin!)
       const result = transform(
         'const host = __TANSTACK_DEVTOOLS_HOST__',
         'node_modules/@tanstack/event-bus/dist/client.js',
@@ -334,8 +321,7 @@ describe('devtools plugin', () => {
     let originalLog: typeof console.log
     // Vitest 4 types a bare `vi.fn()` as a constructor too. Give the spy
     // the console.log signature so it can replace the live method.
-    const createLogSpy = () =>
-      vi.fn((..._data: Parameters<typeof console.log>) => {})
+    const createLogSpy = () => vi.fn<typeof console.log>(() => {})
     let beforeWrapSpy: ReturnType<typeof createLogSpy>
     let afterWrapSpy: ReturnType<typeof createLogSpy>
 
@@ -356,7 +342,7 @@ describe('devtools plugin', () => {
       const server = {
         ...createMockServer(),
         middlewares: {
-          use: vi.fn((handler: any) => {
+          use: vi.fn<(handler: any) => void>((handler) => {
             handler({ url: '/not-a-tsd-route', socket: {} }, {}, vi.fn())
           }),
         },
@@ -387,6 +373,7 @@ describe('devtools plugin', () => {
       expect(beforeWrapSpy).toHaveBeenCalledTimes(1)
       expect(afterWrapSpy).not.toHaveBeenCalled()
     })
+
     it('falls back to captured originalConsole.log for an unknown level, not the live console.log', () => {
       expect(capturedOnConsolePipe).toBeDefined()
       beforeWrapSpy.mockClear()

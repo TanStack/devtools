@@ -1,5 +1,32 @@
 # @tanstack/devtools-example-angular-panel
 
+## 0.0.15
+
+### Patch Changes
+
+- Updated dependencies [[`068d785`](https://github.com/TanStack/devtools/commit/068d7854e2c82c0a017d8df2ed10268ef3521b11), [`b8e5440`](https://github.com/TanStack/devtools/commit/b8e5440b4327054f0d6103cfd8a566fcc40a7eb5), [`02097a9`](https://github.com/TanStack/devtools/commit/02097a9fd020c49515e7854e0f634c77a51916c1), [`908e24a`](https://github.com/TanStack/devtools/commit/908e24a7af4e00447ab1060cb20087e80b56d929), [`70adbda`](https://github.com/TanStack/devtools/commit/70adbdab109df2dfc9f3a2b796672b33b39c2bb3), [`3041c48`](https://github.com/TanStack/devtools/commit/3041c48e3458dd10996d84a08047fc6378962144), [`0c12637`](https://github.com/TanStack/devtools/commit/0c1263722208cd97dbda060facb8412d5adbb424)]:
+  - @tanstack/angular-devtools@0.0.15
+  - @tanstack/devtools@0.17.1
+
+## 0.0.14
+
+### Patch Changes
+
+- Updated dependencies [[`560cbec`](https://github.com/TanStack/devtools/commit/560cbec67149068e08671d89f3626019f255232b), [`e672e44`](https://github.com/TanStack/devtools/commit/e672e444a6cbf3f3e4acce57ad8167b0abcc2a74)]:
+  - @tanstack/devtools@0.17.0
+  - @tanstack/devtools-utils@0.8.0
+  - @tanstack/angular-devtools@0.0.14
+
+## 0.0.13
+
+### Patch Changes
+
+- Updated dependencies [[`8b3a032`](https://github.com/TanStack/devtools/commit/8b3a032c4709ecad6e3166c25627c326373d4142), [`f315fe8`](https://github.com/TanStack/devtools/commit/f315fe821b879bfadb1d38ce0d5c1c5ff3d8e988), [`7b5f1ee`](https://github.com/TanStack/devtools/commit/7b5f1eef8b9ac990cb4604f93a499581e1f3a5fb), [`9c58288`](https://github.com/TanStack/devtools/commit/9c58288d01882cac321ac176b3b664ac94a3ccf8), [`bbe529a`](https://github.com/TanStack/devtools/commit/bbe529ad6420c44cc56f01d14c3d660cd367f037), [`f4ca00c`](https://github.com/TanStack/devtools/commit/f4ca00c9e856ac954be11bfbcdbc94d33aca7355)]:
+  - @tanstack/devtools@0.16.0
+  - @tanstack/devtools-utils@0.7.2
+  - @tanstack/devtools-event-client@0.5.1
+  - @tanstack/angular-devtools@0.0.13
+
 ## 0.0.12
 
 ### Patch Changes

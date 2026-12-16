@@ -1,9 +1,7 @@
-import { createEffect, createMemo, createSignal } from 'solid-js'
-import { createStore } from 'solid-js/store'
-import { createElementSize } from '@solid-primitives/resize-observer'
-import { useKeyDownList as getKeyDownList } from '@solid-primitives/keyboard'
 import { createEventListener } from '@solid-primitives/event-listener'
-
+import { useKeyDownList as getKeyDownList } from '@solid-primitives/keyboard'
+import { createElementSize } from '@solid-primitives/resize-observer'
+import { createEffect, createMemo, createSignal, createStore } from 'solid-js'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 import { isHotkeyCombinationPressed } from '../utils/hotkey'
 
@@ -17,7 +15,7 @@ export const SourceInspector = () => {
 
   const [highlightState, setHighlightState] = createStore(highlightStateInit())
   const resetHighlight = () => {
-    setHighlightState(highlightStateInit())
+    setHighlightState(() => highlightStateInit())
   }
 
   const [nameTagRef, setNameTagRef] = createSignal<HTMLDivElement | null>(null)
@@ -25,7 +23,10 @@ export const SourceInspector = () => {
 
   const [mousePosition, setMousePosition] = createStore({ x: 0, y: 0 })
   createEventListener(document, 'mousemove', (e) => {
-    setMousePosition({ x: e.clientX, y: e.clientY })
+    setMousePosition((position) => {
+      position.x = e.clientX
+      position.y = e.clientY
+    })
   })
 
   const downList = getKeyDownList()
@@ -36,61 +37,58 @@ export const SourceInspector = () => {
     return isHotkeyCombinationPressed(downList(), settings().inspectHotkey)
   })
 
-  createEffect(() => {
-    if (!isHighlightingKeysHeld()) {
-      setDisabledAfterClick(false)
-    }
+  createEffect(isHighlightingKeysHeld, (held) => {
+    if (!held) setDisabledAfterClick(false)
   })
 
   const isActive = createMemo(
     () => isHighlightingKeysHeld() && !disabledAfterClick(),
   )
 
-  createEffect(() => {
-    if (isActive()) {
-      document.body.style.cursor = 'pointer'
-    } else {
-      document.body.style.cursor = ''
-    }
+  createEffect(isActive, (active) => {
+    document.body.style.cursor = active ? 'pointer' : ''
   })
 
-  createEffect(() => {
-    if (!isActive()) {
-      resetHighlight()
-      return
-    }
+  createEffect(
+    () => (isActive() ? { x: mousePosition.x, y: mousePosition.y } : null),
+    (point) => {
+      if (!point) {
+        resetHighlight()
+        return
+      }
 
-    const target = document.elementFromPoint(mousePosition.x, mousePosition.y)
+      const target = document.elementFromPoint(point.x, point.y)
 
-    if (!(target instanceof HTMLElement)) {
-      resetHighlight()
-      return
-    }
+      if (!(target instanceof HTMLElement)) {
+        resetHighlight()
+        return
+      }
 
-    if (target === highlightState.element) {
-      return
-    }
+      if (target === highlightState.element) {
+        return
+      }
 
-    const dataSource = target.getAttribute('data-tsd-source')
-    if (!dataSource) {
-      resetHighlight()
-      return
-    }
+      const dataSource = target.getAttribute('data-tsd-source')
+      if (!dataSource) {
+        resetHighlight()
+        return
+      }
 
-    const rect = target.getBoundingClientRect()
-    const bounding = {
-      width: rect.width,
-      height: rect.height,
-      left: rect.left,
-      top: rect.top,
-    }
+      const rect = target.getBoundingClientRect()
+      const bounding = {
+        width: rect.width,
+        height: rect.height,
+        left: rect.left,
+        top: rect.top,
+      }
 
-    setHighlightState({
-      element: target,
-      bounding,
-      dataSource,
-    })
-  })
+      setHighlightState(() => ({
+        element: target,
+        bounding,
+        dataSource,
+      }))
+    },
+  )
 
   const openSourceUrl = (source: string) => {
     // A host that injects `data-tsd-source` without `@tanstack/devtools-vite`
@@ -107,7 +105,18 @@ export const SourceInspector = () => {
     )
   }
 
-  createEventListener(document, 'click', (e) => {
+  // Capture phase: an inspect click must not also activate what it landed on.
+  // In the bubble phase this runs after the framework has already dispatched
+  // its own click -- React's synthetic `onClick` has fired, a router link has
+  // navigated -- and `preventDefault()` cannot undo any of that; it only
+  // cancels the browser's own default action. Worse, an ancestor that calls
+  // `stopPropagation()` (every modal and dropdown that closes on an outside
+  // click) means this handler never runs at all, so inspecting inside one
+  // silently does nothing. Claiming the event first costs the page nothing:
+  // the handler returns immediately unless the inspect hotkey is held over an
+  // element carrying `data-tsd-source`, and it already performs the
+  // open-in-editor or copy itself rather than relying on anything downstream.
+  const onInspectClick = (e: MouseEvent) => {
     if (!highlightState.element) return
 
     // Snapshot the source before any signal writes: setDisabledAfterClick
@@ -126,7 +135,9 @@ export const SourceInspector = () => {
     }
 
     fetch(openSourceUrl(source)).catch(() => {})
-  })
+  }
+
+  createEventListener(document, 'click', onInspectClick, { capture: true })
 
   const currentElementBoxStyles = createMemo(() => {
     if (highlightState.element) {

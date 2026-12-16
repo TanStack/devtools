@@ -32,7 +32,10 @@ export function forEachChild(node: Node, callback: (child: Node) => void) {
   const keys = getChildKeys(node)
   for (const key of keys) {
     const value = (node as any)[key]
-    if (value === null) continue
+    // Keys are cached from the first node of a type, so another node of the
+    // same type can hold a primitive there (a regex Literal has an object
+    // `value`, a string Literal has a string).
+    if (value === null || typeof value !== 'object') continue
     if (Array.isArray(value)) {
       for (const item of value) {
         if (typeof item === 'object' && item !== null && 'type' in item) {
@@ -46,13 +49,13 @@ export function forEachChild(node: Node, callback: (child: Node) => void) {
 }
 
 /**
- * Recursively walk AST nodes, calling `visitor` for each node with a `type`.
+ * Recursively walk AST nodes. Return false from the visitor to skip children.
  */
 export function walk(
   node: Node,
-  visitor: (node: Node, parentNode?: Node) => void,
+  visitor: (node: Node, parentNode?: Node) => unknown,
   parentNode?: Node,
 ) {
-  visitor(node, parentNode)
+  if (visitor(node, parentNode) === false) return
   forEachChild(node, (child) => walk(child, visitor, node))
 }

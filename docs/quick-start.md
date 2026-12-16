@@ -30,35 +30,36 @@ createRoot(document.getElementById('root')!).render(
 )
 ```
 
-To add plugins, pass them via the `plugins` prop. Each plugin needs a `name` and a `render` element:
+Render `TanStackDevtools` inside the same providers as your app so plugins can read their context. For example, if you use TanStack Query, wrap both components in `QueryClientProvider` and reuse your app's query client.
 
 ```tsx
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools'
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-
 import App from './App'
+
+const queryClient = new QueryClient()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
-    <TanStackDevtools
-      plugins={[
-        {
-          name: 'TanStack Query',
-          render: <ReactQueryDevtoolsPanel />,
-        },
-        {
-          name: 'TanStack Router',
-          render: <TanStackRouterDevtoolsPanel />,
-        },
-      ]}
-    />
+    <QueryClientProvider client={queryClient}>
+      <App />
+      <TanStackDevtools
+        plugins={[
+          {
+            name: 'TanStack Query',
+            render: <ReactQueryDevtoolsPanel />,
+          },
+        ]}
+      />
+    </QueryClientProvider>
   </StrictMode>,
 )
 ```
+
+If the router panel is outside your router's context, pass your existing router instance to it with `<TanStackRouterDevtoolsPanel router={router} />`.
 
 ## Preact
 
@@ -85,7 +86,7 @@ render(
 )
 ```
 
-To add plugins, pass them via the `plugins` prop:
+Render `TanStackDevtools` inside the same providers as your app so plugins can read their context. Pass plugins via the `plugins` prop.
 
 ```tsx
 import { render } from 'preact'
@@ -111,6 +112,8 @@ render(
 
 ## Solid
 
+`@tanstack/solid-devtools` works in Solid 1 (`solid-js` 1.9.13 or later) and Solid 2 apps. The example below uses Solid 2. In a Solid 1 app, import `render` from `solid-js/web`.
+
 Install the devtools and the Vite plugin:
 
 ```bash
@@ -120,7 +123,7 @@ npm install -D @tanstack/solid-devtools @tanstack/devtools-vite
 Add the `TanStackDevtools` component using Solid's `render(() => ...)` pattern:
 
 ```tsx
-import { render } from 'solid-js/web'
+import { render } from '@solidjs/web'
 import { TanStackDevtools } from '@tanstack/solid-devtools'
 
 import App from './App'
@@ -133,34 +136,36 @@ render(() => (
 ), document.getElementById('root')!)
 ```
 
-To add plugins, pass them via the `plugins` prop:
+Render `TanStackDevtools` inside the same providers as your app so plugins can read their context. For example, if you use TanStack Query, wrap both components in `QueryClientProvider` and reuse your app's query client.
 
 ```tsx
-import { render } from 'solid-js/web'
+import { render } from '@solidjs/web'
+import { QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { TanStackDevtools } from '@tanstack/solid-devtools'
 import { SolidQueryDevtoolsPanel } from '@tanstack/solid-query-devtools'
-import { TanStackRouterDevtoolsPanel } from '@tanstack/solid-router-devtools'
-
 import App from './App'
 
-render(() => (
-  <>
-    <App />
-    <TanStackDevtools
-      plugins={[
-        {
-          name: 'TanStack Query',
-          render: <SolidQueryDevtoolsPanel />,
-        },
-        {
-          name: 'TanStack Router',
-          render: <TanStackRouterDevtoolsPanel />,
-        },
-      ]}
-    />
-  </>
-), document.getElementById('root')!)
+const queryClient = new QueryClient()
+
+render(
+  () => (
+    <QueryClientProvider client={queryClient}>
+      <App />
+      <TanStackDevtools
+        plugins={[
+          {
+            name: 'TanStack Query',
+            render: <SolidQueryDevtoolsPanel />,
+          },
+        ]}
+      />
+    </QueryClientProvider>
+  ),
+  document.getElementById('root')!,
+)
 ```
+
+If the router panel is outside your router's context, pass your existing router instance to it with `<TanStackRouterDevtoolsPanel router={router} />`.
 
 ## Vue
 
@@ -209,7 +214,7 @@ const plugins: TanStackDevtoolsVuePlugin[] = [
 Install the devtools:
 
 ```bash
-npm install @tanstack/svelte-devtools
+npm install -D @tanstack/svelte-devtools
 ```
 
 Add the `TanStackDevtools` component to the root of your application:
@@ -249,7 +254,7 @@ To add plugins, define them as an array and pass them via the `plugins` prop. Sv
 Install the devtools:
 
 ```bash
-npm install @tanstack/angular-devtools
+npm install -D @tanstack/angular-devtools
 ```
 
 Add the `TanStackDevtoolsComponent` to the root of your application:

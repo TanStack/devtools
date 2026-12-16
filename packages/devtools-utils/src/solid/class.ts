@@ -1,5 +1,5 @@
+import type { JSX } from '@solidjs/web'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { JSX } from 'solid-js'
 
 /**
  * Constructs the core class for the Devtools.
@@ -18,6 +18,7 @@ export function constructCoreClass(
   class DevtoolsCore {
     #isMounted = false
     #isMounting = false
+    #mountFailed = false
     #abortMount = false
     #dispose?: () => void
 
@@ -31,6 +32,7 @@ export function constructCoreClass(
         throw new Error('Devtools is already mounted')
       }
       this.#isMounting = true
+      this.#mountFailed = false
       this.#abortMount = false
 
       try {
@@ -46,11 +48,17 @@ export function constructCoreClass(
         this.#isMounting = false
       } catch (err) {
         this.#isMounting = false
+        this.#mountFailed = !this.#abortMount
         console.error('[TanStack Devtools] Failed to load:', err)
       }
     }
 
     unmount() {
+      // The adapter still runs its effect cleanup when mounting failed.
+      if (this.#mountFailed) {
+        this.#mountFailed = false
+        return
+      }
       if (!this.#isMounted && !this.#isMounting) {
         throw new Error('Devtools is not mounted')
       }
