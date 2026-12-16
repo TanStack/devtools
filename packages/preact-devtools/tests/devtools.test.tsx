@@ -431,6 +431,51 @@ describe('TanStackDevtools (Preact adapter)', () => {
       )
     })
 
+    it('unmounts the plugin before the shell detaches its pane when the plugin render changes the pane id', () => {
+      const cleanup = vi.fn<() => void>()
+      const destroy = vi.fn<(pluginId: string) => void>()
+      function Plugin() {
+        useLayoutEffect(() => cleanup, [])
+        return <span>plugin</span>
+      }
+
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[
+              {
+                id: 'p',
+                name: 'P',
+                render: (el) => {
+                  el.id = 'custom-p'
+                  return <Plugin />
+                },
+                destroy,
+              },
+            ]}
+          />,
+          host,
+        )
+      })
+      const [plugin] = getCorePlugins()
+      const pane = createPane('p')
+
+      act(() => {
+        plugin!.render(pane, props)
+      })
+
+      act(() => {
+        plugin!.destroy!('p')
+        expect(pane.textContent).toBe('')
+        expect(cleanup).toHaveBeenCalledTimes(1)
+        pane.remove()
+      })
+
+      expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(
+        destroy.mock.invocationCallOrder[0]!,
+      )
+    })
+
     it('keeps other plugins mounted when one plugin is destroyed', () => {
       const cleanup = vi.fn<() => void>()
       function Plugin() {

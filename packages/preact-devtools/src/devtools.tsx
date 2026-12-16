@@ -222,8 +222,10 @@ export const TanStackDevtools = ({
                   )
                 },
           render: (e, props) => {
+            // Read before `plugin.render` runs, which may change the id.
+            const id = e.getAttribute('id')!
             if (registerPortal(plugin.render, setPluginPortals, e, props)) {
-              panesRef.current.set(e.getAttribute('id')!, e)
+              panesRef.current.set(id, e)
             }
           },
           // The shell calls this when a plugin's pane closes, before detaching
