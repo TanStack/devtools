@@ -143,7 +143,8 @@ type VuePlugin<TProps> = (props: TProps) => {
 
 type PluginFactories<TProps> = readonly [VuePlugin<TProps>, VuePlugin<TProps>]
 
-// Renders nothing in place of the plugin component.
+// `Fragment` is not a Vue `Component`. A functional component that returns
+// `null` accepts any props and renders only a comment.
 function NoOp() {
   return null
 }
