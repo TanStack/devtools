@@ -4,7 +4,14 @@ import {
   TanStackDevtoolsCore,
 } from '@tanstack/devtools'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue'
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  onMounted,
+  shallowRef,
+} from 'vue'
 import { TanStackDevtools } from '../src'
 import type {
   TanStackDevtoolsConfig,
@@ -111,6 +118,84 @@ describe('TanStackDevtools', () => {
       devtoolsOpen: true,
       label: 'custom',
     })
+  })
+
+  it('should render the plugin into a new pane element with the same id', async () => {
+    app = createApp(TanStackDevtools, {
+      plugins: [{ id: 'probe', name: 'Probe', component: Probe }],
+    })
+    app.mount(root)
+
+    const first = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(first, { theme: 'dark', devtoolsOpen: true })
+    await nextTick()
+
+    expect(readProbe(first)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+    })
+
+    first.remove()
+    plugins[0]!.destroy!('probe')
+    const second = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(second, { theme: 'light', devtoolsOpen: true })
+    await nextTick()
+
+    expect(first.children).toHaveLength(0)
+    expect(readProbe(second)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should render the plugin into a pane element of another document', async () => {
+    app = createApp(TanStackDevtools, {
+      plugins: [{ id: 'probe', name: 'Probe', component: Probe }],
+    })
+    app.mount(root)
+
+    const popup = document.implementation.createHTMLDocument('popup')
+    const target = popup.createElement('div')
+    target.setAttribute('id', `${PLUGIN_CONTAINER_ID}-probe`)
+    popup.body.appendChild(target)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await nextTick()
+
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should update the props in place when rendering into the same pane element again', async () => {
+    const mounted = vi.fn<() => void>()
+    const Counted = defineComponent({
+      props: Probe.props,
+      setup(props, ctx) {
+        onMounted(mounted)
+        return Probe.setup!(props, ctx)
+      },
+    })
+    app = createApp(TanStackDevtools, {
+      plugins: [{ id: 'probe', name: 'Probe', component: Counted }],
+    })
+    app.mount(root)
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await nextTick()
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: false })
+    await nextTick()
+
+    expect(target.children).toHaveLength(1)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: false,
+    })
+    expect(mounted).toHaveBeenCalledTimes(1)
   })
 
   it('should spread the core plugin props into the title component', async () => {
