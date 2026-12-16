@@ -10,6 +10,7 @@ import {
   h,
   nextTick,
   onMounted,
+  onUnmounted,
   shallowRef,
 } from 'vue'
 import { TanStackDevtools } from '../src'
@@ -219,6 +220,68 @@ describe('TanStackDevtools', () => {
       theme: 'dark',
       devtoolsOpen: false,
     })
+  })
+
+  it('should render the title into a new heading with the same id', async () => {
+    app = createApp(TanStackDevtools, {
+      plugins: [{ id: 'probe', name: Probe, component: Probe }],
+    })
+    app.mount(root)
+
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+    const first = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    name(first, { theme: 'dark', devtoolsOpen: false })
+    await nextTick()
+
+    // Opening the plugin removes its heading. Closing it creates a new one.
+    first.remove()
+    plugins[0]!.destroyTitle!(first)
+    const second = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    name(second, { theme: 'light', devtoolsOpen: false })
+    await nextTick()
+
+    expect(first.children).toHaveLength(0)
+    expect(readProbe(second)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: false,
+    })
+  })
+
+  it('should unmount only the title of the heading passed to `destroyTitle`', async () => {
+    const unmounted = vi.fn<() => void>()
+    const Title = defineComponent({
+      setup() {
+        onUnmounted(unmounted)
+        return () => h('span', 'Title')
+      },
+    })
+    app = createApp(TanStackDevtools, {
+      plugins: [{ id: 'probe', name: Title, component: Probe }],
+    })
+    app.mount(root)
+
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+    const first = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    name(first, { theme: 'dark', devtoolsOpen: false })
+    await nextTick()
+
+    // A replacement heading can be rendered before the old one is cleaned up.
+    first.remove()
+    const second = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    name(second, { theme: 'dark', devtoolsOpen: false })
+    await nextTick()
+    plugins[0]!.destroyTitle!(first)
+    await nextTick()
+
+    expect(unmounted).toHaveBeenCalledTimes(1)
+    expect(first.children).toHaveLength(0)
+    expect(second.textContent).toBe('Title')
   })
 
   it('should pass removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', async () => {

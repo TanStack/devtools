@@ -4,7 +4,6 @@ import { onMounted, onScopeDispose, ref, shallowRef, watchEffect } from 'vue'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
 import type { Component, DefineComponent } from 'vue'
 import type {
-  RenderArray,
   TanStackDevtoolsVueInit,
   TanStackDevtoolsVuePlugin,
 } from './types'
@@ -29,7 +28,20 @@ type PaneEntry = {
 
 const props = defineProps<TanStackDevtoolsVueInit>()
 
-const titlesToRender = shallowRef<RenderArray>([])
+/**
+ * Titles are tracked by their heading element, not its id. The strip creates
+ * a new heading with the same id when a plugin returns to it, and a Teleport
+ * whose `to` is unchanged stays in the old, detached heading. A new heading
+ * gets a new key, so its Teleport mounts into it.
+ */
+type TitleEntry = {
+  key: number
+  element: HTMLElement
+  component: Component
+  props: Record<string, unknown>
+}
+let nextTitleKey = 0
+const titlesToRender = shallowRef<Array<TitleEntry>>([])
 const pluginsToRender = shallowRef<Array<PaneEntry>>([])
 let nextPaneKey = 0
 const div = ref<HTMLElement>()
@@ -37,10 +49,10 @@ const div = ref<HTMLElement>()
 /**
  * Drop any existing entry for a mount element before adding the new one.
  *
- * `render` and the title callback are called again whenever the theme or the
- * panel's open state changes, and the core reuses the same mount node for the
- * lifetime of a plugin. Appending unconditionally therefore stacked a second copy
- * of the plugin into the same container every time.
+ * `render` is called again whenever the theme or the panel's open state
+ * changes, and the core reuses the same mount node for the lifetime of a
+ * plugin. Appending unconditionally therefore stacked a second copy of the
+ * plugin into the same container every time.
  */
 function replaceById<T extends { id: string }>(
   entries: Array<T>,
@@ -56,16 +68,26 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
       typeof plugin.name === 'string'
         ? plugin.name
         : (e, props) => {
-            const id = e.getAttribute('id')!
-            titlesToRender.value = [
-              ...replaceById(titlesToRender.value, id),
-              {
-                id,
-                component: plugin.name as DefineComponent<any>,
-                props: { ...props },
-              },
-            ]
+            const existing = titlesToRender.value.find(
+              (title) => title.element === e,
+            )
+            const entry: TitleEntry = {
+              key: existing?.key ?? nextTitleKey++,
+              element: e,
+              component: plugin.name as DefineComponent<any>,
+              props: { ...props },
+            }
+            titlesToRender.value = existing
+              ? titlesToRender.value.map((title) =>
+                  title === existing ? entry : title,
+                )
+              : [...titlesToRender.value, entry]
           },
+    destroyTitle: (heading) => {
+      titlesToRender.value = titlesToRender.value.filter(
+        (title) => title.element !== heading,
+      )
+    },
     render: (e, props) => {
       const id = e.getAttribute('id')!
       const previous = pluginsToRender.value.find((pane) => pane.id === id)
@@ -123,8 +145,8 @@ onScopeDispose(() => {
   <div ref="div" />
   <Teleport
     v-for="title in titlesToRender"
-    :key="title.id"
-    :to="'#' + title.id"
+    :key="title.key"
+    :to="title.element"
   >
     <component :is="title.component" v-bind="title.props" />
   </Teleport>
