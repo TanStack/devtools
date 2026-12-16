@@ -1,6 +1,16 @@
 import NoOp from './NoOp.svelte'
 import type { Component } from 'svelte'
 
+type SveltePlugin<TComponentProps extends Record<string, any>> = (
+  props?: TComponentProps,
+) => {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  component: Component<TComponentProps>
+  props: TComponentProps | undefined
+}
+
 export function createSveltePlugin<
   TComponentProps extends Record<string, any>,
 >({
@@ -11,7 +21,7 @@ export function createSveltePlugin<
   id?: string
   defaultOpen?: boolean
   Component: Component<TComponentProps>
-}) {
+}): readonly [SveltePlugin<TComponentProps>, SveltePlugin<TComponentProps>] {
   function Plugin(props?: TComponentProps) {
     return {
       ...config,

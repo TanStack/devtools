@@ -37,4 +37,16 @@ describe('createSveltePlugin', () => {
       .parameter(0)
       .toEqualTypeOf<CustomProps | undefined>()
   })
+
+  it('should type the no-op plugin the same as the plugin', () => {
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+
+    expectTypeOf(Plugin)
+      .returns.toHaveProperty('component')
+      .toEqualTypeOf<Component<CustomProps>>()
+    expectTypeOf(NoOpPlugin).toEqualTypeOf<typeof Plugin>()
+  })
 })
