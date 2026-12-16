@@ -121,18 +121,19 @@ export interface TanStackDevtoolsReactInit {
 
 type Portals = Record<string, { container: HTMLElement; element: JSX.Element }>
 
-// The core calls `render` and `name` with their element. The element is
-// registered as a portal container only if its id is found in the owner
-// document. An element that is not found still updates the portal content
-// for an already registered container.
+// Plugins can change the mount id during render. Keep the original portal
+// key for updates and cleanup across theme and open-state changes.
+const portalIds = new WeakMap<HTMLElement, string>()
+
 const registerPortal = (
   Component: PluginRender,
   setPortals: React.Dispatch<React.SetStateAction<Portals>>,
   e: HTMLElement,
   props: TanStackDevtoolsPluginProps,
 ) => {
-  const id = e.getAttribute('id')!
-  const isFound = e.ownerDocument.getElementById(id) !== null
+  const id = portalIds.get(e) ?? e.id
+  const isFound = e.ownerDocument.getElementById(e.id) !== null
+  if (isFound) portalIds.set(e, id)
   const element =
     typeof Component === 'function' ? Component(e, props) : Component
 

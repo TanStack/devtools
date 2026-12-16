@@ -191,6 +191,37 @@ describe('TanStackDevtools (React adapter)', () => {
     expect(detachedEl).toBeEmptyDOMElement()
   })
 
+  it('updates and removes a single portal when render changes the pane id', () => {
+    render(
+      <TanStackDevtools
+        plugins={[
+          {
+            id: 'p',
+            name: 'P',
+            render: (el, { theme }) => {
+              el.id = 'custom-p'
+              return <span>{theme}</span>
+            },
+          },
+        ]}
+      />,
+    )
+    const pane = createContainer('div', 'plugin-container-p')
+    const plugin = getCorePlugin()
+    act(() => {
+      plugin.render(pane, props)
+    })
+    expect(pane.textContent).toBe('dark')
+    act(() => {
+      plugin.render(pane, { ...props, theme: 'light' })
+    })
+    expect(pane.textContent).toBe('light')
+    act(() => {
+      plugin.destroy!('p')
+    })
+    expect(pane).toBeEmptyDOMElement()
+  })
+
   it('should unmount the plugin when the core destroys its pane and forward the plugin destroy', () => {
     const cleanup = vi.fn<() => void>()
     const destroy = vi.fn<(pluginId: string) => void>()

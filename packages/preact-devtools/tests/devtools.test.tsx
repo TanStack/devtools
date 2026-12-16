@@ -463,6 +463,10 @@ describe('TanStackDevtools (Preact adapter)', () => {
       act(() => {
         plugin!.render(pane, props)
       })
+      act(() => {
+        plugin!.render(pane, { ...props, theme: 'light' })
+      })
+      expect(pane.textContent).toBe('plugin')
 
       act(() => {
         plugin!.destroy!('p')
@@ -470,6 +474,7 @@ describe('TanStackDevtools (Preact adapter)', () => {
         expect(cleanup).toHaveBeenCalledTimes(1)
         pane.remove()
       })
+      expect(pane.textContent).toBe('')
 
       expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(
         destroy.mock.invocationCallOrder[0]!,

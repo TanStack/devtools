@@ -157,18 +157,19 @@ function Portal(
 
 type Portals = Record<string, { container: HTMLElement; element: JSX.Element }>
 
-// The core calls `render` and `name` with their element. The element is
-// registered as a portal container only if its id is found in the owner
-// document, and the result says whether it was. An element that is not found
-// still updates the portal content for an already registered container.
+// Plugins can change the mount id during render. Keep the original portal
+// key for updates and cleanup across theme and open-state changes.
+const portalIds = new WeakMap<HTMLElement, string>()
+
 const registerPortal = (
   Component: PluginRender,
   setPortals: (value: (prev: Portals) => Portals) => void,
   e: HTMLElement,
   props: TanStackDevtoolsPluginProps,
 ) => {
-  const id = e.getAttribute('id')!
-  const isFound = e.ownerDocument.getElementById(id) !== null
+  const id = portalIds.get(e) ?? e.id
+  const isFound = e.ownerDocument.getElementById(e.id) !== null
+  if (isFound) portalIds.set(e, id)
   const element =
     typeof Component === 'function' ? Component(e, props) : Component
 
@@ -178,7 +179,7 @@ const registerPortal = (
     return { ...prev, [id]: { container, element } }
   })
 
-  return isFound
+  return isFound ? id : undefined
 }
 
 const omitKey = <T,>(record: Record<string, T>, key: string) => {
@@ -222,11 +223,8 @@ export const TanStackDevtools = ({
                   )
                 },
           render: (e, props) => {
-            // Read before `plugin.render` runs, which may change the id.
-            const id = e.getAttribute('id')!
-            if (registerPortal(plugin.render, setPluginPortals, e, props)) {
-              panesRef.current.set(id, e)
-            }
+            const id = registerPortal(plugin.render, setPluginPortals, e, props)
+            if (id !== undefined) panesRef.current.set(id, e)
           },
           // The shell calls this when a plugin's pane closes, before detaching
           // the pane element. The tree is unmounted right away, because the
