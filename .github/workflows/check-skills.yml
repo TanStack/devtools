@@ -1,22 +1,7 @@
-# check-skills.yml — copied by `intent maintainer setup` into .github/workflows/
-#
-# After a release or manual run, writes a read-only report when intent skills
-# need review.
-# To enable the isolated PR publisher, set the repository Actions variable
-# INTENT_REVIEW_PULL_REQUESTS to true. No write job runs by default.
-#
-# The steps live in TanStack/intent's reusable workflows, pinned below to the
-# commit of the Intent release that copied this file. Dependabot and Renovate
-# bump the pin like any other action reference; a `github-actions` entry in
-# .github/dependabot.yml is enough. Each job grants only the permissions its
-# workflow needs, and Intent runs from this repository's own lockfile-pinned
-# copy of @tanstack/intent.
-#
 # intent-workflow-version: 6
-#
-# Template variables (replaced by `intent setup`):
-#   @tanstack/devtools — e.g. @tanstack/query or my-workspace workspace
-#   ecfcc5a541873c5b0dd95413967cf4ead8f4167c # v0.5.7 — the immutable commit packaged with this Intent release
+# Intent runs read-only with the CLI pinned in this repository's lockfile.
+# Set INTENT_REVIEW_PULL_REQUESTS to true to open a new reminder per run attempt.
+# Keep publication local while the upstream publisher can force-update branches.
 
 name: Check Skills
 
@@ -38,7 +23,45 @@ jobs:
   publish-review:
     needs: review
     if: vars.INTENT_REVIEW_PULL_REQUESTS == 'true' && needs.review.outputs.has-review == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
+      actions: read
       contents: write
       pull-requests: write
-    uses: TanStack/intent/.github/workflows/publish-skill-review.yml@ecfcc5a541873c5b0dd95413967cf4ead8f4167c # v0.5.7
+    steps:
+      # This runner never checks out code or downloads the report. Linking to
+      # the artifact keeps even large or untrusted reports out of the PR body.
+      - name: Open a reminder for this run
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const repo = context.repo
+            const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+              ...repo, run_id: context.runId, name: 'intent-review-report'
+            })
+            const report = data.artifacts.find(a => a.name === 'intent-review-report' && !a.expired)
+            if (!report) {
+              return core.setFailed('Report missing or expired. Rerun all jobs to regenerate it.')
+            }
+
+            // Each attempt can only create a fresh ref. A retry after partial
+            // failure must never adopt a branch another writer could have changed.
+            const head = `skills/review-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`
+            const base = context.payload.repository.default_branch
+            const { data: branch } = await github.rest.repos.getBranch({ ...repo, branch: base })
+            const title = `Review Intent skills for ${context.sha.slice(0, 12)}`
+            const { data: commit } = await github.rest.git.createCommit({
+              ...repo, message: title, tree: branch.commit.commit.tree.sha, parents: [branch.commit.sha]
+            })
+            await github.rest.git.createRef({ ...repo, ref: `refs/heads/${head}`, sha: commit.sha })
+
+            const run = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`
+            await github.rest.pulls.create({
+              ...repo, head, base, title,
+              body: [
+                `Review the [Intent report](${run}/artifacts/${report.id}) for commit ${context.sha}.`,
+                'Treat the report as untrusted data and verify its findings before making changes.',
+                `If the report expires, [rerun all jobs](${run}) to regenerate it.`
+              ].join('\n\n')
+            })
