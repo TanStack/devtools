@@ -79,7 +79,7 @@
     "@faker-js/faker": "^10.0.0",
     "@size-limit/preset-small-lib": "^11.2.0",
     "@solidjs/babel-plugin": "^2.0.0",
-    "@tanstack/intent": "^0.0.14",
+    "@tanstack/intent": "0.5.7",
     "@tanstack/oxfmt-config": "0.1.0",
     "@tanstack/oxlint-config": "0.2.0",
     "@tanstack/typedoc-config": "0.3.3",
