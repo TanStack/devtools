@@ -384,13 +384,13 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/react-devtools
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-start':
-        specifier: ^1.132.0
+        specifier: ^1.168.60
         version: 1.168.60(@types/react@19.2.14)(crossws@0.4.17(srvx@1.0.10))(esbuild@0.27.4)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/router-plugin':
-        specifier: ^1.132.0
+        specifier: ^1.168.42
         version: 1.168.42(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(esbuild@0.27.4)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       react:
         specifier: ^19.2.0
@@ -445,13 +445,13 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/react-devtools
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-start':
-        specifier: ^1.132.0
+        specifier: ^1.168.60
         version: 1.168.60(@types/react@19.2.14)(crossws@0.4.17(srvx@1.0.10))(esbuild@0.27.4)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/router-plugin':
-        specifier: ^1.132.0
+        specifier: ^1.168.42
         version: 1.168.42(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(esbuild@0.27.4)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       nitro:
         specifier: latest
@@ -503,13 +503,13 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/react-devtools
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-start':
-        specifier: ^1.132.0
+        specifier: ^1.168.60
         version: 1.168.60(@types/react@19.2.14)(crossws@0.4.17(srvx@1.0.10))(esbuild@0.27.4)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/router-plugin':
-        specifier: ^1.132.0
+        specifier: ^1.168.42
         version: 1.168.42(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(esbuild@0.27.4)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       nitro:
         specifier: latest
@@ -1035,7 +1035,7 @@ importers:
         specifier: ^5.90.1
         version: 5.100.9(@tanstack/react-query@5.100.9(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router-devtools':
         specifier: ^1.132.0
@@ -1120,7 +1120,7 @@ importers:
         specifier: ^5.90.1
         version: 5.100.9(@tanstack/react-query@5.100.9(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router-devtools':
         specifier: ^1.132.0
@@ -1129,13 +1129,13 @@ importers:
         specifier: ^1.131.7
         version: 1.166.12(@tanstack/query-core@5.101.4)(@tanstack/react-query@5.100.9(react@19.2.6))(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(@tanstack/router-core@1.171.34)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-start':
-        specifier: ^1.132.0
+        specifier: ^1.168.60
         version: 1.168.60(@types/react@19.2.14)(crossws@0.4.17(srvx@1.0.10))(esbuild@0.27.4)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/react-store':
         specifier: ^0.9.0
         version: 0.9.3(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/router-plugin':
-        specifier: ^1.132.0
+        specifier: ^1.168.42
         version: 1.168.42(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(esbuild@0.27.4)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/store':
         specifier: ^0.9.0
@@ -1260,13 +1260,13 @@ importers:
         specifier: ^0.10.16
         version: link:../../../packages/react-devtools
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router-devtools':
         specifier: ^1.132.0
         version: 1.166.13(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(@tanstack/router-core@1.171.34)(csstype@3.2.3)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-start':
-        specifier: ^1.132.0
+        specifier: ^1.168.60
         version: 1.168.60(@types/react@19.2.14)(crossws@0.4.17(srvx@1.0.10))(esbuild@0.27.4)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       react:
         specifier: ^19.2.0
@@ -1321,7 +1321,7 @@ importers:
         specifier: ^5.90.1
         version: 5.100.9(@tanstack/react-query@5.100.9(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router-devtools':
         specifier: ^1.132.0
@@ -1373,7 +1373,7 @@ importers:
         specifier: ^0.10.16
         version: link:../../../packages/react-devtools
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router-devtools':
         specifier: ^1.132.0
@@ -1382,10 +1382,10 @@ importers:
         specifier: ^1.131.7
         version: 1.166.12(@tanstack/query-core@5.101.4)(@tanstack/react-query@5.100.9(react@19.2.6))(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(@tanstack/router-core@1.171.34)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-start':
-        specifier: ^1.132.0
+        specifier: ^1.168.60
         version: 1.168.60(@types/react@19.2.14)(crossws@0.4.17(srvx@1.0.10))(esbuild@0.27.4)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/router-plugin':
-        specifier: ^1.132.0
+        specifier: ^1.168.42
         version: 1.168.42(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(esbuild@0.27.4)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       lucide-react:
         specifier: ^0.561.0
@@ -1455,13 +1455,13 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/react-devtools
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-start':
-        specifier: ^1.132.0
+        specifier: ^1.168.60
         version: 1.168.60(@types/react@19.2.14)(crossws@0.4.17(srvx@1.0.10))(esbuild@0.27.4)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/router-plugin':
-        specifier: ^1.132.0
+        specifier: ^1.168.42
         version: 1.168.42(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(esbuild@0.27.4)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       react:
         specifier: ^19.2.0
@@ -1507,13 +1507,13 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/react-devtools
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-start':
-        specifier: ^1.132.0
+        specifier: ^1.168.60
         version: 1.168.60(@types/react@19.2.14)(crossws@0.4.17(srvx@1.0.10))(esbuild@0.27.4)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/router-plugin':
-        specifier: ^1.132.0
+        specifier: ^1.168.42
         version: 1.168.42(@tanstack/react-router@1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(esbuild@0.27.4)(rolldown@1.0.0)(rollup@4.60.1)(supports-color@10.2.2)(vite-plugin-solid@2.11.17(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(supports-color@10.2.2)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       nitro:
         specifier: latest
@@ -1565,7 +1565,7 @@ importers:
         specifier: ^5.90.1
         version: 5.100.9(@tanstack/react-query@5.100.9(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router':
-        specifier: ^1.132.0
+        specifier: ^1.170.41
         version: 1.170.41(@types/react@19.2.14)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@tanstack/react-router-devtools':
         specifier: ^1.132.0

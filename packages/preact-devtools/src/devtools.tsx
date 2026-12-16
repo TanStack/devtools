@@ -155,23 +155,31 @@ function Portal(
   return null
 }
 
-const convertRender = (
+type Portals = Record<string, { container: HTMLElement; element: JSX.Element }>
+
+// Plugins can change the mount id during render. Keep the original portal
+// key for updates and cleanup across theme and open-state changes.
+const portalIds = new WeakMap<HTMLElement, string>()
+
+const registerPortal = (
   Component: PluginRender,
-  setComponents: (
-    value:
-      | Record<string, JSX.Element>
-      | ((prev: Record<string, JSX.Element>) => Record<string, JSX.Element>),
-  ) => void,
+  setPortals: (value: (prev: Portals) => Portals) => void,
   e: HTMLElement,
   props: TanStackDevtoolsPluginProps,
 ) => {
+  const id = portalIds.get(e) ?? e.id
+  const isFound = e.ownerDocument.getElementById(e.id) !== null
+  if (isFound) portalIds.set(e, id)
   const element =
     typeof Component === 'function' ? Component(e, props) : Component
 
-  setComponents((prev) => ({
-    ...prev,
-    [e.getAttribute('id') as string]: element,
-  }))
+  setPortals((prev) => {
+    const container = isFound ? e : prev[id]?.container
+    if (!container) return prev
+    return { ...prev, [id]: { container, element } }
+  })
+
+  return isFound ? id : undefined
 }
 
 const omitKey = <T,>(record: Record<string, T>, key: string) => {
@@ -189,25 +197,14 @@ export const TanStackDevtools = ({
   // Pane elements by container id, so `destroy` can unmount synchronously.
   const panesRef = useRef(new Map<string, HTMLElement>())
 
-  const [pluginContainers, setPluginContainers] = useState<
-    Record<string, HTMLElement>
-  >({})
-  const [titleContainers, setTitleContainers] = useState<
-    Record<string, HTMLElement>
-  >({})
+  const [pluginPortals, setPluginPortals] = useState<Portals>({})
+  const [titlePortals, setTitlePortals] = useState<Portals>({})
   // The core calls `customTrigger` with its element and props. The element
   // itself is derived from the current `config.customTrigger` at render time.
   const [triggerTarget, setTriggerTarget] = useState<{
     el: HTMLElement
     props: TriggerProps
   } | null>(null)
-
-  const [PluginComponents, setPluginComponents] = useState<
-    Record<string, JSX.Element>
-  >({})
-  const [TitleComponents, setTitleComponents] = useState<
-    Record<string, JSX.Element>
-  >({})
 
   const pluginsMap: Array<TanStackDevtoolsPlugin> = useMemo(
     () =>
@@ -217,37 +214,27 @@ export const TanStackDevtools = ({
           name:
             typeof plugin.name === 'string'
               ? plugin.name
-              : (e, theme) => {
-                  const id = e.getAttribute('id')!
-                  const target = e.ownerDocument.getElementById(id)
-
-                  if (target) {
-                    setTitleContainers((prev) => ({
-                      ...prev,
-                      [id]: e,
-                    }))
-                  }
-
-                  convertRender(
+              : (e, props) => {
+                  registerPortal(
                     plugin.name as PluginRender,
-                    setTitleComponents,
+                    setTitlePortals,
                     e,
-                    theme,
+                    props,
                   )
                 },
-          render: (e, theme) => {
-            const id = e.getAttribute('id')!
-            const target = e.ownerDocument.getElementById(id)
-
-            if (target) {
-              panesRef.current.set(id, e)
-              setPluginContainers((prev) => ({
-                ...prev,
-                [id]: e,
-              }))
+          destroyTitle: (heading) => {
+            const id = portalIds.get(heading)
+            if (id !== undefined) {
+              // A replacement heading can already own the same portal key.
+              setTitlePortals((prev) =>
+                prev[id]?.container === heading ? omitKey(prev, id) : prev,
+              )
             }
-
-            convertRender(plugin.render, setPluginComponents, e, theme)
+            plugin.destroyTitle?.(heading)
+          },
+          render: (e, props) => {
+            const id = registerPortal(plugin.render, setPluginPortals, e, props)
+            if (id !== undefined) panesRef.current.set(id, e)
           },
           // The shell calls this when a plugin's pane closes, before detaching
           // the pane element. The tree is unmounted right away, because the
@@ -259,8 +246,7 @@ export const TanStackDevtools = ({
               panesRef.current.delete(id)
               render(null, pane)
             }
-            setPluginContainers((prev) => omitKey(prev, id))
-            setPluginComponents((prev) => omitKey(prev, id))
+            setPluginPortals((prev) => omitKey(prev, id))
             plugin.destroy?.(pluginId)
           },
         }
@@ -318,13 +304,6 @@ export const TanStackDevtools = ({
     return () => devtools.unmount()
   }, [devtools])
 
-  const hasPlugins =
-    Object.values(pluginContainers).length > 0 &&
-    Object.values(PluginComponents).length > 0
-  const hasTitles =
-    Object.values(titleContainers).length > 0 &&
-    Object.values(TitleComponents).length > 0
-
   const customTrigger = config?.customTrigger
   const triggerPortal =
     triggerTarget && customTrigger ? (
@@ -339,27 +318,17 @@ export const TanStackDevtools = ({
     <>
       <div style={{ position: 'absolute' }} ref={devToolRef} />
 
-      {hasPlugins
-        ? Object.entries(pluginContainers).map(([key, pluginContainer]) => {
-            const component = PluginComponents[key]
-            return component ? (
-              <Portal key={key} container={pluginContainer}>
-                {component}
-              </Portal>
-            ) : null
-          })
-        : null}
+      {Object.entries(pluginPortals).map(([key, { container, element }]) => (
+        <Portal key={key} container={container}>
+          {element}
+        </Portal>
+      ))}
 
-      {hasTitles
-        ? Object.entries(titleContainers).map(([key, titleContainer]) => {
-            const component = TitleComponents[key]
-            return component ? (
-              <Portal key={key} container={titleContainer}>
-                {component}
-              </Portal>
-            ) : null
-          })
-        : null}
+      {Object.entries(titlePortals).map(([key, { container, element }]) => (
+        <Portal key={key} container={container}>
+          {element}
+        </Portal>
+      ))}
 
       {triggerPortal}
     </>

@@ -144,6 +144,84 @@ describe('TanStackDevtools (React adapter)', () => {
     expect(within(pluginEl).getByTestId('render-fn')).toBeInTheDocument()
   })
 
+  it('should not portal into a container whose id is not found in the document', () => {
+    render(
+      <TanStackDevtools
+        plugins={[{ id: 'p', name: 'P', render: <div data-testid="x" /> }]}
+      />,
+    )
+
+    const detachedEl = document.createElement('div')
+    detachedEl.setAttribute('id', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugin().render(detachedEl, props)
+    })
+
+    expect(detachedEl).toBeEmptyDOMElement()
+  })
+
+  it('should keep the registered container when the core renders into an element whose id is no longer found in the document', () => {
+    const renderFn = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element
+    >((_, { theme }) => <div data-testid={theme} />)
+
+    render(
+      <TanStackDevtools plugins={[{ id: 'p', name: 'P', render: renderFn }]} />,
+    )
+
+    const pluginEl = createContainer('div', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugin().render(pluginEl, props)
+    })
+
+    pluginEl.remove()
+    const detachedEl = document.createElement('div')
+    detachedEl.setAttribute('id', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugin().render(detachedEl, { ...props, theme: 'light' })
+    })
+
+    // The registered container is detached too, so its content is checked
+    // directly instead of with `toBeInTheDocument`.
+    expect(pluginEl).toContainHTML('<div data-testid="light"></div>')
+    expect(pluginEl).not.toContainHTML('<div data-testid="dark"></div>')
+    expect(detachedEl).toBeEmptyDOMElement()
+  })
+
+  it('updates and removes a single portal when render changes the pane id', () => {
+    render(
+      <TanStackDevtools
+        plugins={[
+          {
+            id: 'p',
+            name: 'P',
+            render: (el, { theme }) => {
+              el.id = 'custom-p'
+              return <span>{theme}</span>
+            },
+          },
+        ]}
+      />,
+    )
+    const pane = createContainer('div', 'plugin-container-p')
+    const plugin = getCorePlugin()
+    act(() => {
+      plugin.render(pane, props)
+    })
+    expect(pane.textContent).toBe('dark')
+    act(() => {
+      plugin.render(pane, { ...props, theme: 'light' })
+    })
+    expect(pane.textContent).toBe('light')
+    act(() => {
+      plugin.destroy!('p')
+    })
+    expect(pane).toBeEmptyDOMElement()
+  })
+
   it('should unmount the plugin when the core destroys its pane and forward the plugin destroy', () => {
     const cleanup = vi.fn<() => void>()
     const destroy = vi.fn<(pluginId: string) => void>()
@@ -251,6 +329,44 @@ describe('TanStackDevtools (React adapter)', () => {
     )
 
     expect(getCorePlugin().name).toBe('P')
+  })
+
+  it('retires a renamed title without unmounting its replacement', () => {
+    const cleanup = vi.fn<() => void>()
+    function Title() {
+      useEffect(() => cleanup, [])
+      return <span>title</span>
+    }
+    const name = (heading: HTMLElement) => {
+      heading.id = 'renamed'
+      return <Title />
+    }
+    act(() => {
+      render(
+        <TanStackDevtools plugins={[{ id: 'p', name, render: <div /> }]} />,
+      )
+    })
+    const plugin = getCorePlugin()
+    const renderTitle = plugin.name as Exclude<typeof plugin.name, string>
+    const first = createContainer('h3', 'title-p')
+    act(() => {
+      renderTitle(first, props)
+    })
+    expect(first.textContent).toBe('title')
+    act(() => {
+      first.remove()
+      plugin.destroyTitle?.(first)
+    })
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(first.textContent).toBe('')
+
+    const next = createContainer('h3', 'title-p')
+    act(() => {
+      renderTitle(next, props)
+      plugin.destroyTitle?.(first)
+    })
+    expect(next.textContent).toBe('title')
+    expect(cleanup).toHaveBeenCalledTimes(1)
   })
 
   it('should portal a JSX element name into the title container', () => {
