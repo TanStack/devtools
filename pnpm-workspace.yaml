@@ -1,8 +1,12 @@
 cleanupUnusedCatalogs: true
+autoDedupe: true
+lockfile:
+  includeResolutionSettings: true
 linkWorkspacePackages: true
 preferWorkspacePackages: true
 blockExoticSubdeps: true
 trustPolicy: 'no-downgrade'
+trustPolicyExcludePrune: true
 trustPolicyExclude:
   - 'chokidar@4.0.3' # transitive dependency of svelte-check; latest v4 with v5 available
   - 'undici-types@6.21.0' # transitive dependency of @types/node 22; types only (same exclusion as TanStack/ai)

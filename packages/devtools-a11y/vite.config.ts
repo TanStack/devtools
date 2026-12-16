@@ -25,6 +25,9 @@ const config = defineConfig({
     testTimeout: 30_000,
     hookTimeout: 30_000,
     alias: {
+      '@tanstack/devtools-utils/angular': fileURLToPath(
+        new URL('../devtools-utils/src/angular/index.ts', import.meta.url),
+      ),
       '@tanstack/devtools-utils/react': fileURLToPath(
         new URL('../devtools-utils/src/react/index.ts', import.meta.url),
       ),
