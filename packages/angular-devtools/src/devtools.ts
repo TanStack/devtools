@@ -57,6 +57,14 @@ export class TanStackDevtools {
     string,
     { element: HTMLElement; inputs: WritableSignal<Record<string, unknown>> }
   >()
+  // Pane components by container id, so a re-render updates them in place.
+  #panes = new Map<
+    string,
+    {
+      element: HTMLElement
+      inputs: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
+    }
+  >()
 
   readonly #appRef = inject(ApplicationRef)
   readonly #injector = inject(EnvironmentInjector)
@@ -159,12 +167,25 @@ export class TanStackDevtools {
           return
         }
 
+        const inputs = { ...props, ...(plugin.inputs ?? {}) }
+        const pane = this.#panes.get(e.id)
+
+        // The core renders the pane again whenever its props change, for
+        // example the theme: update the existing component instead of creating
+        // another.
+        if (pane?.element === e) {
+          pane.inputs.set(inputs)
+          return
+        }
+
+        // The container was recreated, so replace the previous pane.
+        this.#destroyComponentsInContainer(e.id)
+        const signalInputs = signal(inputs)
+        this.#panes.set(e.id, { element: e, inputs: signalInputs })
+
         runInInjectionContext(this.#viewInjector, () => {
           if (isClassConstructor<unknown>(plugin.render)) {
-            this.renderComponent(plugin.render, e, {
-              ...props,
-              ...(plugin.inputs ?? {}),
-            })
+            this.renderComponent(plugin.render, e, signalInputs)
           } else {
             this.#renderComponentFunction(
               plugin.render as Exclude<
@@ -172,16 +193,15 @@ export class TanStackDevtools {
                 Type<any> | null
               >,
               e,
-              {
-                ...props,
-                ...(plugin.inputs ?? {}),
-              },
+              signalInputs,
             )
           }
         })
       },
       destroy: (pluginId) => {
-        this.#destroyComponentsInContainer(`${PLUGIN_CONTAINER_ID}-${pluginId}`)
+        const containerId = `${PLUGIN_CONTAINER_ID}-${pluginId}`
+        this.#panes.delete(containerId)
+        this.#destroyComponentsInContainer(containerId)
       },
     }
   }
@@ -197,14 +217,14 @@ export class TanStackDevtools {
   async #renderComponentFunction(
     renderFn: Exclude<TanStackDevtoolsAngularPluginRender, Type<any> | null>,
     container: HTMLElement,
-    inputs:
-      | (() => TanStackDevtoolsAngularPluginInputProps)
-      | TanStackDevtoolsAngularPluginInputProps,
+    signalInputs: WritableSignal<TanStackDevtoolsAngularPluginInputProps>,
   ) {
     const result = await renderFn()
     if (!result) return
 
-    const signalInputs = this.#normalizeInputs(inputs)
+    // While an async render was pending the pane may have been destroyed or
+    // rendered into a new container: don't mount into the stale one.
+    if (this.#panes.get(container.id)?.inputs !== signalInputs) return
 
     if (isClassConstructor(result) || 'default' in result) {
       const instance = 'default' in result ? result.default : result
@@ -299,6 +319,7 @@ export class TanStackDevtools {
     }
     this.#componentRefs.set([])
     this.#titles.clear()
+    this.#panes.clear()
   }
 }
 
