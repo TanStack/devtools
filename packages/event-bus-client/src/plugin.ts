@@ -243,20 +243,21 @@ export class EventClient<TEventMap extends Record<string, any>> {
   ) {
     const withEventTarget = options?.withEventTarget ?? false
     const eventName = `${this.#pluginId}:${eventSuffix}` as const
-    if (withEventTarget) {
-      if (!this.#internalEventTarget) {
-        this.#internalEventTarget = new EventTarget()
-      }
-      this.#internalEventTarget.addEventListener(eventName, (e) => {
-        cb((e as CustomEvent).detail)
-      })
-    }
     if (!this.#enabled) {
       this.debugLog(
         'Event bus client is disabled, not registering event',
         eventName,
       )
       return () => {}
+    }
+    const internalHandler = (e: Event) => {
+      cb((e as CustomEvent).detail)
+    }
+    if (withEventTarget) {
+      if (!this.#internalEventTarget) {
+        this.#internalEventTarget = new EventTarget()
+      }
+      this.#internalEventTarget.addEventListener(eventName, internalHandler)
     }
     const handler = (e: Event) => {
       this.debugLog('Received event from bus', (e as CustomEvent).detail)
@@ -266,7 +267,10 @@ export class EventClient<TEventMap extends Record<string, any>> {
     this.debugLog('Registered event to bus', eventName)
     return () => {
       if (withEventTarget) {
-        this.#internalEventTarget?.removeEventListener(eventName, handler)
+        this.#internalEventTarget?.removeEventListener(
+          eventName,
+          internalHandler,
+        )
       }
       this.#eventTarget().removeEventListener(eventName, handler)
     }
