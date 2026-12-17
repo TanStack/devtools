@@ -508,4 +508,30 @@ describe('EventClient', () => {
       expect(eventHandler).not.toHaveBeenCalled()
     })
   })
+
+  describe('on withEventTarget cleanup', () => {
+    it('should stop receiving internal EventTarget events after cleanup is called', () => {
+      const client = new EventClient({
+        debug: false,
+        pluginId: 'test-with-event-target',
+      })
+      const eventHandler = vi.fn<(event: unknown) => void>()
+      const unsubscribe = client.on('event', eventHandler, {
+        withEventTarget: true,
+      })
+
+      client.emit('event', { foo: 'before' })
+      expect(eventHandler).toHaveBeenCalledWith({
+        type: 'test-with-event-target:event',
+        payload: { foo: 'before' },
+        pluginId: 'test-with-event-target',
+      })
+
+      eventHandler.mockClear()
+      unsubscribe()
+
+      client.emit('event', { foo: 'after' })
+      expect(eventHandler).not.toHaveBeenCalled()
+    })
+  })
 })
