@@ -29,6 +29,15 @@ import type {
   TanStackDevtoolsAngularPluginRender,
 } from './types'
 
+// A title or pane rendered into a container. `ref` is set once its component
+// is created, which an async pane does only after its render resolves.
+interface RenderedEntry {
+  element: HTMLElement
+  props: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
+  inputs: WritableSignal<TanStackDevtoolsAngularPluginInputs | undefined>
+  ref?: ComponentRef<any>
+}
+
 @Component({
   standalone: true,
   template: '<ng-content></ng-content>',
@@ -51,25 +60,10 @@ export class TanStackDevtools {
     input<TanStackDevtoolsAngularInit['eventBusConfig']>()
 
   readonly devtools = signal<TanStackDevtoolsCore | null>(null)
-  #componentRefs: Array<ComponentRef<any>> = []
   // Title components by container id, so a re-render updates them in place.
-  #titles = new Map<
-    string,
-    {
-      element: HTMLElement
-      props: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
-      inputs: WritableSignal<TanStackDevtoolsAngularPluginInputs | undefined>
-    }
-  >()
+  #titles = new Map<string, RenderedEntry>()
   // Pane components by container id, so a re-render updates them in place.
-  #panes = new Map<
-    string,
-    {
-      element: HTMLElement
-      props: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
-      inputs: WritableSignal<TanStackDevtoolsAngularPluginInputs | undefined>
-    }
-  >()
+  #panes = new Map<string, RenderedEntry>()
   // The id each container had when it was first rendered into. A plugin can
   // change the id of its host element, which is the container itself, so look
   // it up by this id instead of the current one.
@@ -164,27 +158,26 @@ export class TanStackDevtools {
               }
 
               // The container was recreated, so replace the previous title.
-              if (title) this.#destroyComponentsInContainer(title.element)
-              const signalProps =
-                signal<TanStackDevtoolsAngularPluginInputProps>(props)
-              const signalPluginInputs = signal(plugin.inputs)
-              this.#titles.set(containerId, {
+              if (title) this.#destroyEntry(title)
+              const entry: RenderedEntry = {
                 element: e,
-                props: signalProps,
-                inputs: signalPluginInputs,
-              })
-              this.renderComponent(
+                props: signal<TanStackDevtoolsAngularPluginInputProps>(props),
+                inputs: signal(plugin.inputs),
+              }
+              this.#titles.set(containerId, entry)
+              entry.ref = this.renderComponent(
                 plugin.name as Type<any>,
                 e,
-                mergeInputs(signalProps, signalPluginInputs),
+                mergeInputs(entry.props, entry.inputs),
               )
             },
       destroyTitle: (heading) => {
         // A replacement heading with the same id can already own the entry.
         const containerId = this.#getContainerId(heading)
-        if (this.#titles.get(containerId)?.element !== heading) return
+        const title = this.#titles.get(containerId)
+        if (title?.element !== heading) return
         this.#titles.delete(containerId)
-        this.#destroyComponentsInContainer(heading)
+        this.#destroyEntry(title)
       },
       render: (e, props) => {
         if (!plugin.render) {
@@ -204,20 +197,18 @@ export class TanStackDevtools {
         }
 
         // The container was recreated, so replace the previous pane.
-        if (pane) this.#destroyComponentsInContainer(pane.element)
-        const signalProps =
-          signal<TanStackDevtoolsAngularPluginInputProps>(props)
-        const signalPluginInputs = signal(plugin.inputs)
-        this.#panes.set(containerId, {
+        if (pane) this.#destroyEntry(pane)
+        const entry: RenderedEntry = {
           element: e,
-          props: signalProps,
-          inputs: signalPluginInputs,
-        })
-        const signalInputs = mergeInputs(signalProps, signalPluginInputs)
+          props: signal<TanStackDevtoolsAngularPluginInputProps>(props),
+          inputs: signal(plugin.inputs),
+        }
+        this.#panes.set(containerId, entry)
+        const signalInputs = mergeInputs(entry.props, entry.inputs)
 
         runInInjectionContext(this.#viewInjector, () => {
           if (isClassConstructor<unknown>(plugin.render)) {
-            this.renderComponent(plugin.render, e, signalInputs)
+            entry.ref = this.renderComponent(plugin.render, e, signalInputs)
           } else {
             this.#renderComponentFunction(
               plugin.render as Exclude<
@@ -226,7 +217,7 @@ export class TanStackDevtools {
               >,
               e,
               containerId,
-              signalProps,
+              entry,
               signalInputs,
             )
           }
@@ -237,7 +228,7 @@ export class TanStackDevtools {
         const pane = this.#panes.get(containerId)
         if (!pane) return
         this.#panes.delete(containerId)
-        this.#destroyComponentsInContainer(pane.element)
+        this.#destroyEntry(pane)
       },
     }
   }
@@ -246,7 +237,7 @@ export class TanStackDevtools {
     renderFn: Exclude<TanStackDevtoolsAngularPluginRender, Type<any> | null>,
     container: HTMLElement,
     containerId: string,
-    signalProps: Signal<TanStackDevtoolsAngularPluginInputProps>,
+    entry: RenderedEntry,
     signalInputs: Signal<TanStackDevtoolsAngularPluginInputProps>,
   ) {
     const result = await renderFn()
@@ -254,7 +245,7 @@ export class TanStackDevtools {
 
     // While an async render was pending the pane may have been destroyed or
     // rendered into a new container: don't mount into the stale one.
-    if (this.#panes.get(containerId)?.props !== signalProps) return
+    if (this.#panes.get(containerId) !== entry) return
 
     if (isClassConstructor(result) || 'default' in result) {
       const instance = 'default' in result ? result.default : result
@@ -264,14 +255,16 @@ export class TanStackDevtools {
         hostElement: container,
       })
       this.#attachComponentRef(componentRef, signalInputs)
+      entry.ref = componentRef
     } else {
-      this.#renderFunctionalComponent(result, container, signalInputs)
+      this.#renderFunctionalComponent(result, container, entry, signalInputs)
     }
   }
 
   #renderFunctionalComponent(
     fn: TanStackDevtoolsAngularFunctionalComponent,
     container: HTMLElement,
+    entry: RenderedEntry,
     inputs: () => TanStackDevtoolsAngularPluginInputProps,
   ) {
     const component = createComponent(TanStackPluginView, {
@@ -280,6 +273,7 @@ export class TanStackDevtools {
       elementInjector: this.#viewInjector,
     })
     this.#attachComponentRef(component, inputs)
+    entry.ref = component
     const unmount = runInInjectionContext(this.#injector, () =>
       fn(inputs, component.location.nativeElement),
     )
@@ -290,13 +284,14 @@ export class TanStackDevtools {
     component: Type<any>,
     container: HTMLElement,
     inputs: Signal<Record<string, unknown>>,
-  ) {
+  ): ComponentRef<any> {
     const componentRef = createComponent(component, {
       environmentInjector: this.#injector,
       elementInjector: this.#viewInjector,
       hostElement: container,
     })
     this.#attachComponentRef(componentRef, inputs)
+    return componentRef
   }
 
   #attachComponentRef(
@@ -325,7 +320,6 @@ export class TanStackDevtools {
 
     this.#appRef.attachView(componentRef.hostView)
     componentRef.changeDetectorRef.detectChanges()
-    this.#componentRefs.push(componentRef)
   }
 
   #getContainerId(container: HTMLElement) {
@@ -337,24 +331,15 @@ export class TanStackDevtools {
     return containerId
   }
 
-  // Every component is created with its container as the host element.
-  #destroyComponentsInContainer(container: HTMLElement) {
-    this.#componentRefs = this.#componentRefs.filter((ref) => {
-      if (ref.location.nativeElement === container) {
-        ref.destroy()
-        this.#appRef.detachView(ref.hostView)
-        return false
-      }
-      return true
-    })
+  #destroyEntry(entry: RenderedEntry) {
+    if (!entry.ref) return
+    this.#appRef.detachView(entry.ref.hostView)
+    entry.ref.destroy()
   }
 
   #destroyAllComponents() {
-    for (const ref of this.#componentRefs) {
-      this.#appRef.detachView(ref.hostView)
-      ref.destroy()
-    }
-    this.#componentRefs = []
+    for (const entry of this.#titles.values()) this.#destroyEntry(entry)
+    for (const entry of this.#panes.values()) this.#destroyEntry(entry)
     this.#titles.clear()
     this.#panes.clear()
   }
