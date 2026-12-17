@@ -34,7 +34,13 @@ import type {
 interface RenderedEntry {
   element: HTMLElement
   props: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
+  inputs: WritableSignal<TanStackDevtoolsAngularPluginInputs | undefined>
+  // The plugin's `name` or `render` the entry was created from.
+  source: unknown
   ref?: ComponentRef<any>
+  // Whether a lazy render failed or resolved to no component, so the next
+  // render of the pane calls it again.
+  empty?: boolean
 }
 
 @Component({
@@ -100,8 +106,11 @@ export class TanStackDevtools {
       const config = this.config()
       const eventBusConfig = this.eventBusConfig()
 
-      this.#destroyAllComponents()
-
+      // Don't destroy the plugin components here: each one's host element is
+      // the core's container, and destroying a component removes its host from
+      // the document. The core keeps the containers of plugins that stay and
+      // renders into them again, which updates the components in place, and it
+      // calls `destroy` and `destroyTitle` for the plugins that are gone.
       devtools.setConfig({
         // Always pass the function-valued keys, so removing one from `config`
         // clears it in the core instead of keeping the previous value.
@@ -147,22 +156,29 @@ export class TanStackDevtools {
 
               // The core renders the title again whenever its props change:
               // update the existing component instead of creating another.
-              if (title?.element === e) {
+              if (
+                title?.element === e &&
+                !isOtherComponent(title.source, plugin.name)
+              ) {
                 title.props.set(props)
+                title.inputs.set(plugin.inputs)
                 return
               }
 
-              // The container was recreated, so replace the previous title.
-              if (title) this.#destroyEntry(title)
+              // The container was recreated, or the plugin now renders another
+              // component, so replace the previous title.
+              if (title) this.#replaceEntry(title, e)
               const entry: RenderedEntry = {
                 element: e,
                 props: signal<TanStackDevtoolsAngularPluginInputProps>(props),
+                inputs: signal(plugin.inputs),
+                source: plugin.name,
               }
               this.#titles.set(containerId, entry)
               entry.ref = this.renderComponent(
                 plugin.name as Type<any>,
                 e,
-                mergeInputs(entry.props, plugin.inputs),
+                mergeInputs(entry.props, entry.inputs),
               )
             },
       destroyTitle: (heading) => {
@@ -174,29 +190,43 @@ export class TanStackDevtools {
         this.#destroyEntry(title)
       },
       render: (e, props) => {
-        if (!plugin.render) {
-          return
-        }
-
         const containerId = this.#getContainerId(e)
         const pane = this.#panes.get(containerId)
 
-        // The core renders the pane again whenever its props change, for
-        // example the theme: update the existing component instead of creating
-        // another.
-        if (pane?.element === e) {
-          pane.props.set(props)
+        // The plugin no longer renders a pane: remove the previous one.
+        if (!plugin.render) {
+          if (pane) {
+            this.#panes.delete(containerId)
+            this.#replaceEntry(pane, e)
+          }
           return
         }
 
-        // The container was recreated, so replace the previous pane.
-        if (pane) this.#destroyEntry(pane)
+        // The core renders the pane again whenever its props change, for
+        // example the theme: update the existing component instead of creating
+        // another. A lazy render that failed or resolved to nothing is tried
+        // again.
+        if (
+          pane?.element === e &&
+          !pane.empty &&
+          !isOtherComponent(pane.source, plugin.render)
+        ) {
+          pane.props.set(props)
+          pane.inputs.set(plugin.inputs)
+          return
+        }
+
+        // The container was recreated, or the plugin now renders another
+        // component, so replace the previous pane.
+        if (pane) this.#replaceEntry(pane, e)
         const entry: RenderedEntry = {
           element: e,
           props: signal<TanStackDevtoolsAngularPluginInputProps>(props),
+          inputs: signal(plugin.inputs),
+          source: plugin.render,
         }
         this.#panes.set(containerId, entry)
-        const signalInputs = mergeInputs(entry.props, plugin.inputs)
+        const signalInputs = mergeInputs(entry.props, entry.inputs)
 
         runInInjectionContext(this.#viewInjector, () => {
           if (isClassConstructor<unknown>(plugin.render)) {
@@ -232,8 +262,21 @@ export class TanStackDevtools {
     entry: RenderedEntry,
     signalInputs: Signal<TanStackDevtoolsAngularPluginInputProps>,
   ) {
-    const result = await renderFn()
-    if (!result) return
+    let result: Awaited<ReturnType<typeof renderFn>>
+    try {
+      result = await renderFn()
+    } catch (error) {
+      entry.empty = true
+      console.error(
+        `[@tanstack-devtools/angular] Failed to render the pane in "${containerId}"`,
+        error,
+      )
+      return
+    }
+    if (!result) {
+      entry.empty = true
+      return
+    }
 
     // While an async render was pending the pane may have been destroyed or
     // rendered into a new container: don't mount into the stale one.
@@ -241,7 +284,10 @@ export class TanStackDevtools {
 
     if (isClassConstructor(result) || 'default' in result) {
       const instance = 'default' in result ? result.default : result
-      if (!instance) return
+      if (!instance) {
+        entry.empty = true
+        return
+      }
       const componentRef = createComponent(instance, {
         environmentInjector: this.#injector,
         hostElement: container,
@@ -297,12 +343,18 @@ export class TanStackDevtools {
       )
     }
 
+    // Inputs that a new plugin no longer passes are reset to `undefined`
+    // instead of keeping the value of the previous one.
+    let setKeys = new Set<string>()
     const setInputs = (latestInputs: Record<string, unknown>) => {
       for (const input of mirror.inputs) {
         if (input.propName in latestInputs) {
           componentRef.setInput(input.propName, latestInputs[input.propName])
+        } else if (setKeys.has(input.propName)) {
+          componentRef.setInput(input.propName, undefined)
         }
       }
+      setKeys = new Set(Object.keys(latestInputs))
     }
 
     // The effect first runs after `detectChanges` below, so set the inputs now:
@@ -329,6 +381,21 @@ export class TanStackDevtools {
     entry.ref.destroy()
   }
 
+  // Destroys the component of an entry before another renders into
+  // `container`, or none does. Destroying a component removes its host element
+  // from the document and leaves its DOM in it: when the host is `container`
+  // itself, put it back where it was, empty.
+  #replaceEntry(entry: RenderedEntry, container: HTMLElement) {
+    const parent = container.parentNode
+    const next = container.nextSibling
+    this.#destroyEntry(entry)
+    if (entry.element !== container) return
+    if (parent && container.parentNode !== parent) {
+      parent.insertBefore(container, next)
+    }
+    container.replaceChildren()
+  }
+
   #destroyAllComponents() {
     for (const entry of this.#titles.values()) this.#destroyEntry(entry)
     for (const entry of this.#panes.values()) this.#destroyEntry(entry)
@@ -337,16 +404,31 @@ export class TanStackDevtools {
   }
 }
 
-// Merges the user inputs over the core props. `inputs` may be a function, so
-// read it inside `computed`: signals it reads update the component's inputs.
+// Merges the user inputs over the core props. `inputs` is a signal, so a new
+// plugin passed for the same container updates them, and its value may be a
+// function: read it inside `computed`, so signals it reads update the inputs.
 function mergeInputs<T extends object>(
   props: Signal<T>,
-  inputs: TanStackDevtoolsAngularPluginInputs | undefined,
+  inputs: Signal<TanStackDevtoolsAngularPluginInputs | undefined>,
 ): Signal<T> {
-  return computed(() => ({
-    ...props(),
-    ...(typeof inputs === 'function' ? inputs() : inputs),
-  }))
+  return computed(() => {
+    const userInputs = inputs()
+    return {
+      ...props(),
+      ...(typeof userInputs === 'function' ? userInputs() : userInputs),
+    }
+  })
+}
+
+// Whether a new `name` or `render` of a plugin renders another component than
+// the entry was created from. A function that loads the component can be a new
+// function each time `plugins` changes, so only a change of component class
+// counts.
+function isOtherComponent(previous: unknown, next: unknown) {
+  return (
+    previous !== next &&
+    (isClassConstructor(previous) || isClassConstructor(next))
+  )
 }
 
 function isClassConstructor<T>(

@@ -60,6 +60,19 @@ class RequiredProbe {
   }
 }
 
+const onThrowingProbeCreate = vi.fn<() => void>()
+
+@Component({ template: '' })
+class ThrowingProbe {
+  constructor() {
+    onThrowingProbeCreate()
+  }
+
+  ngOnInit() {
+    throw new Error('ThrowingProbe failed')
+  }
+}
+
 const onPaneDestroy = vi.fn<() => void>()
 
 @Component({
@@ -124,6 +137,14 @@ describe('TanStackDevtools', () => {
     const node = devtoolsRef.instance.plugins[SIGNAL]
     node.applyValueToInputSignal(node, angularPlugins)
     appRef.attachView(devtoolsRef.hostView)
+    await appRef.whenStable()
+  }
+
+  async function setPlugins(
+    angularPlugins: Array<TanStackDevtoolsAngularPlugin>,
+  ) {
+    const node = devtoolsRef.instance.plugins[SIGNAL]
+    node.applyValueToInputSignal(node, angularPlugins)
     await appRef.whenStable()
   }
 
@@ -495,6 +516,186 @@ describe('TanStackDevtools', () => {
     expect(onPaneDestroy).toHaveBeenCalledTimes(2)
   })
 
+  it('should keep the plugin component in its container when the `plugins` input changes', async () => {
+    const plugin = { id: 'probe', name: 'Probe', render: PaneProbe }
+    await renderDevtools([plugin])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    const probe = target.querySelector('[data-testid="probe"]')
+
+    await setPlugins([plugin])
+    // The core renders the pane again with the new plugin into the same container.
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).not.toHaveBeenCalled()
+    expect(target.isConnected).toBe(true)
+    expect(target.querySelector('[data-testid="probe"]')).toBe(probe)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    plugins[0]!.destroy!('probe')
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should replace the plugin component in its container when the `plugins` input changes its `render` component', async () => {
+    await renderDevtools([{ id: 'probe', name: 'Probe', render: PaneProbe }])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    const previous = target.querySelector('[data-testid="probe"]')
+
+    await setPlugins([
+      { id: 'probe', name: 'Probe', render: Probe, inputs: { label: 'b' } },
+    ])
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+    expect(target.isConnected).toBe(true)
+    expect(target.querySelectorAll('[data-testid="probe"]')).toHaveLength(1)
+    expect(target.querySelector('[data-testid="probe"]')).not.toBe(previous)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+      label: 'b',
+    })
+  })
+
+  it('should pass the new inputs to the plugin component when the `plugins` input changes them', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: PaneProbe, inputs: { label: 'a' } },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    await setPlugins([
+      { id: 'probe', name: 'Probe', render: PaneProbe, inputs: { label: 'b' } },
+    ])
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).not.toHaveBeenCalled()
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+      label: 'b',
+    })
+  })
+
+  it('should reset the inputs that the `plugins` input no longer passes to the plugin component', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: PaneProbe, inputs: { label: 'a' } },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    await setPlugins([{ id: 'probe', name: 'Probe', render: PaneProbe }])
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).not.toHaveBeenCalled()
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should remove the plugin component but keep its container when the `plugins` input sets its `render` to `null`', async () => {
+    await renderDevtools([{ id: 'probe', name: 'Probe', render: PaneProbe }])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    await setPlugins([{ id: 'probe', name: 'Probe', render: null }])
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+    expect(target.isConnected).toBe(true)
+    expect(target.querySelector('[data-testid="probe"]')).toBeNull()
+  })
+
+  it('should not mount a plugin component again after its first render threw', async () => {
+    onThrowingProbeCreate.mockClear()
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: ThrowingProbe },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    expect(() =>
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true }),
+    ).toThrow('ThrowingProbe failed')
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onThrowingProbeCreate).toHaveBeenCalledTimes(1)
+  })
+
+  it('should call an async render function again when it rejected', async () => {
+    let calls = 0
+    // An arrow function, which has no prototype, so it isn't a component class.
+    const render = () => {
+      calls++
+      return calls === 1
+        ? Promise.reject(new Error('chunk failed to load'))
+        : Promise.resolve(PaneProbe)
+    }
+    await renderDevtools([{ id: 'probe', name: 'Probe', render }])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to render the pane'),
+      expect.objectContaining({ message: 'chunk failed to load' }),
+    )
+    consoleError.mockRestore()
+    expect(target.querySelector('[data-testid="probe"]')).toBeNull()
+
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(calls).toBe(2)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should call an async render function again when it resolved to nothing', async () => {
+    let component: typeof PaneProbe | null = null
+    let calls = 0
+    // An arrow function, which has no prototype, so it isn't a component class.
+    const render = () => {
+      calls++
+      return Promise.resolve(component)
+    }
+    await renderDevtools([{ id: 'probe', name: 'Probe', render }])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+    expect(target.querySelector('[data-testid="probe"]')).toBeNull()
+
+    component = PaneProbe
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(calls).toBe(2)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
   it('should spread the core plugin props into the title component', async () => {
     await renderDevtools([{ id: 'probe', name: Probe, render: Probe }])
 
@@ -717,6 +918,52 @@ describe('TanStackDevtools', () => {
     name(secondTarget, { theme: 'dark', devtoolsOpen: false })
 
     expect(onTitleDestroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should keep the title component in its heading when the `plugins` input changes', async () => {
+    const plugin = { id: 'probe', name: TitleProbe, render: Probe }
+    await renderDevtools([plugin])
+
+    const target = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const nameOf = () =>
+      plugins[0]!.name as Exclude<TanStackDevtoolsPlugin['name'], string>
+    nameOf()(target, { theme: 'dark', devtoolsOpen: true })
+    const probe = target.querySelector('[data-testid="probe"]')
+
+    await setPlugins([plugin])
+    nameOf()(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onTitleDestroy).not.toHaveBeenCalled()
+    expect(target.isConnected).toBe(true)
+    expect(target.querySelector('[data-testid="probe"]')).toBe(probe)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should replace the title component in its heading when the `plugins` input changes its `name` component', async () => {
+    await renderDevtools([{ id: 'probe', name: TitleProbe, render: Probe }])
+
+    const target = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const nameOf = () =>
+      plugins[0]!.name as Exclude<TanStackDevtoolsPlugin['name'], string>
+    nameOf()(target, { theme: 'dark', devtoolsOpen: true })
+    const previous = target.querySelector('[data-testid="probe"]')
+
+    await setPlugins([{ id: 'probe', name: Probe, render: Probe }])
+    nameOf()(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onTitleDestroy).toHaveBeenCalledTimes(1)
+    expect(target.isConnected).toBe(true)
+    expect(target.querySelectorAll('[data-testid="probe"]')).toHaveLength(1)
+    expect(target.querySelector('[data-testid="probe"]')).not.toBe(previous)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
   })
 
   it('should pass removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', async () => {
