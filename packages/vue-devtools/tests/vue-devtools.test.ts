@@ -199,6 +199,49 @@ describe('TanStackDevtools', () => {
     expect(mounted).toHaveBeenCalledTimes(1)
   })
 
+  it('should keep every other pane mounted when rendering one pane again', async () => {
+    const mounted = vi.fn<(id: string) => void>()
+    const unmounted = vi.fn<(id: string) => void>()
+    const counted = (id: string) =>
+      defineComponent({
+        props: Probe.props,
+        setup(props, ctx) {
+          onMounted(() => mounted(id))
+          onUnmounted(() => unmounted(id))
+          return Probe.setup!(props, ctx)
+        },
+      })
+    app = createApp(TanStackDevtools, {
+      plugins: [
+        { id: 'first', name: 'First', component: counted('first') },
+        { id: 'second', name: 'Second', component: counted('second') },
+      ],
+    })
+    app.mount(root)
+
+    const first = createTarget(`${PLUGIN_CONTAINER_ID}-first`)
+    const second = createTarget(`${PLUGIN_CONTAINER_ID}-second`)
+
+    plugins[0]!.render(first, { theme: 'dark', devtoolsOpen: true })
+    plugins[1]!.render(second, { theme: 'dark', devtoolsOpen: true })
+    await nextTick()
+    plugins[0]!.render(first, { theme: 'light', devtoolsOpen: true })
+    await nextTick()
+
+    expect(first.children).toHaveLength(1)
+    expect(second.children).toHaveLength(1)
+    expect(readProbe(first)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+    expect(readProbe(second)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+    })
+    expect(mounted.mock.calls).toStrictEqual([['first'], ['second']])
+    expect(unmounted).not.toHaveBeenCalled()
+  })
+
   it('should spread the core plugin props into the title component', async () => {
     app = createApp(TanStackDevtools, {
       plugins: [{ id: 'probe', name: Probe, component: Probe }],
