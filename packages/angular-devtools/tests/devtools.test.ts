@@ -54,6 +54,19 @@ class TitleProbe extends Probe {
   }
 }
 
+// Plugins can set their own host element id, which is the container itself.
+@Component({
+  template: '<span data-testid="probe">{{ state }}</span>',
+  host: { id: 'custom-pane-id' },
+})
+class CustomIdPaneProbe extends PaneProbe {}
+
+@Component({
+  template: '<span data-testid="probe">{{ state }}</span>',
+  host: { id: 'custom-title-id' },
+})
+class CustomIdTitleProbe extends TitleProbe {}
+
 function createTarget(id: string) {
   const el = document.createElement('div')
   el.setAttribute('id', id)
@@ -343,6 +356,89 @@ describe('TanStackDevtools', () => {
     expect(onPaneDestroy).toHaveBeenCalledTimes(1)
   })
 
+  it('should update and destroy the plugin component when it changes the id of its host element', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: CustomIdPaneProbe },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    expect(target.id).toBe('custom-pane-id')
+
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).not.toHaveBeenCalled()
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    plugins[0]!.destroy!('probe')
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should unmount a functional component when it changes the id of its host element', async () => {
+    const mount = vi.fn<() => void>()
+    const unmount = vi.fn<() => void>()
+
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => (_inputs, hostElement) => {
+          hostElement.id = 'custom-pane-id'
+          mount()
+          return unmount
+        },
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(target.id).toBe('custom-pane-id')
+
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(mount).toHaveBeenCalledTimes(1)
+    expect(unmount).not.toHaveBeenCalled()
+
+    plugins[0]!.destroy!('probe')
+
+    expect(unmount).toHaveBeenCalledTimes(1)
+  })
+
+  it('should destroy the previous plugin component that changed the id of its host element when the plugin is rendered into a new container', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: CustomIdPaneProbe },
+    ])
+
+    const firstTarget = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(firstTarget, { theme: 'dark', devtoolsOpen: true })
+    firstTarget.remove()
+
+    const secondTarget = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(secondTarget, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+    expect(readProbe(secondTarget)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    plugins[0]!.destroy!('probe')
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(2)
+  })
+
   it('should spread the core plugin props into the title component', async () => {
     await renderDevtools([{ id: 'probe', name: Probe, render: Probe }])
 
@@ -517,6 +613,36 @@ describe('TanStackDevtools', () => {
       theme: 'dark',
       devtoolsOpen: false,
     })
+  })
+
+  it('should update and destroy the title component when it changes the id of its host element', async () => {
+    await renderDevtools([
+      { id: 'probe', name: CustomIdTitleProbe, render: Probe },
+    ])
+
+    const target = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+
+    name(target, { theme: 'dark', devtoolsOpen: false })
+
+    expect(target.id).toBe('custom-title-id')
+
+    name(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onTitleDestroy).not.toHaveBeenCalled()
+    expect(target.querySelectorAll('[data-testid="probe"]')).toHaveLength(1)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    plugins[0]!.destroyTitle!(target)
+
+    expect(onTitleDestroy).toHaveBeenCalledTimes(1)
   })
 
   it('should replace the title component by container id when the plugin has no id', async () => {
