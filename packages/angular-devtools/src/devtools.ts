@@ -7,6 +7,7 @@ import {
   EnvironmentInjector,
   Injector,
   afterNextRender,
+  computed,
   createComponent,
   effect,
   inject,
@@ -24,6 +25,7 @@ import type {
   TanStackDevtoolsAngularInit,
   TanStackDevtoolsAngularPlugin,
   TanStackDevtoolsAngularPluginInputProps,
+  TanStackDevtoolsAngularPluginInputs,
   TanStackDevtoolsAngularPluginRender,
 } from './types'
 
@@ -53,14 +55,17 @@ export class TanStackDevtools {
   // Title components by container id, so a re-render updates them in place.
   #titles = new Map<
     string,
-    { element: HTMLElement; inputs: WritableSignal<Record<string, unknown>> }
+    {
+      element: HTMLElement
+      props: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
+    }
   >()
   // Pane components by container id, so a re-render updates them in place.
   #panes = new Map<
     string,
     {
       element: HTMLElement
-      inputs: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
+      props: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
     }
   >()
 
@@ -138,21 +143,25 @@ export class TanStackDevtools {
         typeof plugin.name === 'string'
           ? plugin.name
           : (e, props) => {
-              const inputs = { ...props, ...(plugin.inputs ?? {}) }
               const title = this.#titles.get(e.id)
 
               // The core renders the title again whenever its props change:
               // update the existing component instead of creating another.
               if (title?.element === e) {
-                title.inputs.set(inputs)
+                title.props.set(props)
                 return
               }
 
               // The container was recreated, so replace the previous title.
               this.#destroyComponentsInContainer(e.id)
-              const signalInputs = signal(inputs)
-              this.#titles.set(e.id, { element: e, inputs: signalInputs })
-              this.renderComponent(plugin.name as Type<any>, e, signalInputs)
+              const signalProps =
+                signal<TanStackDevtoolsAngularPluginInputProps>(props)
+              this.#titles.set(e.id, { element: e, props: signalProps })
+              this.renderComponent(
+                plugin.name as Type<any>,
+                e,
+                mergeInputs(signalProps, plugin.inputs),
+              )
             },
       destroyTitle: (heading) => {
         // A replacement heading with the same id can already own the entry.
@@ -165,21 +174,22 @@ export class TanStackDevtools {
           return
         }
 
-        const inputs = { ...props, ...(plugin.inputs ?? {}) }
         const pane = this.#panes.get(e.id)
 
         // The core renders the pane again whenever its props change, for
         // example the theme: update the existing component instead of creating
         // another.
         if (pane?.element === e) {
-          pane.inputs.set(inputs)
+          pane.props.set(props)
           return
         }
 
         // The container was recreated, so replace the previous pane.
         this.#destroyComponentsInContainer(e.id)
-        const signalInputs = signal(inputs)
-        this.#panes.set(e.id, { element: e, inputs: signalInputs })
+        const signalProps =
+          signal<TanStackDevtoolsAngularPluginInputProps>(props)
+        this.#panes.set(e.id, { element: e, props: signalProps })
+        const signalInputs = mergeInputs(signalProps, plugin.inputs)
 
         runInInjectionContext(this.#viewInjector, () => {
           if (isClassConstructor<unknown>(plugin.render)) {
@@ -191,6 +201,7 @@ export class TanStackDevtools {
                 Type<any> | null
               >,
               e,
+              signalProps,
               signalInputs,
             )
           }
@@ -207,14 +218,15 @@ export class TanStackDevtools {
   async #renderComponentFunction(
     renderFn: Exclude<TanStackDevtoolsAngularPluginRender, Type<any> | null>,
     container: HTMLElement,
-    signalInputs: WritableSignal<TanStackDevtoolsAngularPluginInputProps>,
+    signalProps: Signal<TanStackDevtoolsAngularPluginInputProps>,
+    signalInputs: Signal<TanStackDevtoolsAngularPluginInputProps>,
   ) {
     const result = await renderFn()
     if (!result) return
 
     // While an async render was pending the pane may have been destroyed or
     // rendered into a new container: don't mount into the stale one.
-    if (this.#panes.get(container.id)?.inputs !== signalInputs) return
+    if (this.#panes.get(container.id)?.props !== signalProps) return
 
     if (isClassConstructor(result) || 'default' in result) {
       const instance = 'default' in result ? result.default : result
@@ -311,6 +323,18 @@ export class TanStackDevtools {
     this.#titles.clear()
     this.#panes.clear()
   }
+}
+
+// Merges the user inputs over the core props. `inputs` may be a function, so
+// read it inside `computed`: signals it reads update the component's inputs.
+function mergeInputs<T extends object>(
+  props: Signal<T>,
+  inputs: TanStackDevtoolsAngularPluginInputs | undefined,
+): Signal<T> {
+  return computed(() => ({
+    ...props(),
+    ...(typeof inputs === 'function' ? inputs() : inputs),
+  }))
 }
 
 function isClassConstructor<T>(
