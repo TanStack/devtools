@@ -2,17 +2,36 @@
 import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import { onMounted, onScopeDispose, ref, shallowRef, watchEffect } from 'vue'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
-import type { DefineComponent } from 'vue'
+import type { Component, DefineComponent } from 'vue'
 import type {
   RenderArray,
   TanStackDevtoolsVueInit,
   TanStackDevtoolsVuePlugin,
 } from './types'
 
+/**
+ * A plugin pane, tracked by the element the core mounts it into.
+ *
+ * Panes are teleported to `element` rather than to a `#id` selector: Vue
+ * resolves a selector with the main `document`, which never finds a pane inside
+ * the detached window, and a selector that stays the same is never resolved
+ * again when the core replaces the pane element with a new one carrying the same
+ * id. `key` changes whenever `element` does, so Vue moves the pane into the new
+ * element.
+ */
+type PaneEntry = {
+  key: number
+  id: string
+  element: HTMLElement
+  component: Component
+  props: Record<string, unknown>
+}
+
 const props = defineProps<TanStackDevtoolsVueInit>()
 
 const titlesToRender = shallowRef<RenderArray>([])
-const pluginsToRender = shallowRef<RenderArray>([])
+const pluginsToRender = shallowRef<Array<PaneEntry>>([])
+let nextPaneKey = 0
 const div = ref<HTMLElement>()
 
 /**
@@ -23,7 +42,10 @@ const div = ref<HTMLElement>()
  * lifetime of a plugin. Appending unconditionally therefore stacked a second copy
  * of the plugin into the same container every time.
  */
-function replaceById(entries: RenderArray, id: string): RenderArray {
+function replaceById<T extends { id: string }>(
+  entries: Array<T>,
+  id: string,
+): Array<T> {
   return entries.filter((entry) => entry.id !== id)
 }
 
@@ -46,10 +68,13 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
           },
     render: (e, props) => {
       const id = e.getAttribute('id')!
+      const previous = pluginsToRender.value.find((pane) => pane.id === id)
       pluginsToRender.value = [
         ...replaceById(pluginsToRender.value, id),
         {
+          key: previous?.element === e ? previous.key : nextPaneKey++,
           id,
+          element: e,
           component: plugin.component,
           props: { ...props, ...plugin.props },
         },
@@ -103,15 +128,11 @@ onScopeDispose(() => {
   >
     <component :is="title.component" v-bind="title.props" />
   </Teleport>
-  <Teleport
-    v-for="plugin in pluginsToRender"
-    :key="plugin.id"
-    :to="'#' + plugin.id"
-  >
+  <Teleport v-for="pane in pluginsToRender" :key="pane.key" :to="pane.element">
     <component
-      :is="plugin.component"
-      :devtools-props="plugin.props"
-      v-bind="plugin.props"
+      :is="pane.component"
+      :devtools-props="pane.props"
+      v-bind="pane.props"
     />
   </Teleport>
 </template>
