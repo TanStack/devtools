@@ -7,12 +7,10 @@ import {
   EnvironmentInjector,
   Injector,
   afterNextRender,
-  computed,
   createComponent,
   effect,
   inject,
   input,
-  isSignal,
   reflectComponentType,
   runInInjectionContext,
   signal,
@@ -206,14 +204,6 @@ export class TanStackDevtools {
     }
   }
 
-  #normalizeInputs<TInputs extends Record<string, any>>(
-    inputs: Signal<TInputs> | (() => TInputs) | TInputs,
-  ): () => TInputs {
-    return isSignal(inputs)
-      ? inputs
-      : computed(() => (typeof inputs === 'function' ? inputs() : inputs))
-  }
-
   async #renderComponentFunction(
     renderFn: Exclude<TanStackDevtoolsAngularPluginRender, Type<any> | null>,
     container: HTMLElement,
@@ -259,14 +249,14 @@ export class TanStackDevtools {
   private renderComponent(
     component: Type<any>,
     container: HTMLElement,
-    inputs: (() => Record<string, unknown>) | Record<string, unknown>,
+    inputs: Signal<Record<string, unknown>>,
   ) {
     const componentRef = createComponent(component, {
       environmentInjector: this.#injector,
       elementInjector: this.#viewInjector,
       hostElement: container,
     })
-    this.#attachComponentRef(componentRef, this.#normalizeInputs(inputs))
+    this.#attachComponentRef(componentRef, inputs)
   }
 
   #attachComponentRef(
