@@ -529,4 +529,53 @@ describe('virtual-console', () => {
       restore()
     }
   })
+
+  it('does not throw when logging a cross-origin Window proxy that throws SecurityError on property access', async () => {
+    vi.useFakeTimers()
+
+    const { fetchMock, originalWarnMock, restore } = setupWarnConsolePipe()
+
+    try {
+      const securityError = new DOMException(
+        'Failed to read a named property from \'Window\': Blocked a frame with origin "http://127.0.0.1:3939" from accessing a cross-origin frame.',
+        'SecurityError',
+      )
+      const crossOriginWindow = new Proxy(
+        {},
+        {
+          get() {
+            throw securityError
+          },
+          getPrototypeOf() {
+            throw securityError
+          },
+          ownKeys() {
+            throw securityError
+          },
+        },
+      )
+
+      expect(() => {
+        console.warn('cross-origin', crossOriginWindow, [
+          'ok',
+          crossOriginWindow,
+        ])
+      }).not.toThrow()
+
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(originalWarnMock).toHaveBeenCalledTimes(1)
+      expect(originalWarnMock?.mock.calls[0]?.[0]).toBe('cross-origin')
+      expect(originalWarnMock?.mock.calls[0]?.[1]).toBe(crossOriginWindow)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      const body = getFirstFetchBody(fetchMock)
+      expect(body.entries[0].args[0]).toBe('cross-origin')
+      expect(body.entries[0].args[1]).toContain('SecurityError')
+      expect(body.entries[0].args[2][0]).toBe('ok')
+      expect(body.entries[0].args[2][1]).toContain('SecurityError')
+    } finally {
+      restore()
+    }
+  })
 })

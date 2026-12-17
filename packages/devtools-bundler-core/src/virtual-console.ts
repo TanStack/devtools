@@ -124,6 +124,18 @@ export function generateConsolePipeCode(
     return '[' + getObjectTypeName(arg) + '(' + length + ')]';
   }
 
+  function formatUnserializable(arg, error) {
+    try {
+      return String(arg);
+    } catch (stringError) {
+      try {
+        return '[Unserializable: ' + String(error || stringError) + ']';
+      } catch (e) {
+        return '[Unserializable]';
+      }
+    }
+  }
+
   function serializeConsoleArg(arg, seen, depth) {
     if (depth === undefined) depth = 0;
     if (arg === undefined) return 'undefined';
@@ -137,101 +149,109 @@ export function generateConsolePipeCode(
     if (argType === 'string') return truncateString(arg);
     if (argType !== 'object') return arg;
 
-    if (!isServer) {
-      if (
-        arg.nodeType === 1 &&
-        typeof arg.tagName === 'string' &&
-        typeof arg.getAttribute === 'function'
-      ) {
-        return formatDomElement(arg);
+    var pushedToSeen = false;
+    try {
+      if (!isServer) {
+        if (
+          arg.nodeType === 1 &&
+          typeof arg.tagName === 'string' &&
+          typeof arg.getAttribute === 'function'
+        ) {
+          return formatDomElement(arg);
+        }
+        if (arg.nodeType === 9) {
+          return '[Document]';
+        }
+        if (typeof Window !== 'undefined' && arg instanceof Window) {
+          return '[Window]';
+        }
+        if (typeof Event !== 'undefined' && arg instanceof Event) {
+          return {
+            type: arg.type,
+            target: serializeConsoleArg(arg.target, seen, depth + 1),
+            currentTarget: serializeConsoleArg(arg.currentTarget, seen, depth + 1),
+            defaultPrevented: arg.defaultPrevented,
+          };
+        }
+        if (typeof Node !== 'undefined' && arg instanceof Node) {
+          return '[Node: ' + arg.nodeName + ']';
+        }
       }
-      if (arg.nodeType === 9) {
-        return '[Document]';
-      }
-      if (typeof Window !== 'undefined' && arg instanceof Window) {
-        return '[Window]';
-      }
-      if (typeof Event !== 'undefined' && arg instanceof Event) {
+
+      if (arg instanceof Error) {
         return {
-          type: arg.type,
-          target: serializeConsoleArg(arg.target, seen, depth + 1),
-          currentTarget: serializeConsoleArg(arg.currentTarget, seen, depth + 1),
-          defaultPrevented: arg.defaultPrevented,
+          name: arg.name,
+          message: truncateString(arg.message),
+          stack: arg.stack ? truncateString(arg.stack) : arg.stack,
         };
       }
-      if (typeof Node !== 'undefined' && arg instanceof Node) {
-        return '[Node: ' + arg.nodeName + ']';
+
+      if (arg instanceof Date) {
+        return arg.toISOString();
+      }
+
+      if (arg instanceof RegExp) {
+        return arg.toString();
+      }
+
+      if (typeof ArrayBuffer !== 'undefined') {
+        if (ArrayBuffer.isView && ArrayBuffer.isView(arg)) {
+          return formatArrayBufferView(arg);
+        }
+        if (arg instanceof ArrayBuffer) {
+          return '[ArrayBuffer(' + arg.byteLength + ')]';
+        }
+      }
+
+      if (typeof SharedArrayBuffer !== 'undefined' && arg instanceof SharedArrayBuffer) {
+        return '[SharedArrayBuffer(' + arg.byteLength + ')]';
+      }
+
+      if (depth >= MAX_DEPTH) {
+        return '[MaxDepth]';
+      }
+
+      if (seen.indexOf(arg) !== -1) {
+        return '[Circular]';
+      }
+
+      seen.push(arg);
+      pushedToSeen = true;
+
+      if (Array.isArray(arg)) {
+        var arrayResult = [];
+        var arrayLength = Math.min(arg.length, MAX_ARRAY_LEN);
+        for (var arrayIndex = 0; arrayIndex < arrayLength; arrayIndex++) {
+          arrayResult.push(serializeConsoleArg(arg[arrayIndex], seen, depth + 1));
+        }
+        if (arg.length > MAX_ARRAY_LEN) {
+          arrayResult.push('... (' + (arg.length - MAX_ARRAY_LEN) + ' more)');
+        }
+        return arrayResult;
+      }
+
+      var objectResult = {};
+      var keys = Object.keys(arg);
+      var keyLength = Math.min(keys.length, MAX_OBJECT_KEYS);
+      for (var keyIndex = 0; keyIndex < keyLength; keyIndex++) {
+        var key = keys[keyIndex];
+        try {
+          objectResult[key] = serializeConsoleArg(arg[key], seen, depth + 1);
+        } catch (error) {
+          objectResult[key] = '[Thrown: ' + String(error) + ']';
+        }
+      }
+      if (keys.length > MAX_OBJECT_KEYS) {
+        objectResult['...'] = '(' + (keys.length - MAX_OBJECT_KEYS) + ' more keys)';
+      }
+      return objectResult;
+    } catch (error) {
+      return formatUnserializable(arg, error);
+    } finally {
+      if (pushedToSeen) {
+        seen.pop();
       }
     }
-
-    if (arg instanceof Error) {
-      return {
-        name: arg.name,
-        message: truncateString(arg.message),
-        stack: arg.stack ? truncateString(arg.stack) : arg.stack,
-      };
-    }
-
-    if (arg instanceof Date) {
-      return arg.toISOString();
-    }
-
-    if (arg instanceof RegExp) {
-      return arg.toString();
-    }
-
-    if (typeof ArrayBuffer !== 'undefined') {
-      if (ArrayBuffer.isView && ArrayBuffer.isView(arg)) {
-        return formatArrayBufferView(arg);
-      }
-      if (arg instanceof ArrayBuffer) {
-        return '[ArrayBuffer(' + arg.byteLength + ')]';
-      }
-    }
-
-    if (typeof SharedArrayBuffer !== 'undefined' && arg instanceof SharedArrayBuffer) {
-      return '[SharedArrayBuffer(' + arg.byteLength + ')]';
-    }
-
-    if (depth >= MAX_DEPTH) {
-      return '[MaxDepth]';
-    }
-
-    if (seen.indexOf(arg) !== -1) {
-      return '[Circular]';
-    }
-
-    seen.push(arg);
-
-    if (Array.isArray(arg)) {
-      var arrayResult = [];
-      var arrayLength = Math.min(arg.length, MAX_ARRAY_LEN);
-      for (var arrayIndex = 0; arrayIndex < arrayLength; arrayIndex++) {
-        arrayResult.push(serializeConsoleArg(arg[arrayIndex], seen, depth + 1));
-      }
-      if (arg.length > MAX_ARRAY_LEN) {
-        arrayResult.push('... (' + (arg.length - MAX_ARRAY_LEN) + ' more)');
-      }
-      seen.pop();
-      return arrayResult;
-    }
-
-    var objectResult = {};
-    var keys = Object.keys(arg);
-    var keyLength = Math.min(keys.length, MAX_OBJECT_KEYS);
-    for (var keyIndex = 0; keyIndex < keyLength; keyIndex++) {
-      var key = keys[keyIndex];
-      try {
-        objectResult[key] = serializeConsoleArg(arg[key], seen, depth + 1);
-      } catch (error) {
-        objectResult[key] = '[Thrown: ' + String(error) + ']';
-      }
-    }
-    if (keys.length > MAX_OBJECT_KEYS) {
-      objectResult['...'] = '(' + (keys.length - MAX_OBJECT_KEYS) + ' more keys)';
-    }
-    seen.pop();
-    return objectResult;
   }
 
   // Override global console methods
@@ -264,7 +284,7 @@ export function generateConsolePipeCode(
           try {
             return serializeConsoleArg(arg, [], 0);
           } catch (e) {
-            return String(arg);
+            return formatUnserializable(arg, e);
           }
         });
 
