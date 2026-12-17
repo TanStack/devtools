@@ -211,8 +211,8 @@ importers:
         specifier: ^2.0.0
         version: 2.0.0(@babel/core@7.29.17(supports-color@10.2.2))
       '@tanstack/intent':
-        specifier: ^0.0.14
-        version: 0.0.14
+        specifier: 0.5.7
+        version: 0.5.7
       '@tanstack/oxfmt-config':
         specifier: 0.1.0
         version: 0.1.0(oxfmt@0.81.0(svelte@5.55.7(@typescript-eslint/types@8.74.0)))
@@ -6043,8 +6043,9 @@ packages:
     resolution: {integrity: sha512-utTS5L2OkeYUzXGohL1Z8sefu1GLNOJcxe8Hd6iIdc/Xo1K1nDB2JEp4iSFhvYh33xKC9V91TxrS8qfrpoKobQ==}
     engines: {node: '>=20.19'}
 
-  '@tanstack/intent@0.0.14':
-    resolution: {integrity: sha512-83cjen+tYll6z0MIN0JC9GuMljUkfYfHFDOLhmROz4XMmbD/0ZjvKNOsFgpO7eq957XHB/qyK+hCO+3OS/D6HQ==}
+  '@tanstack/intent@0.5.7':
+    resolution: {integrity: sha512-d20Ra+ejIe7VH4hYmxtPKpsODHVi96102spYwf87zVA5VxfVj9tFMik4EN6e5IJQNaQyLHRo+LBNxQa4BYt2Mw==}
+    engines: {node: '>=20.12.0'}
     hasBin: true
 
   '@tanstack/markdown@1.2.1':
@@ -15442,9 +15443,7 @@ snapshots:
 
   '@tanstack/history@1.162.4': {}
 
-  '@tanstack/intent@0.0.14':
-    dependencies:
-      yaml: 2.9.0
+  '@tanstack/intent@0.5.7': {}
 
   '@tanstack/markdown@1.2.1(react@19.2.6)':
     optionalDependencies:

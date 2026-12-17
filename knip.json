@@ -5,6 +5,7 @@
   "workspaces": {
     ".": {
       "ignore": [".source/workflows/*.ts"],
+      "ignoreDependencies": ["@tanstack/intent"],
       "entry": ["scripts/generate-docs.ts", "scripts/verify-links.ts"]
     },
     "packages/devtools-a11y": {
