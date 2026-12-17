@@ -1,5 +1,13 @@
 # @tanstack/devtools-example-angular-panel
 
+## 0.0.17
+
+### Patch Changes
+
+- Updated dependencies [[`d8f1cd1`](https://github.com/TanStack/devtools/commit/d8f1cd1ea84b82ab0d3038b9c9d32d2e64e31a06), [`d7702f0`](https://github.com/TanStack/devtools/commit/d7702f02a1d015b53caf7bd6bfef760b2085d08e), [`40bc912`](https://github.com/TanStack/devtools/commit/40bc9126399c4623c1597667d36b057f7c3d4430)]:
+  - @tanstack/angular-devtools@0.0.17
+  - @tanstack/devtools-utils@0.9.1
+
 ## 0.0.16
 
 ### Patch Changes

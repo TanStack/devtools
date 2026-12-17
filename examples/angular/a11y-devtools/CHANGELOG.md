@@ -1,5 +1,12 @@
 # @tanstack/devtools-example-angular-a11y-devtools
 
+## 0.0.16
+
+### Patch Changes
+
+- Updated dependencies [[`d8f1cd1`](https://github.com/TanStack/devtools/commit/d8f1cd1ea84b82ab0d3038b9c9d32d2e64e31a06)]:
+  - @tanstack/angular-devtools@0.0.17
+
 ## 0.0.15
 
 ### Patch Changes

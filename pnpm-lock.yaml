@@ -710,7 +710,7 @@ importers:
         specifier: ^21.2.0
         version: 21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@angular/platform-browser@21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@tanstack/angular-devtools':
-        specifier: ^0.0.16
+        specifier: ^0.0.17
         version: link:../../../packages/angular-devtools
       '@tanstack/devtools-a11y':
         specifier: ^0.4.1
@@ -759,7 +759,7 @@ importers:
         specifier: ^21.2.0
         version: 21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@angular/platform-browser@21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@tanstack/angular-devtools':
-        specifier: ^0.0.16
+        specifier: ^0.0.17
         version: link:../../../packages/angular-devtools
       '@tanstack/devtools-event-client':
         specifier: 0.5.2
@@ -805,7 +805,7 @@ importers:
         specifier: ^21.2.0
         version: 21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@angular/platform-browser@21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@tanstack/angular-devtools':
-        specifier: ^0.0.16
+        specifier: ^0.0.17
         version: link:../../../packages/angular-devtools
       '@tanstack/devtools':
         specifier: ^0.17.2
@@ -814,7 +814,7 @@ importers:
         specifier: 0.5.2
         version: link:../../../packages/event-bus-client
       '@tanstack/devtools-utils':
-        specifier: ^0.9.0
+        specifier: ^0.9.1
         version: link:../../../packages/devtools-utils
       rxjs:
         specifier: ~7.8.0
@@ -862,7 +862,7 @@ importers:
         specifier: ^21.2.0
         version: 21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@angular/platform-browser@21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@tanstack/angular-devtools':
-        specifier: ^0.0.16
+        specifier: ^0.0.17
         version: link:../../../packages/angular-devtools
       '@tanstack/devtools-event-client':
         specifier: 0.5.2
@@ -912,7 +912,7 @@ importers:
         specifier: 0.9.0
         version: link:../../../packages/devtools-ui
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       sonda:
         specifier: 0.9.0
@@ -993,7 +993,7 @@ importers:
         version: 19.2.6(react@19.2.6)
     devDependencies:
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       '@types/react':
         specifier: ^19.2.0
@@ -1054,7 +1054,7 @@ importers:
         specifier: 0.9.0
         version: link:../../../packages/devtools-ui
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       '@tanstack/react-form-devtools':
         specifier: ^0.1.7
@@ -1184,7 +1184,7 @@ importers:
         specifier: latest
         version: link:../../../packages/event-bus-client
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       '@testing-library/dom':
         specifier: ^10.4.0
@@ -1276,7 +1276,7 @@ importers:
         version: 19.2.6(react@19.2.6)
     devDependencies:
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       '@types/node':
         specifier: ^22.15.2
@@ -1340,7 +1340,7 @@ importers:
         specifier: 0.9.0
         version: link:../../../packages/devtools-ui
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       '@types/react':
         specifier: ^19.2.0
@@ -1407,7 +1407,7 @@ importers:
         version: 6.1.1(supports-color@10.2.2)(typescript@5.9.3)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
     devDependencies:
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       '@testing-library/dom':
         specifier: ^10.4.0
@@ -1615,7 +1615,7 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0(@babel/core@7.29.17(supports-color@10.2.2))(@solidjs/babel-plugin@2.0.0(@babel/core@7.29.17(supports-color@10.2.2)))(@solidjs/web@2.0.0(solid-js@2.0.0))(@testing-library/jest-dom@6.9.1)(solid-js@2.0.0)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       vite:
         specifier: ^8.0.0
@@ -1652,7 +1652,7 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0(@babel/core@7.29.17(supports-color@10.2.2))(@solidjs/babel-plugin@2.0.0(@babel/core@7.29.17(supports-color@10.2.2)))(@solidjs/web@2.0.0(solid-js@2.0.0))(@testing-library/jest-dom@6.9.1)(solid-js@2.0.0)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       vite:
         specifier: ^8.0.0
@@ -1680,7 +1680,7 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0(@babel/core@7.29.17(supports-color@10.2.2))(@solidjs/babel-plugin@2.0.0(@babel/core@7.29.17(supports-color@10.2.2)))(@solidjs/web@2.0.0(solid-js@2.0.0))(@testing-library/jest-dom@6.9.1)(solid-js@2.0.0)(vite@8.0.12(@types/node@22.19.15)(esbuild@0.27.4)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(tsx@4.21.0)(yaml@2.9.0))
       '@tanstack/devtools-vite':
-        specifier: 0.8.8
+        specifier: 0.8.9
         version: link:../../../packages/devtools-vite
       vite:
         specifier: ^8.0.0

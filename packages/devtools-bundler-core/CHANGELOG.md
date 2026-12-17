@@ -1,5 +1,11 @@
 # @tanstack/devtools-bundler-core
 
+## 0.1.6
+
+### Patch Changes
+
+- [#676](https://github.com/TanStack/devtools/pull/676) [`5df91db`](https://github.com/TanStack/devtools/commit/5df91dbf4e200b36d7efe31346b7dbdd72cc98f2) - Guard virtual-console argument serialization and fallback stringification against throwing `SecurityError` when logging cross-origin `Window` objects or proxies.
+
 ## 0.1.5
 
 ### Patch Changes
