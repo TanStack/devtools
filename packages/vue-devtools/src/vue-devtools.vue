@@ -46,21 +46,6 @@ const pluginsToRender = shallowRef<Array<PaneEntry>>([])
 let nextPaneKey = 0
 const div = ref<HTMLElement>()
 
-/**
- * Drop any existing entry for a mount element before adding the new one.
- *
- * `render` is called again whenever the theme or the panel's open state
- * changes, and the core reuses the same mount node for the lifetime of a
- * plugin. Appending unconditionally therefore stacked a second copy of the
- * plugin into the same container every time.
- */
-function replaceById<T extends { id: string }>(
-  entries: Array<T>,
-  id: string,
-): Array<T> {
-  return entries.filter((entry) => entry.id !== id)
-}
-
 function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
   return {
     id: plugin.id,
@@ -90,17 +75,22 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
     },
     render: (e, props) => {
       const id = e.getAttribute('id')!
-      const previous = pluginsToRender.value.find((pane) => pane.id === id)
-      pluginsToRender.value = [
-        ...replaceById(pluginsToRender.value, id),
-        {
-          key: previous?.element === e ? previous.key : nextPaneKey++,
-          id,
-          element: e,
-          component: plugin.component,
-          props: { ...props, ...plugin.props },
-        },
-      ]
+      // `render` is called again whenever the theme or the panel's open state
+      // changes, so swap the existing entry for this container id in place
+      // instead of appending another pane into the same container.
+      const existing = pluginsToRender.value.find((pane) => pane.id === id)
+      const entry: PaneEntry = {
+        key: existing?.element === e ? existing.key : nextPaneKey++,
+        id,
+        element: e,
+        component: plugin.component,
+        props: { ...props, ...plugin.props },
+      }
+      pluginsToRender.value = existing
+        ? pluginsToRender.value.map((pane) =>
+            pane === existing ? entry : pane,
+          )
+        : [...pluginsToRender.value, entry]
     },
     destroy: (pluginId) => {
       pluginsToRender.value = pluginsToRender.value.filter(
