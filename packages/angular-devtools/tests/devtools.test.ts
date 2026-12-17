@@ -1,5 +1,5 @@
 import '@angular/compiler'
-import { Component, Input, createComponent } from '@angular/core'
+import { Component, Input, createComponent, signal } from '@angular/core'
 import { SIGNAL } from '@angular/core/primitives/signals'
 import { createApplication } from '@angular/platform-browser'
 import {
@@ -140,6 +140,74 @@ describe('TanStackDevtools', () => {
       theme: 'light',
       devtoolsOpen: true,
       label: 'custom',
+    })
+  })
+
+  it('should resolve function inputs and update the plugin component when the signals they read change', async () => {
+    const label = signal('first')
+
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: Probe,
+        inputs: () => ({ label: label() }),
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+      label: 'first',
+    })
+
+    label.set('second')
+    await appRef.whenStable()
+
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+      label: 'second',
+    })
+  })
+
+  it('should pass resolved function inputs to a functional component', async () => {
+    const label = signal('first')
+    let readInputs: () => Record<string, unknown> = () => ({})
+
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => (inputs) => {
+          readInputs = inputs
+          return () => {}
+        },
+        inputs: () => ({ label: label() }),
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(readInputs()).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+      label: 'first',
+    })
+
+    label.set('second')
+
+    expect(readInputs()).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+      label: 'second',
     })
   })
 
@@ -318,6 +386,42 @@ describe('TanStackDevtools', () => {
       theme: 'light',
       devtoolsOpen: true,
       label: 'custom',
+    })
+  })
+
+  it('should resolve function inputs and update the title component when the signals they read change', async () => {
+    const label = signal('first')
+
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: Probe,
+        render: Probe,
+        inputs: () => ({ label: label() }),
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+
+    name(target, { theme: 'dark', devtoolsOpen: true })
+
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+      label: 'first',
+    })
+
+    label.set('second')
+    await appRef.whenStable()
+
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+      label: 'second',
     })
   })
 
