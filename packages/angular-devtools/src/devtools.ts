@@ -148,6 +148,12 @@ export class TanStackDevtools {
               this.#titles.set(e.id, { element: e, inputs: signalInputs })
               this.renderComponent(plugin.name as Type<any>, e, signalInputs)
             },
+      destroyTitle: (heading) => {
+        // A replacement heading with the same id can already own the entry.
+        if (this.#titles.get(heading.id)?.element !== heading) return
+        this.#titles.delete(heading.id)
+        this.#destroyComponentsInContainer(heading.id)
+      },
       render: (e, props) => {
         if (!plugin.render) {
           return

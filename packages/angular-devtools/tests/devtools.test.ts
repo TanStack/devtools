@@ -220,6 +220,57 @@ describe('TanStackDevtools', () => {
     expect(onTitleDestroy).toHaveBeenCalledTimes(1)
   })
 
+  it('should destroy the title component when its heading is passed to `destroyTitle`', async () => {
+    await renderDevtools([{ id: 'probe', name: TitleProbe, render: Probe }])
+
+    const target = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+    name(target, { theme: 'dark', devtoolsOpen: false })
+    target.remove()
+
+    plugins[0]!.destroyTitle!(target)
+
+    expect(onTitleDestroy).toHaveBeenCalledTimes(1)
+
+    // A title rendered again into a new heading is a new component.
+    const nextTarget = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    name(nextTarget, { theme: 'light', devtoolsOpen: false })
+    await appRef.whenStable()
+
+    expect(readProbe(nextTarget)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: false,
+    })
+  })
+
+  it('should keep the title component of a replacement heading when the old heading is passed to `destroyTitle`', async () => {
+    await renderDevtools([{ id: 'probe', name: TitleProbe, render: Probe }])
+
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+    const firstTarget = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    name(firstTarget, { theme: 'dark', devtoolsOpen: true })
+    firstTarget.remove()
+    const secondTarget = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    name(secondTarget, { theme: 'dark', devtoolsOpen: false })
+
+    expect(onTitleDestroy).toHaveBeenCalledTimes(1)
+
+    plugins[0]!.destroyTitle!(firstTarget)
+    await appRef.whenStable()
+
+    expect(onTitleDestroy).toHaveBeenCalledTimes(1)
+    expect(readProbe(secondTarget)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: false,
+    })
+  })
+
   it('should replace the title component by container id when the plugin has no id', async () => {
     await renderDevtools([{ name: TitleProbe, render: Probe }])
 

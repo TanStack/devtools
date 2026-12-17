@@ -74,6 +74,9 @@ export class TanStackDevtoolsSvelteAdapter {
                 ...(plugin.props ?? {}),
               })
             },
+      destroyTitle: (heading) => {
+        this.destroyComponentInContainer(heading)
+      },
       render: (el, props) => {
         if (panelContainer && panelContainer !== el) {
           this.destroyComponentInContainer(panelContainer)
