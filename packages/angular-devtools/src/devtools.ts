@@ -38,6 +38,8 @@ interface RenderedEntry {
   // The plugin's `name` or `render` the entry was created from.
   source: unknown
   ref?: ComponentRef<any>
+  // Whether an async render is still pending.
+  loading?: boolean
 }
 
 @Component({
@@ -187,18 +189,24 @@ export class TanStackDevtools {
         this.#destroyEntry(title)
       },
       render: (e, props) => {
-        if (!plugin.render) {
-          return
-        }
-
         const containerId = this.#getContainerId(e)
         const pane = this.#panes.get(containerId)
 
+        // The plugin no longer renders a pane: remove the previous one.
+        if (!plugin.render) {
+          if (pane) {
+            this.#panes.delete(containerId)
+            this.#replaceEntry(pane, e)
+          }
+          return
+        }
+
         // The core renders the pane again whenever its props change, for
         // example the theme: update the existing component instead of creating
-        // another.
+        // another. A lazy render that resolved to nothing is tried again.
         if (
           pane?.element === e &&
+          (pane.ref || pane.loading) &&
           !isOtherComponent(pane.source, plugin.render)
         ) {
           pane.props.set(props)
@@ -252,7 +260,13 @@ export class TanStackDevtools {
     entry: RenderedEntry,
     signalInputs: Signal<TanStackDevtoolsAngularPluginInputProps>,
   ) {
-    const result = await renderFn()
+    entry.loading = true
+    let result: Awaited<ReturnType<typeof renderFn>>
+    try {
+      result = await renderFn()
+    } finally {
+      entry.loading = false
+    }
     if (!result) return
 
     // While an async render was pending the pane may have been destroyed or
@@ -317,12 +331,18 @@ export class TanStackDevtools {
       )
     }
 
+    // Inputs that a new plugin no longer passes are reset to `undefined`
+    // instead of keeping the value of the previous one.
+    let setKeys = new Set<string>()
     const setInputs = (latestInputs: Record<string, unknown>) => {
       for (const input of mirror.inputs) {
         if (input.propName in latestInputs) {
           componentRef.setInput(input.propName, latestInputs[input.propName])
+        } else if (setKeys.has(input.propName)) {
+          componentRef.setInput(input.propName, undefined)
         }
       }
+      setKeys = new Set(Object.keys(latestInputs))
     }
 
     // The effect first runs after `detectChanges` below, so set the inputs now:
@@ -350,19 +370,18 @@ export class TanStackDevtools {
   }
 
   // Destroys the component of an entry before another renders into
-  // `container`. Destroying a component removes its host element from the
-  // document: when the host is `container` itself, put it back where it was.
+  // `container`, or none does. Destroying a component removes its host element
+  // from the document and leaves its DOM in it: when the host is `container`
+  // itself, put it back where it was, empty.
   #replaceEntry(entry: RenderedEntry, container: HTMLElement) {
     const parent = container.parentNode
     const next = container.nextSibling
     this.#destroyEntry(entry)
-    if (
-      entry.element === container &&
-      parent &&
-      container.parentNode !== parent
-    ) {
+    if (entry.element !== container) return
+    if (parent && container.parentNode !== parent) {
       parent.insertBefore(container, next)
     }
+    container.replaceChildren()
   }
 
   #destroyAllComponents() {
