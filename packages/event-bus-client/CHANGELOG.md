@@ -1,5 +1,11 @@
 # @tanstack/devtools-event-client
 
+## 0.5.2
+
+### Patch Changes
+
+- [#315](https://github.com/TanStack/devtools/pull/315) [`37f4a26`](https://github.com/TanStack/devtools/commit/37f4a26b40d02bbc7b1bb416b7dad29840db123c) - Simplify implementation of `onAllPluginEvents`, for bundle-size
+
 ## 0.5.1
 
 ### Patch Changes

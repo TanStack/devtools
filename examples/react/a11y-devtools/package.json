@@ -9,13 +9,13 @@
     "test:types": "tsc"
   },
   "dependencies": {
-    "@tanstack/devtools-a11y": "^0.4.0",
-    "@tanstack/react-devtools": "^0.10.16",
+    "@tanstack/devtools-a11y": "^0.4.1",
+    "@tanstack/react-devtools": "^0.10.17",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@tanstack/devtools-vite": "0.8.7",
+    "@tanstack/devtools-vite": "0.8.8",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.1",

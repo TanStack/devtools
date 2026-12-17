@@ -1,5 +1,14 @@
 # @tanstack/solid-devtools
 
+## 0.9.2
+
+### Patch Changes
+
+- [#664](https://github.com/TanStack/devtools/pull/664) [`a17a14c`](https://github.com/TanStack/devtools/commit/a17a14c10c96dba336afff175d54b6b562e9d392) - Dispose a custom `name` title when the plugin strip removes its heading, for example when the plugin opens, instead of keeping it until the adapter unmounts. A `destroyTitle` hook passed with the plugin is still called.
+
+- Updated dependencies [[`6b77ed4`](https://github.com/TanStack/devtools/commit/6b77ed426c857e236533e4677b0091776a19ece8), [`eeaf0ce`](https://github.com/TanStack/devtools/commit/eeaf0ce4a9b278b0ccc90567e0eea7a81807cf4a), [`ee32afb`](https://github.com/TanStack/devtools/commit/ee32afb3dc8011242358bfee17e185fecc0614aa), [`e530cc2`](https://github.com/TanStack/devtools/commit/e530cc2ec7a4ce62f524f0913e19803c633f43b4), [`ebc290a`](https://github.com/TanStack/devtools/commit/ebc290a9dcb2b838ea53ba6dc3ba661b2e8d5708), [`157aada`](https://github.com/TanStack/devtools/commit/157aada9fabe26e4b8a167e23cb98fabaef0d1d0)]:
+  - @tanstack/devtools@0.17.2
+
 ## 0.9.1
 
 ### Patch Changes

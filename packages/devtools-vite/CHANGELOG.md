@@ -1,5 +1,16 @@
 # @tanstack/devtools-event-client
 
+## 0.8.8
+
+### Patch Changes
+
+- [#554](https://github.com/TanStack/devtools/pull/554) [`505c3e2`](https://github.com/TanStack/devtools/commit/505c3e2568bddbec8438982ad5c643f1956a16b9) - Give every transform hook a `filter`, so Vite and Rolldown skip the modules its handler would ignore instead of calling it on every module. Source injection no longer parses `.ts`, `.mts` and `.cts` files, which cannot contain JSX, and the devtools setup file is no longer looked for in `node_modules`.
+
+- [#479](https://github.com/TanStack/devtools/pull/479) [`50e2e39`](https://github.com/TanStack/devtools/commit/50e2e39bebe1a4150d00962e5b366b3b19c6506b) - Preserve printf-style server log formatting when piping logs into the browser console.
+
+- Updated dependencies [[`50e2e39`](https://github.com/TanStack/devtools/commit/50e2e39bebe1a4150d00962e5b366b3b19c6506b), [`910316c`](https://github.com/TanStack/devtools/commit/910316c878fea5ab6a75141119eaadfdbc2b9038)]:
+  - @tanstack/devtools-bundler-core@0.1.5
+
 ## 0.8.7
 
 ### Patch Changes
@@ -81,6 +92,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the
@@ -229,6 +241,7 @@
 ### Patch Changes
 
 - Number of improvements to various parts of the DevTools: ([#162](https://github.com/TanStack/devtools/pull/162))
+
   - Update event client to allow users to disable it
   - Allow trigger to be completely hidden
   - Add a new package `@tanstack/devtools-client` to allow users to listen to events we emit from Vite.
