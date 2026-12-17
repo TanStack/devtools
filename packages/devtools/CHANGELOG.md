@@ -1,5 +1,21 @@
 # @tanstack/devtools
 
+## 0.17.2
+
+### Patch Changes
+
+- [#646](https://github.com/TanStack/devtools/pull/646) [`6b77ed4`](https://github.com/TanStack/devtools/commit/6b77ed426c857e236533e4677b0091776a19ece8) - Replace every run of whitespace in generated plugin ids with a dash instead of only the first space. A plugin without an `id` named `'My Cool Plugin'` got the id `'my-cool plugin-0'`, which broke the `#id` selector Vue's `Teleport` uses, so the Vue plugin never rendered. Its id is now `'my-cool-plugin-0'`. The saved layout still holds the old id, so after upgrading such a plugin loses its saved open state and position once and may need to be reopened.
+
+- [#649](https://github.com/TanStack/devtools/pull/649) [`eeaf0ce`](https://github.com/TanStack/devtools/commit/eeaf0ce4a9b278b0ccc90567e0eea7a81807cf4a) - Add SWR Devtools (`swr-devtools-react`) to the plugin marketplace registry.
+
+- [#655](https://github.com/TanStack/devtools/pull/655) [`ee32afb`](https://github.com/TanStack/devtools/commit/ee32afb3dc8011242358bfee17e185fecc0614aa) - Call the optional `destroyTitle` hook when the plugin strip removes a heading so adapters can unmount custom titles when a pane opens. Report pane and title cleanup errors without interrupting shutdown. Dispose the shell even if stopping the event bus fails and allow the core to remount after a disposal error.
+
+- [#516](https://github.com/TanStack/devtools/pull/516) [`e530cc2`](https://github.com/TanStack/devtools/commit/e530cc2ec7a4ce62f524f0913e19803c633f43b4) - Claim the source inspector's click in the capture phase so inspecting an element no longer also activates it, and still works inside a modal or dropdown that stops click propagation.
+
+- [#580](https://github.com/TanStack/devtools/pull/580) [`ebc290a`](https://github.com/TanStack/devtools/commit/ebc290a9dcb2b838ea53ba6dc3ba661b2e8d5708) - Keep app dialogs interactive when the required URL flag hides the devtools panel in modal mode.
+
+- [#581](https://github.com/TanStack/devtools/pull/581) [`157aada`](https://github.com/TanStack/devtools/commit/157aada9fabe26e4b8a167e23cb98fabaef0d1d0) - Keep the resize separator keyboard-focusable when Devtools is open and remove the closed panel from the tab order.
+
 ## 0.17.1
 
 ### Patch Changes

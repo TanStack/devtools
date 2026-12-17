@@ -1,5 +1,26 @@
 # @tanstack/angular-devtools
 
+## 0.0.16
+
+### Patch Changes
+
+- [#671](https://github.com/TanStack/devtools/pull/671) [`1410c34`](https://github.com/TanStack/devtools/commit/1410c343806a1f3a58b5d4d3535a968b4c271726) - Track rendered plugin components in a plain array instead of a signal that was never read reactively.
+
+- [#675](https://github.com/TanStack/devtools/pull/675) [`fbc69f1`](https://github.com/TanStack/devtools/commit/fbc69f1759f5daa4c9309c16fa21a3b4b2ac3d23) - Store each rendered plugin component's `ComponentRef` in its pane or title entry instead of finding it by host element. Rendered output does not change.
+
+- [#669](https://github.com/TanStack/devtools/pull/669) [`09cc777`](https://github.com/TanStack/devtools/commit/09cc777f8d6b44b27fb7cb2cb8cf970f665659c2) - Resolve function `inputs` for plugin panes and titles instead of spreading the function, and update the component's inputs when the signals it reads change.
+
+- [#670](https://github.com/TanStack/devtools/pull/670) [`b950b60`](https://github.com/TanStack/devtools/commit/b950b609419e0283c5573d8a2548d41daed16afc) - Keep updating and destroying a plugin's pane and title components when the plugin changes the id of its host element, for example with `host: { id }`, instead of skipping the destroy of the pane and re-creating the title on every render.
+
+- [#672](https://github.com/TanStack/devtools/pull/672) [`3ef3716`](https://github.com/TanStack/devtools/commit/3ef371600e59625ddbf3f27a80c8e11a62c114b7) - Set a plugin component's inputs before its first change detection, so they are already available in `ngOnInit` and in its first render instead of being `undefined`.
+
+- [#668](https://github.com/TanStack/devtools/pull/668) [`4ec7fb3`](https://github.com/TanStack/devtools/commit/4ec7fb32e3c4d6972ef9bf3bbaabcdcf46f67cd0) - Update a plugin's pane component in place when the devtools render it again into the same container, for example on a theme change, instead of creating another component each time, and destroy the previous pane component when the plugin is rendered into a new container.
+
+- [#664](https://github.com/TanStack/devtools/pull/664) [`a17a14c`](https://github.com/TanStack/devtools/commit/a17a14c10c96dba336afff175d54b6b562e9d392) - Destroy a custom `name` title component when the plugin strip removes its heading, for example when the plugin opens, instead of keeping it attached until the title is rendered again.
+
+- Updated dependencies [[`6b77ed4`](https://github.com/TanStack/devtools/commit/6b77ed426c857e236533e4677b0091776a19ece8), [`eeaf0ce`](https://github.com/TanStack/devtools/commit/eeaf0ce4a9b278b0ccc90567e0eea7a81807cf4a), [`ee32afb`](https://github.com/TanStack/devtools/commit/ee32afb3dc8011242358bfee17e185fecc0614aa), [`e530cc2`](https://github.com/TanStack/devtools/commit/e530cc2ec7a4ce62f524f0913e19803c633f43b4), [`ebc290a`](https://github.com/TanStack/devtools/commit/ebc290a9dcb2b838ea53ba6dc3ba661b2e8d5708), [`157aada`](https://github.com/TanStack/devtools/commit/157aada9fabe26e4b8a167e23cb98fabaef0d1d0)]:
+  - @tanstack/devtools@0.17.2
+
 ## 0.0.15
 
 ### Patch Changes

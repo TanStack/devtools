@@ -1,5 +1,15 @@
 # @tanstack/devtools-example-angular-panel
 
+## 0.0.16
+
+### Patch Changes
+
+- Updated dependencies [[`1410c34`](https://github.com/TanStack/devtools/commit/1410c343806a1f3a58b5d4d3535a968b4c271726), [`fbc69f1`](https://github.com/TanStack/devtools/commit/fbc69f1759f5daa4c9309c16fa21a3b4b2ac3d23), [`09cc777`](https://github.com/TanStack/devtools/commit/09cc777f8d6b44b27fb7cb2cb8cf970f665659c2), [`b950b60`](https://github.com/TanStack/devtools/commit/b950b609419e0283c5573d8a2548d41daed16afc), [`3ef3716`](https://github.com/TanStack/devtools/commit/3ef371600e59625ddbf3f27a80c8e11a62c114b7), [`4ec7fb3`](https://github.com/TanStack/devtools/commit/4ec7fb32e3c4d6972ef9bf3bbaabcdcf46f67cd0), [`a17a14c`](https://github.com/TanStack/devtools/commit/a17a14c10c96dba336afff175d54b6b562e9d392), [`8783d71`](https://github.com/TanStack/devtools/commit/8783d71a14640e304e756c22a4bd0db7551e67d3), [`37f4a26`](https://github.com/TanStack/devtools/commit/37f4a26b40d02bbc7b1bb416b7dad29840db123c), [`6b77ed4`](https://github.com/TanStack/devtools/commit/6b77ed426c857e236533e4677b0091776a19ece8), [`eeaf0ce`](https://github.com/TanStack/devtools/commit/eeaf0ce4a9b278b0ccc90567e0eea7a81807cf4a), [`ee32afb`](https://github.com/TanStack/devtools/commit/ee32afb3dc8011242358bfee17e185fecc0614aa), [`2e96646`](https://github.com/TanStack/devtools/commit/2e96646f8c56779ae01faf1516c4d65dbdd9bc14), [`e530cc2`](https://github.com/TanStack/devtools/commit/e530cc2ec7a4ce62f524f0913e19803c633f43b4), [`00db4b6`](https://github.com/TanStack/devtools/commit/00db4b62380a8776ca2ddcceb5d1c702aeccd23c), [`3c78b96`](https://github.com/TanStack/devtools/commit/3c78b965ce7a6cb6a8719d8998167ccd398651de), [`ebc290a`](https://github.com/TanStack/devtools/commit/ebc290a9dcb2b838ea53ba6dc3ba661b2e8d5708), [`157aada`](https://github.com/TanStack/devtools/commit/157aada9fabe26e4b8a167e23cb98fabaef0d1d0), [`6d694b4`](https://github.com/TanStack/devtools/commit/6d694b427fa6e20f29a4ccf8cc17547889502d5f)]:
+  - @tanstack/angular-devtools@0.0.16
+  - @tanstack/devtools-utils@0.9.0
+  - @tanstack/devtools-event-client@0.5.2
+  - @tanstack/devtools@0.17.2
+
 ## 0.0.15
 
 ### Patch Changes

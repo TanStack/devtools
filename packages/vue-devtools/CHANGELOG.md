@@ -1,5 +1,18 @@
 # @tanstack/vue-devtools
 
+## 0.2.31
+
+### Patch Changes
+
+- [#667](https://github.com/TanStack/devtools/pull/667) [`bfb70ab`](https://github.com/TanStack/devtools/commit/bfb70abb5aebbb82e7c53e6ecccd68872b7a4bdb) - Update a plugin pane in place when `render` is called again, the same way custom titles are updated, so panes keep their order. Rendered output does not change.
+
+- [#666](https://github.com/TanStack/devtools/pull/666) [`1896260`](https://github.com/TanStack/devtools/commit/189626077496ab8c908747003d67eedda16037a4) - Teleport plugin panes to the element the core mounts them into instead of a `#id` selector. Vue resolved the selector in the main `document`, so a pane opened in the detached window, or opened again after its element was replaced, rendered empty.
+
+- [#664](https://github.com/TanStack/devtools/pull/664) [`a17a14c`](https://github.com/TanStack/devtools/commit/a17a14c10c96dba336afff175d54b6b562e9d392) - Unmount a custom `name` title when the plugin strip removes its heading, for example when the plugin opens. A title is now tied to its heading element, so it renders again in the new heading after the plugin closes instead of staying in the removed one.
+
+- Updated dependencies [[`6b77ed4`](https://github.com/TanStack/devtools/commit/6b77ed426c857e236533e4677b0091776a19ece8), [`eeaf0ce`](https://github.com/TanStack/devtools/commit/eeaf0ce4a9b278b0ccc90567e0eea7a81807cf4a), [`ee32afb`](https://github.com/TanStack/devtools/commit/ee32afb3dc8011242358bfee17e185fecc0614aa), [`e530cc2`](https://github.com/TanStack/devtools/commit/e530cc2ec7a4ce62f524f0913e19803c633f43b4), [`ebc290a`](https://github.com/TanStack/devtools/commit/ebc290a9dcb2b838ea53ba6dc3ba661b2e8d5708), [`157aada`](https://github.com/TanStack/devtools/commit/157aada9fabe26e4b8a167e23cb98fabaef0d1d0)]:
+  - @tanstack/devtools@0.17.2
+
 ## 0.2.30
 
 ### Patch Changes

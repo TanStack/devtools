@@ -1,5 +1,15 @@
 # @tanstack/devtools-bundler-core
 
+## 0.1.5
+
+### Patch Changes
+
+- [#479](https://github.com/TanStack/devtools/pull/479) [`50e2e39`](https://github.com/TanStack/devtools/commit/50e2e39bebe1a4150d00962e5b366b3b19c6506b) - Preserve printf-style server log formatting when piping logs into the browser console.
+
+- [#578](https://github.com/TanStack/devtools/pull/578) [`910316c`](https://github.com/TanStack/devtools/commit/910316c878fea5ab6a75141119eaadfdbc2b9038) - Remove imports of plugins used exclusively in the devtools `plugins` array (for example `plugins={[hotkeysDevtoolsPlugin()]}`) when stripping devtools from production builds. Preserve plugin imports still used by application code and retain the original import kinds in mixed declarations.
+
+  A `walk()` visitor can return `false` to skip the current node’s children. Other return values allow traversal to continue.
+
 ## 0.1.4
 
 ### Patch Changes
