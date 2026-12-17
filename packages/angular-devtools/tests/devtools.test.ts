@@ -1,5 +1,5 @@
 import '@angular/compiler'
-import { Component, Input, createComponent, signal } from '@angular/core'
+import { Component, Input, createComponent, input, signal } from '@angular/core'
 import { SIGNAL } from '@angular/core/primitives/signals'
 import { createApplication } from '@angular/platform-browser'
 import {
@@ -29,6 +29,34 @@ class Probe {
       devtoolsOpen: this.devtoolsOpen,
       label: this.label,
     })
+  }
+}
+
+const onInitProbeInit = vi.fn<(theme: unknown) => void>()
+
+@Component({
+  template: '<span data-testid="probe">{{ theme }}</span>',
+})
+class InitProbe {
+  @Input() theme: unknown
+
+  ngOnInit() {
+    onInitProbeInit(this.theme)
+  }
+}
+
+const onRequiredProbeInit = vi.fn<(theme: unknown) => void>()
+
+@Component({
+  template: '<span data-testid="probe">{{ theme() }}</span>',
+})
+class RequiredProbe {
+  // JIT sees a signal input only through a decorator that marks it as one.
+  @Input({ required: true, isSignal: true } as Input)
+  readonly theme = input.required<string>()
+
+  ngOnInit() {
+    onRequiredProbeInit(this.theme())
   }
 }
 
@@ -133,6 +161,34 @@ describe('TanStackDevtools', () => {
       theme: 'dark',
       devtoolsOpen: true,
     })
+  })
+
+  it('should set the inputs before the plugin component is initialized', async () => {
+    onInitProbeInit.mockClear()
+    await renderDevtools([{ id: 'probe', name: 'Probe', render: InitProbe }])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    expect(onInitProbeInit).toHaveBeenCalledTimes(1)
+    expect(onInitProbeInit).toHaveBeenCalledWith('dark')
+  })
+
+  it('should set a required signal input before the plugin component is initialized', async () => {
+    onRequiredProbeInit.mockClear()
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: RequiredProbe },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    expect(() =>
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true }),
+    ).not.toThrow()
+    expect(onRequiredProbeInit).toHaveBeenCalledTimes(1)
+    expect(onRequiredProbeInit).toHaveBeenCalledWith('dark')
+    expect(target.textContent).toBe('dark')
   })
 
   it('should let user inputs override the core plugin props', async () => {
