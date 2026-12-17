@@ -2,7 +2,9 @@ import bricolageGrotesqueUrl from '../assets/fonts/BricolageGrotesque-Bold.ttf?u
 import interUrl from '../assets/fonts/Inter-latin.woff2?url&no-inline'
 import type { TanStackDevtoolsTheme } from '../components/theme'
 
-export const DEVTOOLS_FONT_STYLE_ID = 'tanstack-devtools-fonts'
+// Change this when the font family names change, so a page that also loads an
+// older devtools copy still gets the faces this theme asks for.
+export const DEVTOOLS_FONT_STYLE_ID = 'tanstack-devtools-scoped-fonts'
 export const DEVTOOLS_FORCED_COLORS_STYLE_ID = 'tanstack-devtools-forced-colors'
 
 export const forcedColorsCss = `
