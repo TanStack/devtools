@@ -9,6 +9,14 @@ interface CustomProps extends DevtoolsPanelProps {
   extra: string
 }
 
+// Mirrors `TanStackDevtoolsVuePlugin` in `packages/vue-devtools/src/types.ts`.
+type TanStackDevtoolsVuePlugin = {
+  id?: string
+  component: Component
+  name: string | Component
+  props?: Record<string, any>
+}
+
 class CoreClass {
   constructor(_props: CustomProps) {}
   mount(_el: HTMLElement, _props?: TanStackDevtoolsPluginProps) {}
@@ -175,5 +183,40 @@ describe('createVuePlugin', () => {
 
     expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{}>()
     expectTypeOf(NoOpPlugin).parameter(0).toEqualTypeOf<{}>()
+  })
+
+  it('should type the plugin component as a component', () => {
+    const TestComponent = defineComponent({
+      props: { extra: { type: String, required: true } },
+      setup: (props) => () => props.extra,
+    })
+    const [Plugin] = createVuePlugin('Test', TestComponent)
+
+    expectTypeOf(Plugin({ extra: '' })).toEqualTypeOf<{
+      name: string
+      component: Component
+      props: { extra: string }
+    }>()
+  })
+
+  it('should type the no-op plugin the same as the plugin', () => {
+    const [Panel] = createVuePanel(CoreClass)
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Panel)
+
+    expectTypeOf(NoOpPlugin).toEqualTypeOf<typeof Plugin>()
+  })
+
+  it('should return plugins that `@tanstack/vue-devtools` accepts', () => {
+    const [Panel] = createVuePanel(CoreClass)
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Panel)
+    const dev = Math.random() > 0.5
+
+    expectTypeOf(Plugin({ extra: '' })).toExtend<TanStackDevtoolsVuePlugin>()
+    expectTypeOf(
+      NoOpPlugin({ extra: '' }),
+    ).toExtend<TanStackDevtoolsVuePlugin>()
+    expectTypeOf(
+      (dev ? Plugin : NoOpPlugin)({ extra: '' }),
+    ).toExtend<TanStackDevtoolsVuePlugin>()
   })
 })
