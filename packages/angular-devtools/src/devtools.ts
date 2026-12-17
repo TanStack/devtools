@@ -38,8 +38,8 @@ interface RenderedEntry {
   // The plugin's `name` or `render` the entry was created from.
   source: unknown
   ref?: ComponentRef<any>
-  // Whether a lazy render resolved to no component, so the next render of
-  // the pane calls it again.
+  // Whether a lazy render failed or resolved to no component, so the next
+  // render of the pane calls it again.
   empty?: boolean
 }
 
@@ -204,7 +204,8 @@ export class TanStackDevtools {
 
         // The core renders the pane again whenever its props change, for
         // example the theme: update the existing component instead of creating
-        // another. A lazy render that resolved to nothing is tried again.
+        // another. A lazy render that failed or resolved to nothing is tried
+        // again.
         if (
           pane?.element === e &&
           !pane.empty &&
@@ -261,7 +262,17 @@ export class TanStackDevtools {
     entry: RenderedEntry,
     signalInputs: Signal<TanStackDevtoolsAngularPluginInputProps>,
   ) {
-    const result = await renderFn()
+    let result: Awaited<ReturnType<typeof renderFn>>
+    try {
+      result = await renderFn()
+    } catch (error) {
+      entry.empty = true
+      console.error(
+        `[@tanstack-devtools/angular] Failed to render the pane in "${containerId}"`,
+        error,
+      )
+      return
+    }
     if (!result) {
       entry.empty = true
       return

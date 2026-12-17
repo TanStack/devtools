@@ -638,6 +638,38 @@ describe('TanStackDevtools', () => {
     expect(onThrowingProbeCreate).toHaveBeenCalledTimes(1)
   })
 
+  it('should call an async render function again when it rejected', async () => {
+    let calls = 0
+    // An arrow function, which has no prototype, so it isn't a component class.
+    const render = () => {
+      calls++
+      return calls === 1
+        ? Promise.reject(new Error('chunk failed to load'))
+        : Promise.resolve(PaneProbe)
+    }
+    await renderDevtools([{ id: 'probe', name: 'Probe', render }])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining('Failed to render the pane'),
+      expect.objectContaining({ message: 'chunk failed to load' }),
+    )
+    consoleError.mockRestore()
+    expect(target.querySelector('[data-testid="probe"]')).toBeNull()
+
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(calls).toBe(2)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
   it('should call an async render function again when it resolved to nothing', async () => {
     let component: typeof PaneProbe | null = null
     let calls = 0
