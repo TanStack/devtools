@@ -15,6 +15,7 @@ import {
   reflectComponentType,
   runInInjectionContext,
   signal,
+  untracked,
 } from '@angular/core'
 import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import type { ComponentRef, Signal, Type, WritableSignal } from '@angular/core'
@@ -296,17 +297,18 @@ export class TanStackDevtools {
       )
     }
 
-    effect(
-      () => {
-        const latestInputs = inputs()
-        for (const input of mirror.inputs) {
-          if (input.propName in latestInputs) {
-            componentRef.setInput(input.propName, latestInputs[input.propName])
-          }
+    const setInputs = (latestInputs: Record<string, unknown>) => {
+      for (const input of mirror.inputs) {
+        if (input.propName in latestInputs) {
+          componentRef.setInput(input.propName, latestInputs[input.propName])
         }
-      },
-      { injector: componentRef.injector },
-    )
+      }
+    }
+
+    // The effect first runs after `detectChanges` below, so set the inputs now:
+    // otherwise `ngOnInit` and the first render would see them as `undefined`.
+    setInputs(untracked(inputs))
+    effect(() => setInputs(inputs()), { injector: componentRef.injector })
 
     this.#appRef.attachView(componentRef.hostView)
     componentRef.changeDetectorRef.detectChanges()
