@@ -32,6 +32,17 @@ class Probe {
   }
 }
 
+const onPaneDestroy = vi.fn<() => void>()
+
+@Component({
+  template: '<span data-testid="probe">{{ state }}</span>',
+})
+class PaneProbe extends Probe {
+  ngOnDestroy() {
+    onPaneDestroy()
+  }
+}
+
 const onTitleDestroy = vi.fn<() => void>()
 
 @Component({
@@ -78,6 +89,7 @@ describe('TanStackDevtools', () => {
   beforeEach(() => {
     plugins = []
     onTitleDestroy.mockClear()
+    onPaneDestroy.mockClear()
     vi.spyOn(TanStackDevtoolsCore.prototype, 'setConfig').mockImplementation(
       (init) => {
         plugins = init.plugins ?? []
@@ -129,6 +141,138 @@ describe('TanStackDevtools', () => {
       devtoolsOpen: true,
       label: 'custom',
     })
+  })
+
+  it('should update the plugin component in place when the plugin is rendered again into the same container', async () => {
+    await renderDevtools([{ id: 'probe', name: 'Probe', render: PaneProbe }])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    const probe = target.querySelector('[data-testid="probe"]')
+
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).not.toHaveBeenCalled()
+    expect(target.querySelector('[data-testid="probe"]')).toBe(probe)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    plugins[0]!.destroy!('probe')
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should update the plugin component in place when an async render function is rendered again into the same container', async () => {
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => Promise.resolve({ default: PaneProbe }),
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+    const probe = target.querySelector('[data-testid="probe"]')
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: false })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).not.toHaveBeenCalled()
+    expect(target.querySelector('[data-testid="probe"]')).toBe(probe)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: false,
+    })
+
+    plugins[0]!.destroy!('probe')
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should mount a functional component once and pass it the latest inputs when it is rendered again into the same container', async () => {
+    const mount = vi.fn<(theme: unknown) => void>()
+    const unmount = vi.fn<() => void>()
+    let readInputs: () => Record<string, unknown> = () => ({})
+
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => (inputs) => {
+          readInputs = inputs
+          mount(inputs().theme)
+          return unmount
+        },
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(mount).toHaveBeenCalledTimes(1)
+    expect(readInputs()).toStrictEqual({ theme: 'light', devtoolsOpen: true })
+
+    plugins[0]!.destroy!('probe')
+
+    expect(unmount).toHaveBeenCalledTimes(1)
+  })
+
+  it('should destroy the previous plugin component when the plugin is rendered into a new container with the same id', async () => {
+    await renderDevtools([{ id: 'probe', name: 'Probe', render: PaneProbe }])
+
+    const firstTarget = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(firstTarget, { theme: 'dark', devtoolsOpen: true })
+    firstTarget.remove()
+
+    expect(onPaneDestroy).not.toHaveBeenCalled()
+
+    const secondTarget = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(secondTarget, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+    expect(readProbe(secondTarget)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should not mount an async render function into a container that was replaced while it was pending', async () => {
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => Promise.resolve(PaneProbe),
+      },
+    ])
+
+    const firstTarget = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(firstTarget, { theme: 'dark', devtoolsOpen: true })
+    firstTarget.remove()
+    const secondTarget = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(secondTarget, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(firstTarget.querySelector('[data-testid="probe"]')).toBeNull()
+    expect(readProbe(secondTarget)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    plugins[0]!.destroy!('probe')
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
   })
 
   it('should spread the core plugin props into the title component', async () => {
