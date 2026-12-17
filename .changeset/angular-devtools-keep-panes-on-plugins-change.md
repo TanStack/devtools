@@ -1,0 +1,5 @@
+---
+'@tanstack/angular-devtools': patch
+---
+
+Keep plugin panes and titles mounted when the `plugins`, `config` or `eventBusConfig` input changes. They were destroyed, which also removed their containers from the devtools, so the panes went blank while the components rendered into them again were leaked. Components of plugins that stay are now updated in place, including new `inputs`.

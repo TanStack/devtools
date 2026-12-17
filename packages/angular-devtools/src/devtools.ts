@@ -58,6 +58,7 @@ export class TanStackDevtools {
     {
       element: HTMLElement
       props: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
+      inputs: WritableSignal<TanStackDevtoolsAngularPluginInputs | undefined>
     }
   >()
   // Pane components by container id, so a re-render updates them in place.
@@ -66,6 +67,7 @@ export class TanStackDevtools {
     {
       element: HTMLElement
       props: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
+      inputs: WritableSignal<TanStackDevtoolsAngularPluginInputs | undefined>
     }
   >()
   // The id each container had when it was first rendered into. A plugin can
@@ -105,8 +107,11 @@ export class TanStackDevtools {
       const config = this.config()
       const eventBusConfig = this.eventBusConfig()
 
-      this.#destroyAllComponents()
-
+      // Don't destroy the plugin components here: each one's host element is
+      // the core's container, and destroying a component removes its host from
+      // the document. The core keeps the containers of plugins that stay and
+      // renders into them again, which updates the components in place, and it
+      // calls `destroy` and `destroyTitle` for the plugins that are gone.
       devtools.setConfig({
         // Always pass the function-valued keys, so removing one from `config`
         // clears it in the core instead of keeping the previous value.
@@ -154,6 +159,7 @@ export class TanStackDevtools {
               // update the existing component instead of creating another.
               if (title?.element === e) {
                 title.props.set(props)
+                title.inputs.set(plugin.inputs)
                 return
               }
 
@@ -161,11 +167,16 @@ export class TanStackDevtools {
               if (title) this.#destroyComponentsInContainer(title.element)
               const signalProps =
                 signal<TanStackDevtoolsAngularPluginInputProps>(props)
-              this.#titles.set(containerId, { element: e, props: signalProps })
+              const signalPluginInputs = signal(plugin.inputs)
+              this.#titles.set(containerId, {
+                element: e,
+                props: signalProps,
+                inputs: signalPluginInputs,
+              })
               this.renderComponent(
                 plugin.name as Type<any>,
                 e,
-                mergeInputs(signalProps, plugin.inputs),
+                mergeInputs(signalProps, signalPluginInputs),
               )
             },
       destroyTitle: (heading) => {
@@ -188,6 +199,7 @@ export class TanStackDevtools {
         // another.
         if (pane?.element === e) {
           pane.props.set(props)
+          pane.inputs.set(plugin.inputs)
           return
         }
 
@@ -195,8 +207,13 @@ export class TanStackDevtools {
         if (pane) this.#destroyComponentsInContainer(pane.element)
         const signalProps =
           signal<TanStackDevtoolsAngularPluginInputProps>(props)
-        this.#panes.set(containerId, { element: e, props: signalProps })
-        const signalInputs = mergeInputs(signalProps, plugin.inputs)
+        const signalPluginInputs = signal(plugin.inputs)
+        this.#panes.set(containerId, {
+          element: e,
+          props: signalProps,
+          inputs: signalPluginInputs,
+        })
+        const signalInputs = mergeInputs(signalProps, signalPluginInputs)
 
         runInInjectionContext(this.#viewInjector, () => {
           if (isClassConstructor<unknown>(plugin.render)) {
@@ -343,16 +360,20 @@ export class TanStackDevtools {
   }
 }
 
-// Merges the user inputs over the core props. `inputs` may be a function, so
-// read it inside `computed`: signals it reads update the component's inputs.
+// Merges the user inputs over the core props. `inputs` is a signal, so a new
+// plugin passed for the same container updates them, and its value may be a
+// function: read it inside `computed`, so signals it reads update the inputs.
 function mergeInputs<T extends object>(
   props: Signal<T>,
-  inputs: TanStackDevtoolsAngularPluginInputs | undefined,
+  inputs: Signal<TanStackDevtoolsAngularPluginInputs | undefined>,
 ): Signal<T> {
-  return computed(() => ({
-    ...props(),
-    ...(typeof inputs === 'function' ? inputs() : inputs),
-  }))
+  return computed(() => {
+    const userInputs = inputs()
+    return {
+      ...props(),
+      ...(typeof userInputs === 'function' ? userInputs() : userInputs),
+    }
+  })
 }
 
 function isClassConstructor<T>(
