@@ -32,6 +32,19 @@ class Probe {
   }
 }
 
+const onInitProbeInit = vi.fn<(theme: unknown) => void>()
+
+@Component({
+  template: '<span data-testid="probe">{{ theme }}</span>',
+})
+class InitProbe {
+  @Input() theme: unknown
+
+  ngOnInit() {
+    onInitProbeInit(this.theme)
+  }
+}
+
 const onPaneDestroy = vi.fn<() => void>()
 
 @Component({
@@ -133,6 +146,18 @@ describe('TanStackDevtools', () => {
       theme: 'dark',
       devtoolsOpen: true,
     })
+  })
+
+  it('should set the inputs before the plugin component is initialized', async () => {
+    onInitProbeInit.mockClear()
+    await renderDevtools([{ id: 'probe', name: 'Probe', render: InitProbe }])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    expect(onInitProbeInit).toHaveBeenCalledTimes(1)
+    expect(onInitProbeInit).toHaveBeenCalledWith('dark')
   })
 
   it('should let user inputs override the core plugin props', async () => {
