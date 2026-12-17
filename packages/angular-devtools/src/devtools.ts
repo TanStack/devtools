@@ -35,6 +35,8 @@ interface RenderedEntry {
   element: HTMLElement
   props: WritableSignal<TanStackDevtoolsAngularPluginInputProps>
   inputs: WritableSignal<TanStackDevtoolsAngularPluginInputs | undefined>
+  // The plugin's `name` or `render` the entry was created from.
+  source: unknown
   ref?: ComponentRef<any>
 }
 
@@ -151,18 +153,23 @@ export class TanStackDevtools {
 
               // The core renders the title again whenever its props change:
               // update the existing component instead of creating another.
-              if (title?.element === e) {
+              if (
+                title?.element === e &&
+                !isOtherComponent(title.source, plugin.name)
+              ) {
                 title.props.set(props)
                 title.inputs.set(plugin.inputs)
                 return
               }
 
-              // The container was recreated, so replace the previous title.
-              if (title) this.#destroyEntry(title)
+              // The container was recreated, or the plugin now renders another
+              // component, so replace the previous title.
+              if (title) this.#replaceEntry(title, e)
               const entry: RenderedEntry = {
                 element: e,
                 props: signal<TanStackDevtoolsAngularPluginInputProps>(props),
                 inputs: signal(plugin.inputs),
+                source: plugin.name,
               }
               this.#titles.set(containerId, entry)
               entry.ref = this.renderComponent(
@@ -190,18 +197,23 @@ export class TanStackDevtools {
         // The core renders the pane again whenever its props change, for
         // example the theme: update the existing component instead of creating
         // another.
-        if (pane?.element === e) {
+        if (
+          pane?.element === e &&
+          !isOtherComponent(pane.source, plugin.render)
+        ) {
           pane.props.set(props)
           pane.inputs.set(plugin.inputs)
           return
         }
 
-        // The container was recreated, so replace the previous pane.
-        if (pane) this.#destroyEntry(pane)
+        // The container was recreated, or the plugin now renders another
+        // component, so replace the previous pane.
+        if (pane) this.#replaceEntry(pane, e)
         const entry: RenderedEntry = {
           element: e,
           props: signal<TanStackDevtoolsAngularPluginInputProps>(props),
           inputs: signal(plugin.inputs),
+          source: plugin.render,
         }
         this.#panes.set(containerId, entry)
         const signalInputs = mergeInputs(entry.props, entry.inputs)
@@ -337,6 +349,22 @@ export class TanStackDevtools {
     entry.ref.destroy()
   }
 
+  // Destroys the component of an entry before another renders into
+  // `container`. Destroying a component removes its host element from the
+  // document: when the host is `container` itself, put it back where it was.
+  #replaceEntry(entry: RenderedEntry, container: HTMLElement) {
+    const parent = container.parentNode
+    const next = container.nextSibling
+    this.#destroyEntry(entry)
+    if (
+      entry.element === container &&
+      parent &&
+      container.parentNode !== parent
+    ) {
+      parent.insertBefore(container, next)
+    }
+  }
+
   #destroyAllComponents() {
     for (const entry of this.#titles.values()) this.#destroyEntry(entry)
     for (const entry of this.#panes.values()) this.#destroyEntry(entry)
@@ -359,6 +387,17 @@ function mergeInputs<T extends object>(
       ...(typeof userInputs === 'function' ? userInputs() : userInputs),
     }
   })
+}
+
+// Whether a new `name` or `render` of a plugin renders another component than
+// the entry was created from. A function that loads the component can be a new
+// function each time `plugins` changes, so only a change of component class
+// counts.
+function isOtherComponent(previous: unknown, next: unknown) {
+  return (
+    previous !== next &&
+    (isClassConstructor(previous) || isClassConstructor(next))
+  )
 }
 
 function isClassConstructor<T>(

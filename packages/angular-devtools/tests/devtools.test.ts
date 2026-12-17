@@ -529,6 +529,30 @@ describe('TanStackDevtools', () => {
     expect(onPaneDestroy).toHaveBeenCalledTimes(1)
   })
 
+  it('should replace the plugin component in its container when the `plugins` input changes its `render` component', async () => {
+    await renderDevtools([{ id: 'probe', name: 'Probe', render: PaneProbe }])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    const previous = target.querySelector('[data-testid="probe"]')
+
+    await setPlugins([
+      { id: 'probe', name: 'Probe', render: Probe, inputs: { label: 'b' } },
+    ])
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+    expect(target.isConnected).toBe(true)
+    expect(target.querySelectorAll('[data-testid="probe"]')).toHaveLength(1)
+    expect(target.querySelector('[data-testid="probe"]')).not.toBe(previous)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+      label: 'b',
+    })
+  })
+
   it('should pass the new inputs to the plugin component when the `plugins` input changes them', async () => {
     await renderDevtools([
       { id: 'probe', name: 'Probe', render: PaneProbe, inputs: { label: 'a' } },
@@ -792,6 +816,29 @@ describe('TanStackDevtools', () => {
     expect(onTitleDestroy).not.toHaveBeenCalled()
     expect(target.isConnected).toBe(true)
     expect(target.querySelector('[data-testid="probe"]')).toBe(probe)
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should replace the title component in its heading when the `plugins` input changes its `name` component', async () => {
+    await renderDevtools([{ id: 'probe', name: TitleProbe, render: Probe }])
+
+    const target = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const nameOf = () =>
+      plugins[0]!.name as Exclude<TanStackDevtoolsPlugin['name'], string>
+    nameOf()(target, { theme: 'dark', devtoolsOpen: true })
+    const previous = target.querySelector('[data-testid="probe"]')
+
+    await setPlugins([{ id: 'probe', name: Probe, render: Probe }])
+    nameOf()(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onTitleDestroy).toHaveBeenCalledTimes(1)
+    expect(target.isConnected).toBe(true)
+    expect(target.querySelectorAll('[data-testid="probe"]')).toHaveLength(1)
+    expect(target.querySelector('[data-testid="probe"]')).not.toBe(previous)
     expect(readProbe(target)).toStrictEqual({
       theme: 'light',
       devtoolsOpen: true,
