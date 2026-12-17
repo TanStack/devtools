@@ -15,7 +15,6 @@ import {
   reflectComponentType,
   runInInjectionContext,
   signal,
-  untracked,
 } from '@angular/core'
 import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import type { ComponentRef, Signal, Type, WritableSignal } from '@angular/core'
@@ -51,7 +50,7 @@ export class TanStackDevtools {
     input<TanStackDevtoolsAngularInit['eventBusConfig']>()
 
   readonly devtools = signal<TanStackDevtoolsCore | null>(null)
-  #componentRefs = signal<Array<ComponentRef<any>>>([])
+  #componentRefs: Array<ComponentRef<any>> = []
   // Title components by container id, so a re-render updates them in place.
   #titles = new Map<
     string,
@@ -296,30 +295,27 @@ export class TanStackDevtools {
 
     this.#appRef.attachView(componentRef.hostView)
     componentRef.changeDetectorRef.detectChanges()
-    this.#componentRefs.update((refs) => [...refs, componentRef])
+    this.#componentRefs.push(componentRef)
   }
 
   #destroyComponentsInContainer(containerId: string) {
-    this.#componentRefs.update((refs) =>
-      refs.filter((ref) => {
-        const el = ref.location.nativeElement as HTMLElement
-        if (el.id === containerId) {
-          ref.destroy()
-          this.#appRef.detachView(ref.hostView)
-          return false
-        }
-        return true
-      }),
-    )
+    this.#componentRefs = this.#componentRefs.filter((ref) => {
+      const el = ref.location.nativeElement as HTMLElement
+      if (el.id === containerId) {
+        ref.destroy()
+        this.#appRef.detachView(ref.hostView)
+        return false
+      }
+      return true
+    })
   }
 
   #destroyAllComponents() {
-    const refs = untracked(this.#componentRefs)
-    for (const ref of refs) {
+    for (const ref of this.#componentRefs) {
       this.#appRef.detachView(ref.hostView)
       ref.destroy()
     }
-    this.#componentRefs.set([])
+    this.#componentRefs = []
     this.#titles.clear()
     this.#panes.clear()
   }
