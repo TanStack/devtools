@@ -38,8 +38,9 @@ interface RenderedEntry {
   // The plugin's `name` or `render` the entry was created from.
   source: unknown
   ref?: ComponentRef<any>
-  // Whether an async render is still pending.
-  loading?: boolean
+  // Whether a lazy render resolved to no component, so the next render of
+  // the pane calls it again.
+  empty?: boolean
 }
 
 @Component({
@@ -206,7 +207,7 @@ export class TanStackDevtools {
         // another. A lazy render that resolved to nothing is tried again.
         if (
           pane?.element === e &&
-          (pane.ref || pane.loading) &&
+          !pane.empty &&
           !isOtherComponent(pane.source, plugin.render)
         ) {
           pane.props.set(props)
@@ -260,14 +261,11 @@ export class TanStackDevtools {
     entry: RenderedEntry,
     signalInputs: Signal<TanStackDevtoolsAngularPluginInputProps>,
   ) {
-    entry.loading = true
-    let result: Awaited<ReturnType<typeof renderFn>>
-    try {
-      result = await renderFn()
-    } finally {
-      entry.loading = false
+    const result = await renderFn()
+    if (!result) {
+      entry.empty = true
+      return
     }
-    if (!result) return
 
     // While an async render was pending the pane may have been destroyed or
     // rendered into a new container: don't mount into the stale one.
@@ -275,7 +273,10 @@ export class TanStackDevtools {
 
     if (isClassConstructor(result) || 'default' in result) {
       const instance = 'default' in result ? result.default : result
-      if (!instance) return
+      if (!instance) {
+        entry.empty = true
+        return
+      }
       const componentRef = createComponent(instance, {
         environmentInjector: this.#injector,
         hostElement: container,

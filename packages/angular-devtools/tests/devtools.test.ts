@@ -60,6 +60,19 @@ class RequiredProbe {
   }
 }
 
+const onThrowingProbeCreate = vi.fn<() => void>()
+
+@Component({ template: '' })
+class ThrowingProbe {
+  constructor() {
+    onThrowingProbeCreate()
+  }
+
+  ngOnInit() {
+    throw new Error('ThrowingProbe failed')
+  }
+}
+
 const onPaneDestroy = vi.fn<() => void>()
 
 @Component({
@@ -607,6 +620,22 @@ describe('TanStackDevtools', () => {
     expect(onPaneDestroy).toHaveBeenCalledTimes(1)
     expect(target.isConnected).toBe(true)
     expect(target.querySelector('[data-testid="probe"]')).toBeNull()
+  })
+
+  it('should not mount a plugin component again after its first render threw', async () => {
+    onThrowingProbeCreate.mockClear()
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: ThrowingProbe },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    expect(() =>
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true }),
+    ).toThrow('ThrowingProbe failed')
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onThrowingProbeCreate).toHaveBeenCalledTimes(1)
   })
 
   it('should call an async render function again when it resolved to nothing', async () => {
