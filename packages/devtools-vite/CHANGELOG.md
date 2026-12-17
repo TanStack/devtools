@@ -1,5 +1,12 @@
 # @tanstack/devtools-event-client
 
+## 0.8.9
+
+### Patch Changes
+
+- Updated dependencies [[`5df91db`](https://github.com/TanStack/devtools/commit/5df91dbf4e200b36d7efe31346b7dbdd72cc98f2)]:
+  - @tanstack/devtools-bundler-core@0.1.6
+
 ## 0.8.8
 
 ### Patch Changes

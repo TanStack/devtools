@@ -1,5 +1,13 @@
 # @tanstack/devtools-utils
 
+## 0.9.1
+
+### Patch Changes
+
+- [#662](https://github.com/TanStack/devtools/pull/662) [`d7702f0`](https://github.com/TanStack/devtools/commit/d7702f02a1d015b53caf7bd6bfef760b2085d08e) - Type the no-op plugin returned by `createSveltePlugin` the same as the real plugin, with `component: Component<TComponentProps>`, so entries that switch between them in development and production keep a single type.
+
+- [#663](https://github.com/TanStack/devtools/pull/663) [`40bc912`](https://github.com/TanStack/devtools/commit/40bc9126399c4623c1597667d36b057f7c3d4430) - Type the no-op plugin returned by `createVuePlugin` the same as the real plugin, so entries that switch between them keep a single type that `@tanstack/vue-devtools` accepts. The no-op plugin now renders a component that renders nothing instead of `Fragment`, which is not a Vue `Component`, and the `component` of both plugins is now typed as `Component` instead of the given component type.
+
 ## 0.9.0
 
 ### Minor Changes
