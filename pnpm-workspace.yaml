@@ -10,7 +10,6 @@ trustPolicyExcludePrune: true
 trustPolicyExclude:
   - 'chokidar@4.0.3' # transitive dependency of svelte-check; latest v4 with v5 available
   - 'undici-types@6.21.0' # transitive dependency of @types/node 22; types only (same exclusion as TanStack/ai)
-  - 'semver@5.7.2 || 6.3.1' # transitive dependencies of Babel, already in the lockfile
   - 'rxjs@7.8.2' # already in the lockfile; an earlier-published 8.0 alpha had provenance
 
 packages:
