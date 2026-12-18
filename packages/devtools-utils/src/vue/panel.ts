@@ -12,9 +12,6 @@ export function createVuePanel<
   },
 >(CoreClass: new (props: TComponentProps) => TCoreDevtoolsClass) {
   const props = {
-    props: {
-      type: Object as () => DevtoolsPanelProps,
-    },
     devtoolsProps: {
       type: Object as () => TComponentProps,
     },
@@ -29,10 +26,11 @@ export function createVuePanel<
       let devtools: TCoreDevtoolsClass | null = null
 
       onMounted(() => {
-        const instance = new CoreClass(config.devtoolsProps as TComponentProps)
+        const devtoolsProps = config.devtoolsProps as TComponentProps
+        const instance = new CoreClass(devtoolsProps)
 
         if (devToolRef.value) {
-          instance.mount(devToolRef.value, config.props)
+          instance.mount(devToolRef.value, devtoolsProps)
           devtools = instance
         }
       })
@@ -61,13 +59,7 @@ export function createVuePanel<
   })
 
   return [Panel, NoOpPanel] as unknown as [
-    DefineComponent<{
-      theme?: DevtoolsPanelProps['theme']
-      devtoolsProps: TComponentProps
-    }>,
-    DefineComponent<{
-      theme?: DevtoolsPanelProps['theme']
-      devtoolsProps: TComponentProps
-    }>,
+    DefineComponent<{ devtoolsProps: TComponentProps }>,
+    DefineComponent<{ devtoolsProps: TComponentProps }>,
   ]
 }

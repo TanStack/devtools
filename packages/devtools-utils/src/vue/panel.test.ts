@@ -4,6 +4,31 @@ import { createVuePanel } from './panel'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 
 describe('createVuePanel', () => {
+  it('mounts the core devtools with the devtools props', () => {
+    const mount =
+      vi.fn<(el: HTMLElement, props?: TanStackDevtoolsPluginProps) => void>()
+    const [Panel] = createVuePanel(
+      class {
+        mount = mount
+        unmount() {}
+      },
+    )
+    const host = document.createElement('div')
+    const devtoolsProps = { theme: 'dark' as const, devtoolsOpen: true }
+
+    const app = createApp({
+      render: () => h(Panel, { devtoolsProps }),
+    })
+    app.mount(host)
+
+    expect(mount).toHaveBeenCalledWith(
+      expect.any(HTMLDivElement),
+      devtoolsProps,
+    )
+
+    app.unmount()
+  })
+
   it('unmounts the core devtools when the panel unmounts', () => {
     const mount =
       vi.fn<(el: HTMLElement, props?: TanStackDevtoolsPluginProps) => void>()
