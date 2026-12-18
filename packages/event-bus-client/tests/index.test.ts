@@ -305,6 +305,20 @@ describe('EventClient', () => {
         }),
       )
     })
+
+    it('should stop dispatching to the internal event target after cleanup', () => {
+      const client = new EventClient({
+        debug: false,
+        pluginId: 'test-internal-cleanup',
+      })
+      const internalEventHandler = vi.fn<(event: unknown) => void>()
+      const cleanup = client.on('event', internalEventHandler, {
+        withEventTarget: true,
+      })
+      cleanup()
+      client.emit('event', { foo: 'bar' })
+      expect(internalEventHandler).not.toHaveBeenCalled()
+    })
   })
 
   describe('connecting behavior', () => {
