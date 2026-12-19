@@ -18,6 +18,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
   #connecting = false
   #failedToConnect = false
   #internalEventTarget: EventTarget | null = null
+  #fallbackEventTarget: EventTarget | null = null
 
   #onConnected = () => {
     this.debugLog('Connected to event bus')
@@ -130,14 +131,14 @@ export class EventClient<TEventMap extends Record<string, any>> {
       return window
     }
     // Protect against non-web environments like react-native
+    // Cache the fallback so listeners, dispatches and removals share one target
     const eventTarget =
-      typeof EventTarget !== 'undefined' ? new EventTarget() : undefined
+      typeof EventTarget !== 'undefined'
+        ? (this.#fallbackEventTarget ??= new EventTarget())
+        : undefined
 
     // For non-web environments like react-native
-    if (
-      typeof eventTarget === 'undefined' ||
-      typeof eventTarget.addEventListener === 'undefined'
-    ) {
+    if (!eventTarget || typeof eventTarget.addEventListener === 'undefined') {
       this.debugLog(
         'No event mechanism available, running in non-web environment',
       )
