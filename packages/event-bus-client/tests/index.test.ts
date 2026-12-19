@@ -105,6 +105,38 @@ describe('EventClient', () => {
         expect.any(Function),
       )
     })
+
+    it('should re-use the same fallback EventTarget for emitting/listening/removing of events when neither the global target nor window is available', () => {
+      globalThis.__TANSTACK_EVENT_TARGET__ = null
+      vi.stubGlobal('window', undefined)
+      const listenSpy = vi.spyOn(EventTarget.prototype, 'addEventListener')
+      const emitSpy = vi.spyOn(EventTarget.prototype, 'dispatchEvent')
+      const removeSpy = vi.spyOn(EventTarget.prototype, 'removeEventListener')
+      try {
+        const client = new EventClient({
+          debug: false,
+          pluginId: 'test',
+        })
+        const cb = vi.fn<(event: unknown) => void>()
+        const cleanup = client.on('event', cb)
+        const [target] = listenSpy.mock.contexts as Array<EventTarget>
+        target!.dispatchEvent(
+          new CustomEvent('test:event', { detail: { foo: 'bar' } }),
+        )
+        expect(cb).toHaveBeenCalledWith({ foo: 'bar' })
+        cleanup()
+        client.emit('event', { foo: 'bar' })
+        const targets = new Set([
+          ...listenSpy.mock.contexts,
+          ...emitSpy.mock.contexts,
+          ...removeSpy.mock.contexts,
+        ])
+        expect(targets.size).toBe(1)
+        expect(targets.has(target)).toBe(true)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
   })
 
   describe('on', () => {
