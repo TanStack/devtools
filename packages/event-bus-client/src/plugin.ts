@@ -132,10 +132,10 @@ export class EventClient<TEventMap extends Record<string, any>> {
     }
     // Protect against non-web environments like react-native
     // Cache the fallback so listeners, dispatches and removals share one target
-    if (!this.#fallbackEventTarget && typeof EventTarget !== 'undefined') {
-      this.#fallbackEventTarget = new EventTarget()
-    }
-    const eventTarget = this.#fallbackEventTarget
+    const eventTarget =
+      typeof EventTarget !== 'undefined'
+        ? (this.#fallbackEventTarget ??= new EventTarget())
+        : undefined
 
     // For non-web environments like react-native
     if (!eventTarget || typeof eventTarget.addEventListener === 'undefined') {
