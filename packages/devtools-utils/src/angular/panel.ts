@@ -1,3 +1,4 @@
+import { computed, effect, signal, untracked } from '@angular/core'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { TanStackDevtoolsAngularPluginRenderFn } from './plugin'
 
@@ -44,32 +45,56 @@ export function createAngularPanel<
       (inputs: () => TComponentProps, host: HTMLElement): (() => void) => {
         const panel = host.ownerDocument.createElement('div')
         panel.style.height = '100%'
-        let unmount: null | (() => void) = null
-
-        function mount(instance: TCoreDevtoolsClass) {
-          instance.mount(panel, inputs())
-          unmount = () => instance.unmount()
-        }
-
         host.appendChild(panel)
 
         const isConstructor = isPanelClassConstructor<
           TComponentProps,
           TCoreDevtoolsClass
         >(CoreClass)
-
-        if (isConstructor) {
-          mount(new CoreClass(inputs()))
-        } else {
-          CoreClass()
-            .then((ResolvedCoreClass) => new ResolvedCoreClass(inputs()))
-            .then(mount)
+        const ResolvedCoreClass = signal<CoreClassConstructor<
+          TanStackDevtoolsPluginProps,
+          TCoreDevtoolsClass
+        > | null>(isConstructor ? CoreClass : null)
+        if (!isConstructor) {
+          CoreClass().then((LoadedCoreClass) =>
+            ResolvedCoreClass.set(LoadedCoreClass),
+          )
         }
 
-        return () => {
-          unmount?.()
-        }
+        // The devtools host updates `inputs` in place when the core renders
+        // the pane again, for example when the theme or open state changes,
+        // and also with new props of the same values, for example when the
+        // devtools get new `plugins`: only a change of a value counts.
+        const props = computed(() => inputs(), { equal: haveSameValues })
+
+        // Like the React and Preact panels, mount a new core devtools when the
+        // props change, after unmounting the previous one. The devtools host
+        // calls this render fn in an injection context.
+        const effectRef = effect((onCleanup) => {
+          const Core = ResolvedCoreClass()
+          const currentProps = props()
+          if (!Core) return
+          untracked(() => {
+            const instance = new Core(currentProps)
+            instance.mount(panel, currentProps)
+            onCleanup(() => instance.unmount())
+          })
+        })
+
+        return () => effectRef.destroy()
       },
     () => null,
   ] as const
+}
+
+function haveSameValues(a: object, b: object) {
+  const aKeys = Object.keys(a)
+  return (
+    aKeys.length === Object.keys(b).length &&
+    aKeys.every(
+      (key) =>
+        Object.hasOwn(b, key) &&
+        Object.is(a[key as keyof typeof a], b[key as keyof typeof b]),
+    )
+  )
 }
