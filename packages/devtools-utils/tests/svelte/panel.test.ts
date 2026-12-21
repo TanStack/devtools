@@ -1,6 +1,7 @@
 import { flushSync, mount as mountComponent, unmount } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSveltePanel } from '../../src/svelte/panel'
+import PanelHost from './PanelHost.svelte'
 import type { DevtoolsPanelProps } from '../../src/svelte/panel'
 
 // Minimal stand-in for a class-based devtools core.
@@ -53,12 +54,81 @@ describe('createSveltePanel', () => {
       const mountedEl = call[0]
       expect(mountedEl).toBeInstanceOf(HTMLElement)
       expect(mountedEl.parentElement).toBe(document.body)
-      expect(call[1]).toBe(props)
+      expect(call[1]).toStrictEqual(props)
 
       unmount(component)
 
       expect(coreUnmount).toHaveBeenCalledTimes(1)
       expect(mountedEl.parentElement).toBeNull()
+    })
+
+    it('should remount the core with the new props when they change', () => {
+      const { Core, construct, coreMount, coreUnmount } = makeCoreClass()
+      const [Panel] = createSveltePanel(Core as any)
+
+      const host = mountComponent(PanelHost, {
+        target: document.body,
+        props: {
+          component: Panel,
+          componentProps: { theme: 'dark', devtoolsOpen: true },
+        },
+      })
+      flushSync()
+
+      expect(construct).toHaveBeenCalledTimes(1)
+      expect(coreMount).toHaveBeenCalledTimes(1)
+      expect(coreMount.mock.calls[0]![1]).toStrictEqual({
+        theme: 'dark',
+        devtoolsOpen: true,
+      })
+
+      flushSync(() => host.update({ theme: 'light', devtoolsOpen: false }))
+
+      expect(coreUnmount).toHaveBeenCalledTimes(1)
+      expect(construct).toHaveBeenCalledTimes(2)
+      expect(coreMount).toHaveBeenCalledTimes(2)
+      expect(coreMount.mock.calls[1]![1]).toStrictEqual({
+        theme: 'light',
+        devtoolsOpen: false,
+      })
+      expect(coreMount.mock.calls[1]![0]).toBe(coreMount.mock.calls[0]![0])
+      // The first instance is torn down before a new one is mounted.
+      expect(coreUnmount.mock.contexts[0]).toBe(coreMount.mock.contexts[0])
+      expect(coreMount.mock.contexts[1]).not.toBe(coreMount.mock.contexts[0])
+      expect(coreUnmount.mock.invocationCallOrder[0]).toBeLessThan(
+        coreMount.mock.invocationCallOrder[1]!,
+      )
+
+      unmount(host)
+
+      expect(coreUnmount).toHaveBeenCalledTimes(2)
+    })
+
+    it('should keep the core mounted when the props change identity but not value', () => {
+      const { Core, construct, coreMount, coreUnmount } = makeCoreClass()
+      const [Panel] = createSveltePanel(Core as any)
+      const onSelect = () => {}
+
+      const host = mountComponent(PanelHost, {
+        target: document.body,
+        props: {
+          component: Panel,
+          componentProps: { theme: 'dark', devtoolsOpen: true, onSelect },
+        },
+      })
+      flushSync()
+
+      flushSync(() =>
+        host.update({ theme: 'dark', devtoolsOpen: true, onSelect }),
+      )
+
+      expect(construct).toHaveBeenCalledTimes(1)
+      expect(coreMount).toHaveBeenCalledTimes(1)
+      expect(coreUnmount).not.toHaveBeenCalled()
+
+      unmount(host)
+
+      expect(coreUnmount).toHaveBeenCalledTimes(1)
     })
   })
 
