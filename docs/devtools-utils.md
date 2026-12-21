@@ -368,7 +368,7 @@ Both accept an optional `inputs` object that gets forwarded to the component via
 
 ### createAngularPanel
 
-For class-based devtools cores, Angular provides `createAngularPanel`. It creates a standalone Angular component that handles mounting and unmounting the core class:
+For class-based devtools cores, Angular provides `createAngularPanel`. It returns render functions for the Angular devtools that handle mounting and unmounting the core class:
 
 ```ts
 import { createAngularPanel } from '@tanstack/devtools-utils/angular'
@@ -376,7 +376,7 @@ import { createAngularPanel } from '@tanstack/devtools-utils/angular'
 const [MyPanel, NoOpPanel] = createAngularPanel(MyDevtoolsCore)
 ```
 
-The panel component accepts `theme` and `devtoolsProps` as signal inputs. It mounts the core instance into a `div` element using `afterNextRender` and calls `unmount()` via `DestroyRef.onDestroy`.
+The panel mounts the core instance into a `div` element with the plugin props, and calls `unmount()` when the devtools remove the panel. A lazily imported core class is mounted once it resolves. When a prop value such as `theme` or `devtoolsOpen` changes, the panel calls the core's `update(props)` (which cores built with `constructCoreClass` have), so the mounted core keeps its state. A core without `update`, or one whose `update` returns `false`, is unmounted and a new one is mounted with the new props. New props with the same values do neither.
 
 ## When to Use Factories vs Manual Plugin Objects
 

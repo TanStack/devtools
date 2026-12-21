@@ -13,6 +13,7 @@ interface BaseCorePanelClass {
     props: TanStackDevtoolsPluginProps,
   ) => void
   unmount: () => void
+  update?: (props: TanStackDevtoolsPluginProps) => boolean | void
 }
 
 type CoreClassConstructor<
@@ -67,21 +68,59 @@ export function createAngularPanel<
         // devtools get new `plugins`: only a change of a value counts.
         const props = computed(() => inputs(), { equal: haveSameValues })
 
-        // Like the React and Preact panels, mount a new core devtools when the
-        // props change, after unmounting the previous one. The devtools host
-        // calls this render fn in an injection context.
-        const effectRef = effect((onCleanup) => {
+        let instance: TCoreDevtoolsClass | null = null
+        let mountedProps: TanStackDevtoolsPluginProps | null = null
+        const mountCore = (
+          Core: CoreClassConstructor<
+            TanStackDevtoolsPluginProps,
+            TCoreDevtoolsClass
+          >,
+        ) => {
+          const currentProps = untracked(props)
+          instance = new Core(currentProps)
+          instance.mount(panel, currentProps)
+          mountedProps = currentProps
+        }
+
+        // Mount the core devtools once its class is resolved, with the props
+        // the panel has then. The devtools host calls this render fn in an
+        // injection context.
+        const mountEffectRef = effect((onCleanup) => {
           const Core = ResolvedCoreClass()
-          const currentProps = props()
           if (!Core) return
-          untracked(() => {
-            const instance = new Core(currentProps)
-            instance.mount(panel, currentProps)
-            onCleanup(() => instance.unmount())
+          untracked(() => mountCore(Core))
+          onCleanup(() => {
+            instance?.unmount()
+            instance = null
+            mountedProps = null
           })
         })
 
-        return () => effectRef.destroy()
+        // Pass new props to the mounted core devtools in place, so it keeps
+        // its state. A core without `update`, or one whose `update` returns
+        // `false` (for example, when its last mount failed), is unmounted and
+        // a new one is mounted with the new props.
+        const updateEffectRef = effect(() => {
+          const currentProps = props()
+          untracked(() => {
+            const Core = ResolvedCoreClass()
+            if (!Core || !instance || currentProps === mountedProps) return
+            if (
+              typeof instance.update === 'function' &&
+              instance.update(currentProps) !== false
+            ) {
+              mountedProps = currentProps
+              return
+            }
+            instance.unmount()
+            mountCore(Core)
+          })
+        })
+
+        return () => {
+          updateEffectRef.destroy()
+          mountEffectRef.destroy()
+        }
       },
     () => null,
   ] as const

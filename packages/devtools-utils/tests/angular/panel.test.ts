@@ -13,6 +13,7 @@ describe('createAngularPanel', () => {
   const mount =
     vi.fn<(el: HTMLElement, props: TanStackDevtoolsPluginProps) => void>()
   const unmount = vi.fn<(props: TanStackDevtoolsPluginProps) => void>()
+  const update = vi.fn<(props: TanStackDevtoolsPluginProps) => boolean>()
 
   class CoreClass {
     #props: TanStackDevtoolsPluginProps
@@ -25,6 +26,14 @@ describe('createAngularPanel', () => {
     }
     unmount() {
       unmount(this.#props)
+    }
+  }
+
+  // Like the cores built with `constructCoreClass`, passes new props to the
+  // mounted panel in place.
+  class UpdatableCoreClass extends CoreClass {
+    update(props: TanStackDevtoolsPluginProps) {
+      return update(props)
     }
   }
 
@@ -54,13 +63,105 @@ describe('createAngularPanel', () => {
     constructed.mockClear()
     mount.mockClear()
     unmount.mockClear()
+    update.mockReset()
+    update.mockReturnValue(true)
   })
 
   afterEach(() => {
     appRef.destroy()
   })
 
-  it('mounts the core devtools again with the new inputs when they change', async () => {
+  it('updates the mounted core devtools in place when the inputs change', async () => {
+    const { inputs, destroy } = renderPanel(UpdatableCoreClass)
+    await appRef.whenStable()
+    expect(constructed).toHaveBeenCalledTimes(1)
+    expect(mount).toHaveBeenCalledTimes(1)
+    expect(update).not.toHaveBeenCalled()
+
+    inputs.set({ theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update).toHaveBeenLastCalledWith({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+    expect(unmount).not.toHaveBeenCalled()
+    expect(constructed).toHaveBeenCalledTimes(1)
+    expect(mount).toHaveBeenCalledTimes(1)
+
+    destroy()
+    expect(unmount).toHaveBeenCalledTimes(1)
+
+    // The panel stops following its inputs once it is destroyed.
+    inputs.set({ theme: 'dark', devtoolsOpen: false })
+    await appRef.whenStable()
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not update the core devtools when new inputs have the same values', async () => {
+    const { inputs, destroy } = renderPanel(UpdatableCoreClass)
+    await appRef.whenStable()
+
+    inputs.set({ theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+    expect(update).not.toHaveBeenCalled()
+    expect(mount).toHaveBeenCalledTimes(1)
+
+    destroy()
+  })
+
+  it('mounts a new core devtools with the new inputs when the update returns false', async () => {
+    const { inputs, destroy } = renderPanel(UpdatableCoreClass)
+    await appRef.whenStable()
+
+    update.mockReturnValueOnce(false)
+    inputs.set({ theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(unmount).toHaveBeenCalledTimes(1)
+    expect(constructed).toHaveBeenCalledTimes(2)
+    expect(constructed).toHaveBeenLastCalledWith({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+    expect(mount).toHaveBeenCalledTimes(2)
+    expect(mount).toHaveBeenLastCalledWith(expect.any(HTMLDivElement), {
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    // The new core devtools is updated in place again.
+    inputs.set({ theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(mount).toHaveBeenCalledTimes(2)
+
+    destroy()
+    expect(unmount).toHaveBeenCalledTimes(2)
+    expect(unmount).toHaveBeenLastCalledWith({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('updates a lazily loaded core devtools in place when the inputs change', async () => {
+    const { inputs, destroy } = renderPanel(() =>
+      Promise.resolve(UpdatableCoreClass),
+    )
+    await appRef.whenStable()
+    await vi.waitFor(() => expect(mount).toHaveBeenCalledTimes(1))
+
+    inputs.set({ theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(unmount).not.toHaveBeenCalled()
+    expect(mount).toHaveBeenCalledTimes(1)
+
+    destroy()
+    expect(unmount).toHaveBeenCalledTimes(1)
+  })
+
+  it('mounts a core devtools without update again with the new inputs when they change', async () => {
     const { inputs, destroy } = renderPanel(CoreClass)
     await appRef.whenStable()
     expect(mount).toHaveBeenCalledTimes(1)
@@ -99,7 +200,7 @@ describe('createAngularPanel', () => {
     expect(mount).toHaveBeenCalledTimes(2)
   })
 
-  it('does not mount the core devtools again when new inputs have the same values', async () => {
+  it('does not mount a core devtools without update again when new inputs have the same values', async () => {
     const { inputs, destroy } = renderPanel(CoreClass)
     await appRef.whenStable()
 
@@ -121,7 +222,7 @@ describe('createAngularPanel', () => {
     destroy()
   })
 
-  it('mounts a lazily loaded core devtools again with the new inputs when they change', async () => {
+  it('mounts a lazily loaded core devtools without update again with the new inputs when they change', async () => {
     const { inputs, destroy } = renderPanel(() => Promise.resolve(CoreClass))
     await appRef.whenStable()
     await vi.waitFor(() => expect(mount).toHaveBeenCalledTimes(1))
