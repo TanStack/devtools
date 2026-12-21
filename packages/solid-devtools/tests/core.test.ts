@@ -19,6 +19,8 @@ import type { TanStackDevtoolsSolidPlugin } from '../src/core'
 
 // Solid 2 splits a render effect into a tracked read and an apply step.
 const isSolid2: boolean = 'onSettled' in Solid
+const inUpdate: (fn: () => void) => void =
+  (Solid as { batch?: (fn: () => void) => void }).batch ?? ((fn) => fn())
 function renderEffect<T>(compute: () => T, apply: (value: T) => void) {
   if (isSolid2) {
     ;(Solid.createRenderEffect as any)(compute, apply)
@@ -373,11 +375,8 @@ describe('SolidDevtoolsCore', () => {
       { id: 'probe', name: 'Probe', render },
     ])
     const el = document.createElement('div')
-    // Solid 2 catches the error in the pane's boundary, Solid 1 throws it.
-    try {
-      plugin().render(el, { theme: 'dark', devtoolsOpen: true })
-      flush()
-    } catch {}
+    plugin().render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
     plugin().render(el, { theme: 'dark', devtoolsOpen: true })
     flush()
 
@@ -407,11 +406,8 @@ describe('SolidDevtoolsCore', () => {
     plugin().render(el, { theme: 'dark', devtoolsOpen: true })
     flush()
     failNext = true
-    // Where the error surfaces differs between Solid versions.
-    try {
-      plugin().render(el, { theme: 'light', devtoolsOpen: true })
-      flush()
-    } catch {}
+    plugin().render(el, { theme: 'light', devtoolsOpen: true })
+    flush()
     expect(render).toHaveBeenCalledTimes(2)
     plugin().render(el, { theme: 'light', devtoolsOpen: true })
     flush()
@@ -440,11 +436,8 @@ describe('SolidDevtoolsCore', () => {
     plugin().render(el, { theme: 'dark', devtoolsOpen: true })
     flush()
     failOn = 'light'
-    // Where the error surfaces differs between Solid versions.
-    try {
-      plugin().render(el, { theme: 'light', devtoolsOpen: true })
-      flush()
-    } catch {}
+    plugin().render(el, { theme: 'light', devtoolsOpen: true })
+    flush()
     plugin().render(el, { theme: 'light', devtoolsOpen: true })
     flush()
 
@@ -482,11 +475,8 @@ describe('SolidDevtoolsCore', () => {
     plugin().render(el, { theme: 'dark', devtoolsOpen: true })
     flush()
     failOn = 'light'
-    // Where the error surfaces differs between Solid versions.
-    try {
-      plugin().render(el, { theme: 'light', devtoolsOpen: true })
-      flush()
-    } catch {}
+    plugin().render(el, { theme: 'light', devtoolsOpen: true })
+    flush()
     plugin().render(el, { theme: 'light', devtoolsOpen: true })
     flush()
 
@@ -496,6 +486,37 @@ describe('SolidDevtoolsCore', () => {
     flush()
 
     expect(el.textContent).toBe('dark')
+
+    dispose()
+  })
+
+  it('should render the plugin pane again after an update throws inside another update', () => {
+    let failOn: string | undefined
+    const { plugin, dispose } = mountPlugins(() => [
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: (_el, props) => () => {
+          if (props.theme === failOn) {
+            failOn = undefined
+            throw new Error('update failed')
+          }
+          return props.theme
+        },
+      },
+    ])
+    const el = document.createElement('div')
+    plugin().render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
+    failOn = 'light'
+    // Solid 1 runs the update when the outer update ends, after `render`
+    // returned. Solid 2 has no `batch`.
+    inUpdate(() => plugin().render(el, { theme: 'light', devtoolsOpen: true }))
+    flush()
+    plugin().render(el, { theme: 'light', devtoolsOpen: true })
+    flush()
+
+    expect(el.textContent).toBe('light')
 
     dispose()
   })
@@ -524,11 +545,8 @@ describe('SolidDevtoolsCore', () => {
     renderName(heading, { theme: 'dark', devtoolsOpen: true })
     flush()
     failNext = true
-    // Where the error surfaces differs between Solid versions.
-    try {
-      renderName(heading, { theme: 'light', devtoolsOpen: true })
-      flush()
-    } catch {}
+    renderName(heading, { theme: 'light', devtoolsOpen: true })
+    flush()
     expect(name).toHaveBeenCalledTimes(2)
     renderName(heading, { theme: 'light', devtoolsOpen: true })
     flush()

@@ -197,26 +197,34 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
           el.replaceChildren()
           mounts.delete(el)
         })
-        // Solid 2 halts all updates, the shell's too, on an error that no
-        // boundary catches, so the content gets its own. Solid 1 throws the
-        // error to the caller instead: `render` on mount, `setProps` later.
-        const guarded = isSolid2
-          ? (Solid as any).createErrorBoundary(
-              content,
-              (error: () => unknown) => {
-                state.failed = true
-                console.error(error())
-                return undefined
-              },
-            )
-          : content
-        const resolved = children(guarded as () => any)
-        // Insert the first nodes now, before the plugin's `onMount` runs, so
-        // it finds them in the document. The effect then applies updates.
-        let current = place(el, [], Solid.untrack(resolved.toArray))
-        watch(resolved.toArray, (nodes) => {
-          current = place(el, current, nodes)
-        })
+        // An error in the content is caught here and logged, so it can't stop
+        // the devtools. Solid 2 halts all updates, the shell's too, on an error
+        // that no boundary catches. Solid 1 throws it from whatever update runs
+        // the failing computation, which may end after `setProps` returned.
+        const fail = (error: unknown) => {
+          state.failed = true
+          console.error(error)
+        }
+        const mount = () => {
+          const guarded = isSolid2
+            ? (Solid as any).createErrorBoundary(
+                content,
+                (error: () => unknown) => {
+                  fail(error())
+                  return undefined
+                },
+              )
+            : content
+          const resolved = children(guarded as () => any)
+          // Insert the first nodes now, before the plugin's `onMount` runs,
+          // so it finds them in the document. The effect then applies updates.
+          let current = place(el, [], Solid.untrack(resolved.toArray))
+          watch(resolved.toArray, (nodes) => {
+            current = place(el, current, nodes)
+          })
+        }
+        if (isSolid2) mount()
+        else (Solid as any).catchError(mount, fail)
       }),
     )
   }
@@ -232,14 +240,8 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
       last.render === Component &&
       !last.failed
     ) {
-      try {
-        // Copy the props: the shell may reuse and change the object.
-        last.setProps({ ...renderProps })
-      } catch (error) {
-        // Solid 1 throws an update error here. Rebuild on the next call.
-        last.failed = true
-        throw error
-      }
+      // Copy the props: the shell may reuse and change the object.
+      last.setProps({ ...renderProps })
       return
     }
     rendered.delete(el)
