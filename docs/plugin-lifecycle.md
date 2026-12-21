@@ -193,6 +193,8 @@ The Solid adapter uses Solid's `<Portal>` component to mount your JSX into the c
 
 Since the devtools core is itself built in Solid, this is the most native integration. Your component runs inside the same Solid reactive system as the devtools shell.
 
+When `render` or `name` is a function, it receives `{ theme, devtoolsOpen }` as reactive props. When the theme or open state changes, the adapter updates these props in place. It does not create your plugin again, so the plugin keeps its state. Read the props where Solid tracks them, such as `props.theme` in JSX or a `createMemo`. A component that destructures its props keeps the first values. A `render` function that reads a prop at its top level, for example `(el, { theme }) => …`, runs again when that prop changes. The adapter creates the plugin again only when its `render` or `name` changes, or after the pane is destroyed.
+
 ### Vue
 
 The Vue adapter uses `<Teleport>` to render your Vue component into the container:

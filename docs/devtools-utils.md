@@ -218,6 +218,8 @@ import { createSolidPanel } from '@tanstack/devtools-utils/solid'
 const [MyPanel, NoOpPanel] = createSolidPanel(MyDevtoolsCore)
 ```
 
+It passes the panel's props to `core.mount()` as they are. Under `@tanstack/solid-devtools` these props are reactive, so a core built with `constructCoreClass` follows theme and open state changes without being mounted again.
+
 ## Vue
 
 ### createVuePlugin
