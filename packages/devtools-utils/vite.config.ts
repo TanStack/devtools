@@ -15,6 +15,9 @@ const config = defineConfig({
     setupFiles: ['./tests/test-setup.ts'],
     globals: true,
     typecheck: { enabled: true },
+    // Load Solid's browser build for '@solidjs/web' as well, so it shares one
+    // copy of 'solid-js' with the tests.
+    server: { deps: { inline: [/solid-js/, /@solidjs\/web/] } },
   },
 })
 

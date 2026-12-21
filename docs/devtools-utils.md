@@ -220,6 +220,26 @@ const [MyPanel, NoOpPanel] = createSolidPanel(MyDevtoolsCore)
 
 It passes the panel's props to `core.mount()` as they are. Under `@tanstack/solid-devtools` these props are reactive, so a core built with `constructCoreClass` follows theme and open state changes without being mounted again.
 
+### constructCoreClass
+
+`constructCoreClass` builds a class-based devtools core from a lazily imported Solid component. It returns the core class and a no-op class to use in production:
+
+```ts
+import { constructCoreClass } from '@tanstack/devtools-utils/solid'
+
+const [MyDevtoolsCore, NoOpMyDevtoolsCore] = constructCoreClass(
+  () => import('./MyDevtools'),
+)
+```
+
+The core has three methods:
+
+- `mount(el, props)` loads the component and renders it into `el`.
+- `update(props)` passes new props to the rendered component without rendering it again, so the component keeps its state. If it's called while the component is still loading, the component renders with the latest props. It returns `false` when the core is not mounted, or its last mount or the component failed to load. Mount the core again to show the props.
+- `unmount()` disposes the component.
+
+The no-op class has the same methods, which do nothing.
+
 ## Vue
 
 ### createVuePlugin

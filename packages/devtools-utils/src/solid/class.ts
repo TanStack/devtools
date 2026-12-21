@@ -20,7 +20,9 @@ export function constructCoreClass(
     #isMounting = false
     #mountFailed = false
     #abortMount = false
+    #props?: TanStackDevtoolsPluginProps
     #dispose?: () => void
+    #update?: (props: TanStackDevtoolsPluginProps) => boolean
 
     constructor() {}
 
@@ -34,6 +36,7 @@ export function constructCoreClass(
       this.#isMounting = true
       this.#mountFailed = false
       this.#abortMount = false
+      this.#props = props
 
       try {
         const { __mountComponent } = await import('./class-mount-impl')
@@ -43,7 +46,10 @@ export function constructCoreClass(
           return
         }
 
-        this.#dispose = __mountComponent(el, props, importFn)
+        // `update` may have replaced the props while the module loaded.
+        const mounted = __mountComponent(el, this.#props ?? props, importFn)
+        this.#dispose = mounted.dispose
+        this.#update = mounted.update
         this.#isMounted = true
         this.#isMounting = false
       } catch (err) {
@@ -72,6 +78,22 @@ export function constructCoreClass(
       this.#dispose?.()
       this.#isMounted = false
     }
+
+    /**
+     * Passes new props to the mounted panel, which keeps its state. While the
+     * panel is still mounting, it mounts with these props instead.
+     * @returns `false` when the props were not applied: the core is not
+     * mounted, or its last mount or the panel failed to load. Mount it again
+     * to show them.
+     */
+    update(props: TanStackDevtoolsPluginProps): boolean {
+      if (this.#isMounting) {
+        this.#props = props
+        return true
+      }
+      if (!this.#isMounted) return false
+      return this.#update?.(props) ?? true
+    }
   }
 
   class NoOpDevtoolsCore extends DevtoolsCore {
@@ -83,6 +105,9 @@ export function constructCoreClass(
       _props: TanStackDevtoolsPluginProps,
     ) {}
     unmount() {}
+    update(_props: TanStackDevtoolsPluginProps): boolean {
+      return true
+    }
   }
 
   return [DevtoolsCore, NoOpDevtoolsCore] as const
