@@ -8,6 +8,7 @@ export function createVuePanel<
   TComponentProps extends DevtoolsPanelProps,
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, props?: TanStackDevtoolsPluginProps) => void
+    update?: (props: TanStackDevtoolsPluginProps) => boolean | void
     unmount: () => void
   },
 >(CoreClass: new (props: TComponentProps) => TCoreDevtoolsClass) {
@@ -39,13 +40,21 @@ export function createVuePanel<
 
       // Watch a shallow copy so a value changed in place on the same reactive
       // 'devtoolsProps' is tracked too. The host passes a new object on every
-      // render, so re-mount only when a value such as 'theme' or
-      // 'devtoolsOpen' changes. A failed mount leaves 'devtools' null, so
-      // mount again rather than skipping the change.
+      // render, so act only when a value such as 'theme' or 'devtoolsOpen'
+      // changes. Pass the new props to the mounted core in place so it keeps
+      // its state. Re-mount when the core has no 'update', 'update' returns
+      // 'false', or a failed mount left 'devtools' null.
       watch(
         () => ({ ...(config.devtoolsProps as TComponentProps | undefined) }),
         (next, prev) => {
           if (haveSameValues(prev, next)) return
+          if (
+            devtools &&
+            typeof devtools.update === 'function' &&
+            devtools.update(next as TComponentProps) !== false
+          ) {
+            return
+          }
           devtools?.unmount()
           devtools = null
           mount()
