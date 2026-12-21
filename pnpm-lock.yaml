@@ -1920,9 +1920,6 @@ importers:
 
   packages/devtools-utils:
     dependencies:
-      '@angular/core':
-        specifier: '>=19.0.0'
-        version: 21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)
       '@types/react':
         specifier: '>=17.0.0'
         version: 19.2.14
@@ -1933,6 +1930,15 @@ importers:
         specifier: '>=3.2.0'
         version: 3.5.34(typescript@5.9.3)
     devDependencies:
+      '@angular/compiler':
+        specifier: ^21.2.0
+        version: 21.2.25
+      '@angular/core':
+        specifier: ^21.2.0
+        version: 21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)
+      '@angular/platform-browser':
+        specifier: ^21.2.0
+        version: 21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))
       '@babel/core':
         specifier: ^7.28.0
         version: 7.29.17(supports-color@10.2.2)
