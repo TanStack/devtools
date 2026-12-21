@@ -24,6 +24,14 @@ describe('constructCoreClass', () => {
     expectTypeOf(DevtoolsCore).toEqualTypeOf<ClassType>()
     expectTypeOf(NoOpDevtoolsCore).toExtend<ClassType>()
   })
+
+  it('should update the props in place and tell whether they were applied', () => {
+    const [DevtoolsCore] = constructCoreClass(importFn)
+
+    expectTypeOf(new DevtoolsCore().update).toEqualTypeOf<
+      (props: TanStackDevtoolsPluginProps) => boolean
+    >()
+  })
 })
 
 describe('createSolidPanel', () => {
