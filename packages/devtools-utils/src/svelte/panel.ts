@@ -10,6 +10,7 @@ export function createSveltePanel<
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, props: TComponentProps) => void
     unmount: () => void
+    update?: (props: TComponentProps) => boolean | void
   },
 >(
   CoreClass: new () => TCoreDevtoolsClass,
