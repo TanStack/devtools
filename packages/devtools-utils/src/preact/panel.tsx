@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 
 export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
@@ -35,10 +35,16 @@ export function createPreactPanel<
     // The host often re-renders the panel with a new props object holding the
     // same values. Keep the previous object unless a value changed, so the core
     // is remounted only for real changes such as the theme or open state.
-    const [coreProps, setCoreProps] = useState(props)
-    if (coreProps !== props && !haveSameValues(coreProps, props)) {
-      setCoreProps(props)
+    // Preact has no concurrent rendering, so updating a ref during render is
+    // safe and avoids the extra render a state update would cause.
+    const coreProps = useRef(props)
+    if (
+      coreProps.current !== props &&
+      !haveSameValues(coreProps.current, props)
+    ) {
+      coreProps.current = props
     }
+    const currentProps = coreProps.current
     useEffect(() => {
       if (devtools.current) return
       devtools.current = new CoreClass()
@@ -46,7 +52,7 @@ export function createPreactPanel<
       const el = devToolRef.current
 
       if (el) {
-        devtools.current.mount(el, coreProps)
+        devtools.current.mount(el, currentProps)
       }
 
       return () => {
@@ -55,7 +61,7 @@ export function createPreactPanel<
           devtools.current = null
         }
       }
-    }, [coreProps])
+    }, [currentProps])
 
     return <div style={{ height: '100%' }} ref={devToolRef} />
   }
