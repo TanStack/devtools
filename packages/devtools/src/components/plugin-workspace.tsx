@@ -356,14 +356,26 @@ export const PluginWorkspace = (props: {
       const renderProps = { theme: theme(), devtoolsOpen: props.isOpen }
       const refs = pluginRefs()
       return activePlugins().map((pluginId) => ({
+        pluginId,
         render: pluginById(pluginId)?.render,
         ref: refs.get(pluginId),
         renderProps,
       }))
     },
     (mounts) => {
-      for (const { render, ref, renderProps } of mounts) {
-        if (render && ref) render(ref, renderProps)
+      for (const { pluginId, render, ref, renderProps } of mounts) {
+        if (!render || !ref) continue
+        // A throw that escapes this effect halts the whole shell, so one
+        // failing plugin must not stop the others. It is tried again on the
+        // next pass.
+        try {
+          render(ref, renderProps)
+        } catch (error) {
+          console.error(
+            `[TanStack Devtools] Failed to render plugin "${pluginId}"`,
+            error,
+          )
+        }
       }
     },
   )

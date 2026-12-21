@@ -116,12 +116,32 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
           const renderName = ({
             name,
             ...renderProps
-          }: ReturnType<typeof nameProps>) => {
+          }: ReturnType<typeof nameProps>): (() => void) | void => {
             if (!heading) return
             if (typeof name === 'string') {
               heading.textContent = name
-            } else {
+              return
+            }
+            // A throw that escapes this effect halts the whole shell. It is
+            // tried again when the name inputs next change.
+            try {
               name(heading, renderProps)
+            } catch (error) {
+              console.error(
+                `[TanStack Devtools] Failed to render title for plugin "${plugin.id}"`,
+                error,
+              )
+              // The heading is the strip entry's only label, so it must not be
+              // left empty.
+              if (!heading.textContent) {
+                const fallback = heading
+                fallback.textContent = plugin.id!
+                // Runs before the next attempt, so it starts from an empty
+                // heading.
+                return () => {
+                  fallback.textContent = ''
+                }
+              }
             }
           }
           // Runs after the ref is set, and again when the name inputs change.
