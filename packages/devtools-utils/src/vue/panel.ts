@@ -42,7 +42,7 @@ export function createVuePanel<
       watch(
         () => config.devtoolsProps,
         (next, prev) => {
-          if (!devtools || isShallowEqual(next, prev)) return
+          if (!devtools || (next && prev && haveSameValues(prev, next))) return
           devtools.unmount()
           devtools = null
           mount()
@@ -78,14 +78,14 @@ export function createVuePanel<
   ]
 }
 
-function isShallowEqual(a: unknown, b: unknown) {
-  if (Object.is(a, b)) return true
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
-  const aRecord = a as Record<string, unknown>
-  const bRecord = b as Record<string, unknown>
-  const aKeys = Object.keys(aRecord)
+function haveSameValues(a: object, b: object) {
+  const prev = a as Record<string, unknown>
+  const next = b as Record<string, unknown>
+  const keys = Object.keys(next)
   return (
-    aKeys.length === Object.keys(bRecord).length &&
-    aKeys.every((key) => Object.is(aRecord[key], bRecord[key]))
+    keys.length === Object.keys(prev).length &&
+    keys.every(
+      (key) => Object.hasOwn(prev, key) && Object.is(prev[key], next[key]),
+    )
   )
 }

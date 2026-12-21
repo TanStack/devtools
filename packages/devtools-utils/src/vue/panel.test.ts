@@ -155,4 +155,42 @@ describe('createVuePanel', () => {
 
     app.unmount()
   })
+
+  it('re-mounts the core devtools when new devtools props have different keys with the same values', async () => {
+    const mount =
+      vi.fn<(el: HTMLElement, props?: TanStackDevtoolsPluginProps) => void>()
+    const unmount = vi.fn<() => void>()
+    const [Panel] = createVuePanel(
+      class {
+        mount = mount
+        unmount = unmount
+      },
+    )
+    const host = document.createElement('div')
+    const devtoolsProps = shallowRef<
+      TanStackDevtoolsPluginProps & Record<string, unknown>
+    >({
+      theme: 'dark',
+      devtoolsOpen: true,
+      a: undefined,
+    })
+
+    const app = createApp({
+      render: () => h(Panel, { devtoolsProps: devtoolsProps.value }),
+    })
+    app.mount(host)
+
+    devtoolsProps.value = { theme: 'dark', devtoolsOpen: true, b: undefined }
+    await nextTick()
+
+    expect(unmount).toHaveBeenCalledTimes(1)
+    expect(mount).toHaveBeenCalledTimes(2)
+    expect(mount).toHaveBeenLastCalledWith(expect.any(HTMLDivElement), {
+      theme: 'dark',
+      devtoolsOpen: true,
+      b: undefined,
+    })
+
+    app.unmount()
+  })
 })
