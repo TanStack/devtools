@@ -259,7 +259,7 @@ import { createVuePanel } from '@tanstack/devtools-utils/vue'
 const [MyPanel, NoOpPanel] = createVuePanel(MyDevtoolsCore)
 ```
 
-The panel component accepts `devtoolsProps`, which it passes to both the core class constructor and `mount()`. It mounts the core instance into a `div` element on `onMounted` and calls `unmount()` on `onUnmounted`.
+The panel component accepts `devtoolsProps`, which it passes to both the core class constructor and `mount()`. It mounts the core instance into a `div` element on `onMounted`, re-mounts it with a new instance when a value in `devtoolsProps` (such as `theme` or `devtoolsOpen`) changes, and calls `unmount()` on `onUnmounted`.
 
 ## Svelte
 

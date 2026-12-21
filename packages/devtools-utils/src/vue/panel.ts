@@ -1,4 +1,4 @@
-import { defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
+import { defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { DefineComponent } from 'vue'
 
@@ -25,7 +25,7 @@ export function createVuePanel<
       // private fields are called on the instance itself, not a proxy.
       let devtools: TCoreDevtoolsClass | null = null
 
-      onMounted(() => {
+      function mount() {
         const devtoolsProps = config.devtoolsProps as TComponentProps
         const instance = new CoreClass(devtoolsProps)
 
@@ -33,7 +33,21 @@ export function createVuePanel<
           instance.mount(devToolRef.value, devtoolsProps)
           devtools = instance
         }
-      })
+      }
+
+      onMounted(mount)
+
+      // The host passes a new 'devtoolsProps' object on every render, so
+      // re-mount only when a value such as 'theme' or 'devtoolsOpen' changes.
+      watch(
+        () => config.devtoolsProps,
+        (next, prev) => {
+          if (!devtools || isShallowEqual(next, prev)) return
+          devtools.unmount()
+          devtools = null
+          mount()
+        },
+      )
 
       onUnmounted(() => {
         // Vue nulls template refs before 'onUnmounted' runs, so track the
@@ -62,4 +76,16 @@ export function createVuePanel<
     DefineComponent<{ devtoolsProps: TComponentProps }>,
     DefineComponent<{ devtoolsProps: TComponentProps }>,
   ]
+}
+
+function isShallowEqual(a: unknown, b: unknown) {
+  if (Object.is(a, b)) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  const aRecord = a as Record<string, unknown>
+  const bRecord = b as Record<string, unknown>
+  const aKeys = Object.keys(aRecord)
+  return (
+    aKeys.length === Object.keys(bRecord).length &&
+    aKeys.every((key) => Object.is(aRecord[key], bRecord[key]))
+  )
 }
