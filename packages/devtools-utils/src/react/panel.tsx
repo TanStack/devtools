@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 
 export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
@@ -29,18 +29,26 @@ export function createReactPanel<
 >(CoreClass: new () => TCoreDevtoolsClass) {
   function Panel(props: TComponentProps) {
     const devToolRef = useRef<HTMLDivElement>(null)
+    // The host often re-renders the panel with a new props object holding the
+    // same values. Keep the previous object unless a value changed, so the core
+    // is remounted only for real changes such as the theme or open state.
+    const [coreProps, setCoreProps] = useState(props)
+    if (coreProps !== props && !haveSameValues(coreProps, props)) {
+      setCoreProps(props)
+    }
+
     useEffect(() => {
       const el = devToolRef.current
       if (!el) return
 
       const devtools = new CoreClass()
-      devtools.mount(el, props)
+      devtools.mount(el, coreProps)
 
       // React can detach the ref before running this cleanup.
       return () => {
         devtools.unmount()
       }
-    }, [props])
+    }, [coreProps])
 
     return <div style={{ height: '100%' }} ref={devToolRef} />
   }
@@ -49,4 +57,16 @@ export function createReactPanel<
     return <></>
   }
   return [Panel, NoOpPanel] as const
+}
+
+function haveSameValues(a: object, b: object) {
+  const prev = a as Record<string, unknown>
+  const next = b as Record<string, unknown>
+  const keys = Object.keys(next)
+  return (
+    keys.length === Object.keys(prev).length &&
+    keys.every(
+      (key) => Object.hasOwn(prev, key) && Object.is(prev[key], next[key]),
+    )
+  )
 }
