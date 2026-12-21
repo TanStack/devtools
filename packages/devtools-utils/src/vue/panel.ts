@@ -1,4 +1,4 @@
-import { defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
+import { defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { DefineComponent } from 'vue'
 
@@ -25,15 +25,32 @@ export function createVuePanel<
       // private fields are called on the instance itself, not a proxy.
       let devtools: TCoreDevtoolsClass | null = null
 
-      onMounted(() => {
+      function mount() {
+        const el = devToolRef.value
+        if (!el) return
+
         const devtoolsProps = config.devtoolsProps as TComponentProps
         const instance = new CoreClass(devtoolsProps)
+        instance.mount(el, devtoolsProps)
+        devtools = instance
+      }
 
-        if (devToolRef.value) {
-          instance.mount(devToolRef.value, devtoolsProps)
-          devtools = instance
-        }
-      })
+      onMounted(mount)
+
+      // Watch a shallow copy so a value changed in place on the same reactive
+      // 'devtoolsProps' is tracked too. The host passes a new object on every
+      // render, so re-mount only when a value such as 'theme' or
+      // 'devtoolsOpen' changes. A failed mount leaves 'devtools' null, so
+      // mount again rather than skipping the change.
+      watch(
+        () => ({ ...(config.devtoolsProps as TComponentProps | undefined) }),
+        (next, prev) => {
+          if (haveSameValues(prev, next)) return
+          devtools?.unmount()
+          devtools = null
+          mount()
+        },
+      )
 
       onUnmounted(() => {
         // Vue nulls template refs before 'onUnmounted' runs, so track the
@@ -62,4 +79,16 @@ export function createVuePanel<
     DefineComponent<{ devtoolsProps: TComponentProps }>,
     DefineComponent<{ devtoolsProps: TComponentProps }>,
   ]
+}
+
+function haveSameValues(a: object, b: object) {
+  const prev = a as Record<string, unknown>
+  const next = b as Record<string, unknown>
+  const keys = Object.keys(next)
+  return (
+    keys.length === Object.keys(prev).length &&
+    keys.every(
+      (key) => Object.hasOwn(prev, key) && Object.is(prev[key], next[key]),
+    )
+  )
 }
