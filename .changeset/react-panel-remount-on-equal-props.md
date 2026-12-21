@@ -2,4 +2,4 @@
 '@tanstack/devtools-utils': patch
 ---
 
-`createReactPanel` now remounts the core devtools only when a panel prop value changes. Re-renders that pass a new props object with the same values keep the core mounted.
+`createReactPanel` no longer touches the core devtools when a re-render passes a new props object with the same values. Only a change of a panel prop value reaches the core.
