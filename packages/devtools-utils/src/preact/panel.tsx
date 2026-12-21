@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 
 export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
@@ -32,6 +32,13 @@ export function createPreactPanel<
   function Panel(props: TComponentProps) {
     const devToolRef = useRef<HTMLDivElement>(null)
     const devtools = useRef<TCoreDevtoolsClass | null>(null)
+    // The host often re-renders the panel with a new props object holding the
+    // same values. Keep the previous object unless a value changed, so the core
+    // is remounted only for real changes such as the theme or open state.
+    const [coreProps, setCoreProps] = useState(props)
+    if (coreProps !== props && !haveSameValues(coreProps, props)) {
+      setCoreProps(props)
+    }
     useEffect(() => {
       if (devtools.current) return
       devtools.current = new CoreClass()
@@ -39,7 +46,7 @@ export function createPreactPanel<
       const el = devToolRef.current
 
       if (el) {
-        devtools.current.mount(el, props)
+        devtools.current.mount(el, coreProps)
       }
 
       return () => {
@@ -48,7 +55,7 @@ export function createPreactPanel<
           devtools.current = null
         }
       }
-    }, [props])
+    }, [coreProps])
 
     return <div style={{ height: '100%' }} ref={devToolRef} />
   }
@@ -57,4 +64,16 @@ export function createPreactPanel<
     return <></>
   }
   return [Panel, NoOpPanel] as const
+}
+
+function haveSameValues(a: object, b: object) {
+  const prev = a as Record<string, unknown>
+  const next = b as Record<string, unknown>
+  const keys = Object.keys(next)
+  return (
+    keys.length === Object.keys(prev).length &&
+    keys.every(
+      (key) => Object.hasOwn(prev, key) && Object.is(prev[key], next[key]),
+    )
+  )
 }
