@@ -7,6 +7,7 @@ import {
   merge,
   onCleanup,
 } from 'solid-js'
+import * as Solid from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SolidDevtoolsCore from '../src/core'
 import type {
@@ -15,6 +16,16 @@ import type {
   TanStackDevtoolsPluginProps,
 } from '@tanstack/devtools'
 import type { TanStackDevtoolsSolidPlugin } from '../src/core'
+
+// Solid 2 splits a render effect into a tracked read and an apply step.
+const isSolid2: boolean = 'onSettled' in Solid
+function renderEffect<T>(compute: () => T, apply: (value: T) => void) {
+  if (isSolid2) {
+    ;(Solid.createRenderEffect as any)(compute, apply)
+  } else {
+    ;(Solid.createRenderEffect as any)(() => apply(compute()))
+  }
+}
 
 describe('SolidDevtoolsCore', () => {
   beforeEach(() => {
@@ -362,15 +373,167 @@ describe('SolidDevtoolsCore', () => {
       { id: 'probe', name: 'Probe', render },
     ])
     const el = document.createElement('div')
-    expect(() => {
+    // Solid 2 catches the error in the pane's boundary, Solid 1 throws it.
+    try {
       plugin().render(el, { theme: 'dark', devtoolsOpen: true })
       flush()
-    }).toThrow('render failed')
+    } catch {}
     plugin().render(el, { theme: 'dark', devtoolsOpen: true })
     flush()
 
     expect(render).toHaveBeenCalledTimes(2)
     expect(el.childNodes).toHaveLength(1)
+
+    dispose()
+  })
+
+  it('should render the plugin pane again with the same prop values after an update throws', () => {
+    let failNext = false
+    const render = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => Node
+    >((_el, { theme }) => {
+      if (failNext) {
+        failNext = false
+        throw new Error('update failed')
+      }
+      const span = document.createElement('span')
+      span.textContent = theme
+      return span
+    })
+    const { plugin, dispose } = mountPlugins(() => [
+      { id: 'probe', name: 'Probe', render },
+    ])
+    const el = document.createElement('div')
+    plugin().render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
+    failNext = true
+    // Where the error surfaces differs between Solid versions.
+    try {
+      plugin().render(el, { theme: 'light', devtoolsOpen: true })
+      flush()
+    } catch {}
+    expect(render).toHaveBeenCalledTimes(2)
+    plugin().render(el, { theme: 'light', devtoolsOpen: true })
+    flush()
+
+    expect(el.textContent).toBe('light')
+
+    dispose()
+  })
+
+  it('should render the plugin pane again with the same prop values after a nested read throws', () => {
+    let failOn: string | undefined
+    const { plugin, dispose } = mountPlugins(() => [
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: (_el, props) => () => {
+          if (props.theme === failOn) {
+            failOn = undefined
+            throw new Error('update failed')
+          }
+          return props.theme
+        },
+      },
+    ])
+    const el = document.createElement('div')
+    plugin().render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
+    failOn = 'light'
+    // Where the error surfaces differs between Solid versions.
+    try {
+      plugin().render(el, { theme: 'light', devtoolsOpen: true })
+      flush()
+    } catch {}
+    plugin().render(el, { theme: 'light', devtoolsOpen: true })
+    flush()
+
+    expect(el.textContent).toBe('light')
+
+    dispose()
+  })
+
+  it('should keep updating after an effect in the plugin pane throws', () => {
+    let failOn: string | undefined
+    const { plugin, dispose } = mountPlugins(() => [
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: (_el, props) => {
+          const span = document.createElement('span')
+          // Like a JSX expression: a render effect that reads a prop.
+          renderEffect(
+            () => {
+              if (props.theme === failOn) {
+                failOn = undefined
+                throw new Error('effect failed')
+              }
+              return props.theme
+            },
+            (theme) => {
+              span.textContent = theme
+            },
+          )
+          return span
+        },
+      },
+    ])
+    const el = document.createElement('div')
+    plugin().render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
+    failOn = 'light'
+    // Where the error surfaces differs between Solid versions.
+    try {
+      plugin().render(el, { theme: 'light', devtoolsOpen: true })
+      flush()
+    } catch {}
+    plugin().render(el, { theme: 'light', devtoolsOpen: true })
+    flush()
+
+    expect(el.textContent).toBe('light')
+
+    plugin().render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
+
+    expect(el.textContent).toBe('dark')
+
+    dispose()
+  })
+
+  it('should render a title again with the same prop values after an update throws', () => {
+    let failNext = false
+    const name = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => Node
+    >((_el, { theme }) => {
+      if (failNext) {
+        failNext = false
+        throw new Error('update failed')
+      }
+      const span = document.createElement('span')
+      span.textContent = theme
+      return span
+    })
+    const { plugin, dispose } = mountPlugins(() => [
+      { id: 'probe', name, render: () => null },
+    ])
+    const heading = document.createElement('h3')
+    const renderName = plugin().name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+    renderName(heading, { theme: 'dark', devtoolsOpen: true })
+    flush()
+    failNext = true
+    // Where the error surfaces differs between Solid versions.
+    try {
+      renderName(heading, { theme: 'light', devtoolsOpen: true })
+      flush()
+    } catch {}
+    expect(name).toHaveBeenCalledTimes(2)
+    renderName(heading, { theme: 'light', devtoolsOpen: true })
+    flush()
+
+    expect(heading.textContent).toBe('light')
 
     dispose()
   })

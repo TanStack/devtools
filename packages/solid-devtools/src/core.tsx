@@ -181,9 +181,14 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
     {
       render: SolidPluginRender
       setProps: (props: TanStackDevtoolsPluginProps) => void
+      failed: boolean
     }
   >()
-  const mountInto = (el: Element, content: () => unknown) => {
+  const mountInto = (
+    el: Element,
+    content: () => unknown,
+    state: { failed: boolean },
+  ) => {
     mounts.get(el)?.()
     runWithOwner(owner, () =>
       createRoot((dispose) => {
@@ -192,7 +197,20 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
           el.replaceChildren()
           mounts.delete(el)
         })
-        const resolved = children(content as () => any)
+        // Solid 2 halts all updates, the shell's too, on an error that no
+        // boundary catches, so the content gets its own. Solid 1 throws the
+        // error to the caller instead: `render` on mount, `setProps` later.
+        const guarded = isSolid2
+          ? (Solid as any).createErrorBoundary(
+              content,
+              (error: () => unknown) => {
+                state.failed = true
+                console.error(error())
+                return undefined
+              },
+            )
+          : content
+        const resolved = children(guarded as () => any)
         // Insert the first nodes now, before the plugin's `onMount` runs, so
         // it finds them in the document. The effect then applies updates.
         let current = place(el, [], Solid.untrack(resolved.toArray))
@@ -208,9 +226,20 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
     renderProps: TanStackDevtoolsPluginProps,
   ) => {
     const last = rendered.get(el)
-    if (mounts.has(el) && last !== undefined && last.render === Component) {
-      // Copy the props: the shell may reuse and change the object.
-      last.setProps({ ...renderProps })
+    if (
+      mounts.has(el) &&
+      last !== undefined &&
+      last.render === Component &&
+      !last.failed
+    ) {
+      try {
+        // Copy the props: the shell may reuse and change the object.
+        last.setProps({ ...renderProps })
+      } catch (error) {
+        // Solid 1 throws an update error here. Rebuild on the next call.
+        last.failed = true
+        throw error
+      }
       return
     }
     rendered.delete(el)
@@ -219,10 +248,16 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
       { equals: haveSameValues },
     )
     const reactive = reactiveProps(current)
-    mountInto(el, () =>
-      typeof Component === 'function' ? Component(el, reactive) : Component,
+    // Once an update fails, the next call creates the root again, even with
+    // the same values.
+    const entry = { render: Component, setProps, failed: false }
+    mountInto(
+      el,
+      () =>
+        typeof Component === 'function' ? Component(el, reactive) : Component,
+      entry,
     )
-    rendered.set(el, { render: Component, setProps })
+    rendered.set(el, entry)
   }
 
   // Convert plugins to the format expected by the core
@@ -264,8 +299,11 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
 
   const convertTrigger = (el: HTMLElement, triggerProps: TriggerProps) => {
     const Trigger = props.config?.customTrigger
-    mountInto(el, () =>
-      typeof Trigger === 'function' ? Trigger(el, triggerProps) : Trigger,
+    mountInto(
+      el,
+      () =>
+        typeof Trigger === 'function' ? Trigger(el, triggerProps) : Trigger,
+      { failed: false },
     )
   }
   // `customTrigger` and `openSourceUrl` are always passed, so removing one
