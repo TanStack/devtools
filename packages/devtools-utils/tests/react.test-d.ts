@@ -32,6 +32,31 @@ describe('createReactPanel', () => {
       .toEqualTypeOf<TanStackDevtoolsPluginProps>()
   })
 
+  it('should accept a core class with update', () => {
+    class UpdatableCoreClass extends CoreClass {
+      update(_props: TanStackDevtoolsPluginProps) {
+        return true
+      }
+    }
+
+    const [Panel] = createReactPanel(UpdatableCoreClass)
+
+    expectTypeOf(Panel)
+      .parameter(0)
+      .toEqualTypeOf<TanStackDevtoolsPluginProps>()
+  })
+
+  it('should reject a core class whose update does not take the plugin props', () => {
+    createReactPanel(
+      // @ts-expect-error update must accept the plugin props
+      class extends CoreClass {
+        update(_props: number) {
+          return true
+        }
+      },
+    )
+  })
+
   it('should reject a core class without mount and unmount', () => {
     // @ts-expect-error the core class must implement mount and unmount
     createReactPanel(class {})
