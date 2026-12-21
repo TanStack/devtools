@@ -120,8 +120,17 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
             if (!heading) return
             if (typeof name === 'string') {
               heading.textContent = name
-            } else {
+              return
+            }
+            // A throw that escapes this effect halts the whole shell. It is
+            // tried again when the name inputs next change.
+            try {
               name(heading, renderProps)
+            } catch (error) {
+              console.error(
+                `[TanStack Devtools] Failed to render title for plugin "${plugin.id}"`,
+                error,
+              )
             }
           }
           // Runs after the ref is set, and again when the name inputs change.

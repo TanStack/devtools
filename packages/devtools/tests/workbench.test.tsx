@@ -1584,17 +1584,6 @@ describe('workbench', { timeout: 30_000 }, () => {
     ).toBe(true)
   })
 
-  it('surfaces a plugin title callback failure during mount', () => {
-    const bad = plugin('bad')
-    bad.name = () => {
-      throw new Error('name boom')
-    }
-    // Two plugins, so neither auto-opens and both stay in the strip — that is
-    // where a title callback runs. A lone plugin opens on mount and never gets a
-    // strip entry.
-    expect(() => mountWorkbench([bad, plugin('other')])).toThrow('name boom')
-  })
-
   it('moves among Marketplace and core destinations without plugin destruction', () => {
     mountWorkbench([plugin('one')])
     const activeBefore = flattenTabs(
@@ -1752,12 +1741,73 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(wrapper.className).not.toBe('')
   })
 
-  it('surfaces an auto-active plugin render failure during mount', () => {
+  it('isolates a throwing plugin render so other panes keep rendering and it is retried', () => {
+    const error = new Error('render boom')
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let attempts = 0
+    let badMount: HTMLElement | undefined
+    const bad = plugin('bad')
+    bad.render = (mount) => {
+      attempts++
+      if (attempts === 1) throw error
+      badMount = mount
+      mount.textContent = 'bad'
+    }
+    mountWorkbench([bad, plugin('one'), plugin('two')])
+    click('Plugin bad')
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('bad'), error)
+
+    click('Plugin one')
+    expect(events).toContain('render:one:light:true')
+    // The failed plugin is rendered again on the next pass.
+    expect(attempts).toBe(2)
+    expect(badMount).toHaveTextContent('bad')
+
+    closePane('one')
+    expect(events).toContain('destroy:one')
+    click('Plugin two')
+    expect(events).toContain('render:two:light:true')
+  })
+
+  it('isolates a throwing plugin render from later plugins in the same pass', () => {
+    const error = new Error('render boom')
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {})
     const bad = plugin('bad')
     bad.render = () => {
-      throw new Error('render boom')
+      throw error
     }
-    expect(() => mountWorkbench([bad])).toThrow('render boom')
+    // Both open on mount, so both render in the same pass with 'bad' first.
+    expect(() =>
+      mountWorkbench(
+        [bad, plugin('one')].map((entry) => ({ ...entry, defaultOpen: true })),
+      ),
+    ).not.toThrow()
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('bad'), error)
+    expect(events).toContain('render:one:light:true')
+  })
+
+  it('isolates a throwing plugin title callback and retries it on the next pass', () => {
+    const error = new Error('name boom')
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let attempts = 0
+    const bad = plugin('bad')
+    bad.name = (heading) => {
+      attempts++
+      if (attempts === 1) throw error
+      heading.textContent = 'Plugin bad'
+    }
+    // Two plugins, so neither auto-opens and both stay in the strip, which is
+    // where a title callback runs.
+    expect(() => mountWorkbench([bad, plugin('other')])).not.toThrow()
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('bad'), error)
+    expect(
+      document.querySelector('#plugin-title-container-other'),
+    ).toHaveTextContent('Plugin other')
+    click('Close TanStack Devtools')
+    expect(attempts).toBe(2)
+    expect(
+      document.querySelector('#plugin-title-container-bad'),
+    ).toHaveTextContent('Plugin bad')
   })
 
   it('preserves the resize handle tab stop when the panel opens', () => {
