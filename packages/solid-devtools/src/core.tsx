@@ -192,14 +192,27 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
     el: Element,
     content: () => unknown,
     state: { failed: boolean },
+    // Throw an error of the first render to the caller. The shell then gives
+    // a title its fallback label.
+    rethrowFirst = false,
   ) => {
-    mounts.get(el)?.()
+    // Replace the previous root even if its cleanup throws.
+    try {
+      mounts.get(el)?.()
+    } catch (error) {
+      console.error(error)
+    }
+    let first = true
+    let firstError: { error: unknown } | undefined
     runWithOwner(owner, () =>
       createRoot((dispose) => {
         mounts.set(el, () => {
-          dispose()
-          el.replaceChildren()
-          mounts.delete(el)
+          try {
+            dispose()
+          } finally {
+            el.replaceChildren()
+            mounts.delete(el)
+          }
         })
         // An error in the content is caught here and logged, so it can't stop
         // the devtools. Solid 2 halts all updates, the shell's too, on an error
@@ -207,15 +220,18 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
         // the failing computation, which may end after `setProps` returned.
         const fail = (error: unknown) => {
           state.failed = true
-          console.error(error)
+          if (first && rethrowFirst) firstError = { error }
+          else console.error(error)
         }
+        let current: Array<Node> = []
         const mount = () => {
           const guarded = isSolid2
             ? () =>
                 Solid.createComponent(Solid.Errored, {
+                  // Keep the last nodes, as Solid 1 does when an update fails.
                   fallback: (error) => {
                     fail(error())
-                    return undefined
+                    return current
                   },
                   get children() {
                     return content() as SolidElement
@@ -225,7 +241,7 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
           const resolved = children(guarded as () => any)
           // Insert the first nodes now, before the plugin's `onMount` runs,
           // so it finds them in the document. The effect then applies updates.
-          let current = place(el, [], Solid.untrack(resolved.toArray))
+          current = place(el, [], Solid.untrack(resolved.toArray))
           watch(resolved.toArray, (nodes) => {
             current = place(el, current, nodes)
           })
@@ -234,11 +250,14 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
         else mount()
       }),
     )
+    first = false
+    if (firstError) throw firstError.error
   }
   const convertRender = (
     el: HTMLDivElement | HTMLHeadingElement,
     Component: SolidPluginRender,
     renderProps: TanStackDevtoolsPluginProps,
+    rethrowFirst = false,
   ) => {
     const last = rendered.get(el)
     if (
@@ -260,13 +279,14 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
     // Once an update fails, the next call creates the root again, even with
     // the same values.
     const entry = { render: Component, setProps, failed: false }
+    rendered.set(el, entry)
     mountInto(
       el,
       () =>
         typeof Component === 'function' ? Component(el, reactive) : Component,
       entry,
+      rethrowFirst,
     )
-    rendered.set(el, entry)
   }
 
   // Convert plugins to the format expected by the core
@@ -281,7 +301,8 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
         name:
           typeof plugin.name === 'string'
             ? plugin.name
-            : (el, renderProps) => convertRender(el, plugin.name, renderProps),
+            : (el, renderProps) =>
+                convertRender(el, plugin.name, renderProps, true),
         destroyTitle: (heading: HTMLHeadingElement) => {
           // Notify the plugin even if disposing the title throws.
           try {

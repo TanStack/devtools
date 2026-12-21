@@ -348,6 +348,37 @@ describe('SolidDevtoolsCore', () => {
     dispose()
   })
 
+  it('should render the new plugin pane when disposing the previous one throws', () => {
+    const error = new Error('cleanup failed')
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const first = vi.fn<() => Node>(() => {
+      onCleanup(() => {
+        throw error
+      })
+      return document.createElement('span')
+    })
+    const second = vi.fn<() => Node>(() => document.createElement('b'))
+    const [render, setRender] = createSignal<() => Node>(() => first)
+    const { plugin, dispose } = mountPlugins(() => [
+      { id: 'probe', name: 'Probe', render: render() },
+    ])
+    const el = document.createElement('div')
+    plugin().render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
+
+    setRender(() => second)
+    flush()
+    plugin().render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
+
+    expect(second).toHaveBeenCalledTimes(1)
+    expect(el.childNodes).toHaveLength(1)
+    expect(el.firstChild?.nodeName).toBe('B')
+    expect(consoleError).toHaveBeenCalledWith(error)
+
+    dispose()
+  })
+
   it('should render the plugin pane again after `destroy`, even with the same prop values', () => {
     const render = vi.fn<() => Node>(() => document.createElement('span'))
     const { plugin, dispose } = mountPlugins(() => [
@@ -521,6 +552,35 @@ describe('SolidDevtoolsCore', () => {
     dispose()
   })
 
+  it('should throw from the title when its first render throws, so the shell can label it', () => {
+    const error = new Error('render failed')
+    const name = vi.fn<() => Node>(() => {
+      throw error
+    })
+    const { plugin, dispose } = mountPlugins(() => [
+      { id: 'probe', name, render: () => null },
+    ])
+    const heading = document.createElement('h3')
+    const renderName = plugin().name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+
+    expect(() =>
+      renderName(heading, { theme: 'dark', devtoolsOpen: true }),
+    ).toThrow(error)
+    expect(heading.childNodes).toHaveLength(0)
+
+    name.mockReturnValue(document.createElement('span'))
+    renderName(heading, { theme: 'dark', devtoolsOpen: true })
+    flush()
+
+    expect(name).toHaveBeenCalledTimes(2)
+    expect(heading.childNodes).toHaveLength(1)
+
+    dispose()
+  })
+
   it('should render a title again with the same prop values after an update throws', () => {
     let failNext = false
     const name = vi.fn<
@@ -548,6 +608,8 @@ describe('SolidDevtoolsCore', () => {
     renderName(heading, { theme: 'light', devtoolsOpen: true })
     flush()
     expect(name).toHaveBeenCalledTimes(2)
+    // The title keeps its last label, so the strip entry is not left empty.
+    expect(heading.textContent).toBe('dark')
     renderName(heading, { theme: 'light', devtoolsOpen: true })
     flush()
 
