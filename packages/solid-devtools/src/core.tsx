@@ -235,8 +235,14 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
           ) {
             return
           }
-          rendered.set(el, { render: plugin.render, props: renderProps })
+          // Record the render only once it succeeds, so a retry after a throw
+          // is not skipped. Copy the props: the shell may reuse the object.
+          rendered.delete(el)
           convertRender(el, plugin.render, renderProps)
+          rendered.set(el, {
+            render: plugin.render,
+            props: { ...renderProps },
+          })
         },
         destroy: (pluginId: string) => {
           for (const el of panes) mounts.get(el)?.()

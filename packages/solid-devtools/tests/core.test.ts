@@ -203,4 +203,65 @@ describe('SolidDevtoolsCore', () => {
 
     dispose()
   })
+
+  it('should render the plugin pane again with the same prop values after the renderer throws', () => {
+    const render = vi.fn<() => Node>(() => document.createElement('span'))
+    render.mockImplementationOnce(() => {
+      throw new Error('render failed')
+    })
+    const dispose = createRoot((dispose) => {
+      SolidDevtoolsCore({ plugins: [{ id: 'probe', name: 'Probe', render }] })
+      return dispose
+    })
+    flush()
+
+    const coreSetConfig = vi.mocked(TanStackDevtoolsCore.prototype.setConfig)
+    const plugin = coreSetConfig.mock.lastCall![0]
+      .plugins![0] as TanStackDevtoolsPlugin
+    const el = document.createElement('div')
+    expect(() => {
+      plugin.render(el, { theme: 'dark', devtoolsOpen: true })
+      flush()
+    }).toThrow('render failed')
+    plugin.render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
+
+    expect(render).toHaveBeenCalledTimes(2)
+    expect(el.childNodes).toHaveLength(1)
+
+    dispose()
+  })
+
+  it('should render the plugin pane again when the props object it was rendered with is mutated', () => {
+    const render = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => Node
+    >(() => document.createElement('span'))
+    const dispose = createRoot((dispose) => {
+      SolidDevtoolsCore({ plugins: [{ id: 'probe', name: 'Probe', render }] })
+      return dispose
+    })
+    flush()
+
+    const coreSetConfig = vi.mocked(TanStackDevtoolsCore.prototype.setConfig)
+    const plugin = coreSetConfig.mock.lastCall![0]
+      .plugins![0] as TanStackDevtoolsPlugin
+    const el = document.createElement('div')
+    const renderProps: TanStackDevtoolsPluginProps = {
+      theme: 'dark',
+      devtoolsOpen: true,
+    }
+    plugin.render(el, renderProps)
+    flush()
+    renderProps.theme = 'light'
+    plugin.render(el, renderProps)
+    flush()
+
+    expect(render).toHaveBeenCalledTimes(2)
+    expect(render.mock.lastCall![1]).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    dispose()
+  })
 })
