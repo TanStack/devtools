@@ -107,6 +107,9 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
       <For each={available()}>
         {(plugin) => {
           let heading: HTMLHeadingElement | undefined
+          // Set while the heading shows the plugin id because the title
+          // callback failed, so the next attempt starts from an empty heading.
+          let showsFallbackTitle = false
 
           const nameProps = () => ({
             name: plugin.name,
@@ -118,6 +121,10 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
             ...renderProps
           }: ReturnType<typeof nameProps>) => {
             if (!heading) return
+            if (showsFallbackTitle) {
+              heading.textContent = ''
+              showsFallbackTitle = false
+            }
             if (typeof name === 'string') {
               heading.textContent = name
               return
@@ -131,6 +138,12 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
                 `[TanStack Devtools] Failed to render title for plugin "${plugin.id}"`,
                 error,
               )
+              // The heading is the strip entry's only label, so it must not be
+              // left empty.
+              if (!heading.textContent) {
+                heading.textContent = plugin.id!
+                showsFallbackTitle = true
+              }
             }
           }
           // Runs after the ref is set, and again when the name inputs change.

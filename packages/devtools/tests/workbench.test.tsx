@@ -1794,12 +1794,18 @@ describe('workbench', { timeout: 30_000 }, () => {
     bad.name = (heading) => {
       attempts++
       if (attempts === 1) throw error
-      heading.textContent = 'Plugin bad'
+      // Appends rather than replaces, so a fallback left in the heading would
+      // still show.
+      heading.append('Plugin bad')
     }
     // Two plugins, so neither auto-opens and both stay in the strip, which is
     // where a title callback runs.
     expect(() => mountWorkbench([bad, plugin('other')])).not.toThrow()
     expect(report).toHaveBeenCalledWith(expect.stringContaining('bad'), error)
+    // The heading is the entry's only label, so the plugin id stands in.
+    expect(
+      document.querySelector('#plugin-title-container-bad'),
+    ).toHaveTextContent(/^bad$/)
     expect(
       document.querySelector('#plugin-title-container-other'),
     ).toHaveTextContent('Plugin other')
@@ -1807,7 +1813,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(attempts).toBe(2)
     expect(
       document.querySelector('#plugin-title-container-bad'),
-    ).toHaveTextContent('Plugin bad')
+    ).toHaveTextContent(/^Plugin bad$/)
   })
 
   it('preserves the resize handle tab stop when the panel opens', () => {
