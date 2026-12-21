@@ -29,7 +29,6 @@ describe('createVuePanel', () => {
 
     expectTypeOf(Panel).toEqualTypeOf<
       DefineComponent<{
-        theme?: DevtoolsPanelProps['theme']
         devtoolsProps: CustomProps
       }>
     >()
