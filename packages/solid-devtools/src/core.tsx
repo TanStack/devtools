@@ -165,6 +165,13 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
   // it. A new call replaces the node's previous root.
   const owner = getOwner()
   const mounts = new Map<Element, () => void>()
+  // What each pane was last rendered with. The shell calls `render` again
+  // whenever its effect re-runs, often with a new props object holding the
+  // same values, so a pane is re-created only when a value changes.
+  const rendered = new WeakMap<
+    Element,
+    { render: SolidPluginRender; props: TanStackDevtoolsPluginProps }
+  >()
   const mountInto = (el: Element, content: () => unknown) => {
     mounts.get(el)?.()
     runWithOwner(owner, () =>
@@ -219,6 +226,16 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
           renderProps: TanStackDevtoolsPluginProps,
         ) => {
           panes.add(el)
+          const last = rendered.get(el)
+          if (
+            mounts.has(el) &&
+            last !== undefined &&
+            last.render === plugin.render &&
+            haveSameValues(last.props, renderProps)
+          ) {
+            return
+          }
+          rendered.set(el, { render: plugin.render, props: renderProps })
           convertRender(el, plugin.render, renderProps)
         },
         destroy: (pluginId: string) => {
@@ -280,4 +297,16 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
     mounts.clear()
   })
   return null
+}
+
+function haveSameValues(a: object, b: object) {
+  const prev = a as Record<string, unknown>
+  const next = b as Record<string, unknown>
+  const keys = Object.keys(next)
+  return (
+    keys.length === Object.keys(prev).length &&
+    keys.every(
+      (key) => Object.hasOwn(prev, key) && Object.is(prev[key], next[key]),
+    )
+  )
 }
