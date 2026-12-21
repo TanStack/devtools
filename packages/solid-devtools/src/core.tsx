@@ -19,6 +19,10 @@ const {
   onCleanup,
   runWithOwner,
 } = Solid
+// Only Solid 1 has `catchError`. These types are Solid 2's.
+const { catchError } = Solid as typeof Solid & {
+  catchError?: <T>(fn: () => T, handler: (error: unknown) => void) => T
+}
 
 /**
  * Runs `apply` with the value of `compute` now and each time it changes.
@@ -207,13 +211,16 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
         }
         const mount = () => {
           const guarded = isSolid2
-            ? (Solid as any).createErrorBoundary(
-                content,
-                (error: () => unknown) => {
-                  fail(error())
-                  return undefined
-                },
-              )
+            ? () =>
+                Solid.createComponent(Solid.Errored, {
+                  fallback: (error) => {
+                    fail(error())
+                    return undefined
+                  },
+                  get children() {
+                    return content() as SolidElement
+                  },
+                })
             : content
           const resolved = children(guarded as () => any)
           // Insert the first nodes now, before the plugin's `onMount` runs,
@@ -223,8 +230,8 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
             current = place(el, current, nodes)
           })
         }
-        if (isSolid2) mount()
-        else (Solid as any).catchError(mount, fail)
+        if (catchError) catchError(mount, fail)
+        else mount()
       }),
     )
   }
