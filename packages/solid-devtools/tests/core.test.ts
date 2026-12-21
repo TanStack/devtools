@@ -4,6 +4,7 @@ import {
   createRoot,
   createSignal,
   flush,
+  merge,
   onCleanup,
 } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -252,6 +253,30 @@ describe('SolidDevtoolsCore', () => {
     expect(theme!()).toBe('dark')
     renderProps.theme = 'light'
     plugin().render(el, renderProps)
+    flush()
+
+    expect(render).toHaveBeenCalledTimes(1)
+    expect(theme!()).toBe('light')
+
+    dispose()
+  })
+
+  it('should update merged plugin props in place without running `render` again', () => {
+    let theme: (() => unknown) | undefined
+    const render = vi.fn<
+      (el: HTMLElement, props: TanStackDevtoolsPluginProps) => Node
+    >((_el, props) => {
+      const merged = merge(props, { extra: true })
+      theme = createMemo(() => merged.theme)
+      return document.createElement('span')
+    })
+    const { plugin, dispose } = mountPlugins(() => [
+      { id: 'probe', name: 'Probe', render },
+    ])
+    const el = document.createElement('div')
+    plugin().render(el, { theme: 'dark', devtoolsOpen: true })
+    flush()
+    plugin().render(el, { theme: 'light', devtoolsOpen: true })
     flush()
 
     expect(render).toHaveBeenCalledTimes(1)

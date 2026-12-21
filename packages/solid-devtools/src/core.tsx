@@ -329,17 +329,20 @@ function haveSameValues(a: object, b: object) {
 /**
  * Props that read `source` on each access, so a plugin that reads them in a
  * reactive scope follows the latest values. Each key is a getter, so they stay
- * reactive when Solid spreads or merges them.
+ * reactive when Solid spreads or merges them. Listing the keys is untracked:
+ * Solid lists them when it merges props, and the keys never change, so only
+ * reading a value subscribes to it.
  */
 function reactiveProps<T extends object>(source: () => T): T {
   const read = (key: PropertyKey) =>
     (source() as Record<PropertyKey, unknown>)[key]
+  const has = (key: PropertyKey) => key in Solid.untrack(source)
   return new Proxy({} as T, {
     get: (_, key) => read(key),
-    has: (_, key) => key in source(),
-    ownKeys: () => Reflect.ownKeys(source()),
+    has: (_, key) => has(key),
+    ownKeys: () => Reflect.ownKeys(Solid.untrack(source)),
     getOwnPropertyDescriptor: (_, key) =>
-      key in source()
+      has(key)
         ? { configurable: true, enumerable: true, get: () => read(key) }
         : undefined,
   })
