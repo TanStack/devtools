@@ -32,6 +32,19 @@ export function createPreactPanel<
   function Panel(props: TComponentProps) {
     const devToolRef = useRef<HTMLDivElement>(null)
     const devtools = useRef<TCoreDevtoolsClass | null>(null)
+    // The host often re-renders the panel with a new props object holding the
+    // same values. Keep the previous object unless a value changed, so the core
+    // is remounted only for real changes such as the theme or open state.
+    // Preact has no concurrent rendering, so updating a ref during render is
+    // safe and avoids the extra render a state update would cause.
+    const coreProps = useRef(props)
+    if (
+      coreProps.current !== props &&
+      !haveSameValues(coreProps.current, props)
+    ) {
+      coreProps.current = props
+    }
+    const currentProps = coreProps.current
     useEffect(() => {
       if (devtools.current) return
       devtools.current = new CoreClass()
@@ -39,7 +52,7 @@ export function createPreactPanel<
       const el = devToolRef.current
 
       if (el) {
-        devtools.current.mount(el, props)
+        devtools.current.mount(el, currentProps)
       }
 
       return () => {
@@ -48,7 +61,7 @@ export function createPreactPanel<
           devtools.current = null
         }
       }
-    }, [props])
+    }, [currentProps])
 
     return <div style={{ height: '100%' }} ref={devToolRef} />
   }
@@ -57,4 +70,16 @@ export function createPreactPanel<
     return <></>
   }
   return [Panel, NoOpPanel] as const
+}
+
+function haveSameValues(a: object, b: object) {
+  const prev = a as Record<string, unknown>
+  const next = b as Record<string, unknown>
+  const keys = Object.keys(next)
+  return (
+    keys.length === Object.keys(prev).length &&
+    keys.every(
+      (key) => Object.hasOwn(prev, key) && Object.is(prev[key], next[key]),
+    )
+  )
 }
