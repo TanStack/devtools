@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, shallowRef } from 'vue'
+import { createApp, h, nextTick, reactive, shallowRef } from 'vue'
 import { createVuePanel } from './panel'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 
@@ -228,6 +228,47 @@ describe('createVuePanel', () => {
 
     expect(mount).toHaveBeenCalledTimes(1)
     expect(mount).toHaveBeenCalledWith(expect.any(HTMLDivElement), {
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    app.unmount()
+  })
+
+  it('re-mounts the core devtools when a value of the same reactive devtools props changes in place', async () => {
+    const mount =
+      vi.fn<(el: HTMLElement, props?: TanStackDevtoolsPluginProps) => void>()
+    const unmount = vi.fn<() => void>()
+    const [Panel] = createVuePanel(
+      class {
+        mount = mount
+        unmount = unmount
+      },
+    )
+    const host = document.createElement('div')
+    const devtoolsProps = reactive<TanStackDevtoolsPluginProps>({
+      theme: 'dark',
+      devtoolsOpen: true,
+    })
+
+    const app = createApp({
+      render: () => h(Panel, { devtoolsProps }),
+    })
+    app.mount(host)
+    expect(mount).toHaveBeenCalledTimes(1)
+
+    devtoolsProps.theme = 'dark'
+    await nextTick()
+
+    expect(mount).toHaveBeenCalledTimes(1)
+    expect(unmount).not.toHaveBeenCalled()
+
+    devtoolsProps.theme = 'light'
+    await nextTick()
+
+    expect(unmount).toHaveBeenCalledTimes(1)
+    expect(mount).toHaveBeenCalledTimes(2)
+    expect(mount).toHaveBeenLastCalledWith(expect.any(HTMLDivElement), {
       theme: 'light',
       devtoolsOpen: true,
     })

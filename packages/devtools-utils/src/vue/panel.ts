@@ -37,14 +37,15 @@ export function createVuePanel<
 
       onMounted(mount)
 
-      // The host passes a new 'devtoolsProps' object on every render, so
-      // re-mount only when a value such as 'theme' or 'devtoolsOpen' changes.
-      // A failed mount leaves 'devtools' null, so mount again rather than
-      // skipping the change.
+      // Watch a shallow copy so a value changed in place on the same reactive
+      // 'devtoolsProps' is tracked too. The host passes a new object on every
+      // render, so re-mount only when a value such as 'theme' or
+      // 'devtoolsOpen' changes. A failed mount leaves 'devtools' null, so
+      // mount again rather than skipping the change.
       watch(
-        () => config.devtoolsProps,
+        () => ({ ...(config.devtoolsProps as TComponentProps | undefined) }),
         (next, prev) => {
-          if (next && prev && haveSameValues(prev, next)) return
+          if (haveSameValues(prev, next)) return
           devtools?.unmount()
           devtools = null
           mount()
