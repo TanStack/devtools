@@ -10,8 +10,19 @@ import type {
 
 // This file works with Solid 1 and Solid 2, so it uses only the `solid-js`
 // APIs that both have, and no JSX (the two compilers emit different code).
-const { children, createMemo, createRoot, getOwner, onCleanup, runWithOwner } =
-  Solid
+const {
+  children,
+  createMemo,
+  createRoot,
+  createSignal,
+  getOwner,
+  onCleanup,
+  runWithOwner,
+} = Solid
+// Only Solid 1 has `catchError`. These types are Solid 2's.
+const { catchError } = Solid as typeof Solid & {
+  catchError?: <T>(fn: () => T, handler: (error: unknown) => void) => T
+}
 
 /**
  * Runs `apply` with the value of `compute` now and each time it changes.
@@ -162,43 +173,121 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
   // The shell calls `render`, `name` and `customTrigger` from its own
   // effects, on its own copy of Solid. Each mount node gets a root owned by
   // this component, so plugins see the app's context and are disposed with
-  // it. A new call replaces the node's previous root.
+  // it. A new call with another renderer replaces the node's previous root.
   const owner = getOwner()
   const mounts = new Map<Element, () => void>()
-  // What each pane was last rendered with. The shell calls `render` again
-  // whenever its effect re-runs, often with a new props object holding the
-  // same values, so a pane is re-created only when a value changes.
+  // The setter for the props of each pane and title, and what it renders. The
+  // shell calls `render` and `name` again whenever its effect re-runs, so a
+  // new call with the same renderer only updates these props, and the plugin
+  // keeps its nodes and state. Recorded once the first render succeeds.
   const rendered = new WeakMap<
     Element,
-    { render: SolidPluginRender; props: TanStackDevtoolsPluginProps }
+    {
+      render: SolidPluginRender
+      setProps: (props: TanStackDevtoolsPluginProps) => void
+      failed: boolean
+    }
   >()
-  const mountInto = (el: Element, content: () => unknown) => {
-    mounts.get(el)?.()
+  const mountInto = (
+    el: Element,
+    content: () => unknown,
+    state: { failed: boolean },
+    // Throw an error of the first render to the caller. The shell then gives
+    // a title its fallback label.
+    rethrowFirst = false,
+  ) => {
+    // Replace the previous root even if its cleanup throws.
+    try {
+      mounts.get(el)?.()
+    } catch (error) {
+      console.error(error)
+    }
+    let first = true
+    let firstError: { error: unknown } | undefined
     runWithOwner(owner, () =>
       createRoot((dispose) => {
         mounts.set(el, () => {
-          dispose()
-          el.replaceChildren()
-          mounts.delete(el)
+          try {
+            dispose()
+          } finally {
+            el.replaceChildren()
+            mounts.delete(el)
+          }
         })
-        const resolved = children(content as () => any)
-        // Insert the first nodes now, before the plugin's `onMount` runs, so
-        // it finds them in the document. The effect then applies updates.
-        let current = place(el, [], Solid.untrack(resolved.toArray))
-        watch(resolved.toArray, (nodes) => {
-          current = place(el, current, nodes)
-        })
+        // An error in the content is caught here and logged, so it can't stop
+        // the devtools. Solid 2 halts all updates, the shell's too, on an error
+        // that no boundary catches. Solid 1 throws it from whatever update runs
+        // the failing computation, which may end after `setProps` returned.
+        const fail = (error: unknown) => {
+          state.failed = true
+          if (first && rethrowFirst) firstError = { error }
+          else console.error(error)
+        }
+        let current: Array<Node> = []
+        const mount = () => {
+          const guarded = isSolid2
+            ? () =>
+                Solid.createComponent(Solid.Errored, {
+                  // Keep the last nodes, as Solid 1 does when an update fails.
+                  fallback: (error) => {
+                    fail(error())
+                    return current
+                  },
+                  get children() {
+                    return content() as SolidElement
+                  },
+                })
+            : content
+          const resolved = children(guarded as () => any)
+          // Insert the first nodes now, before the plugin's `onMount` runs,
+          // so it finds them in the document. The effect then applies updates.
+          current = place(el, [], Solid.untrack(resolved.toArray))
+          watch(resolved.toArray, (nodes) => {
+            current = place(el, current, nodes)
+          })
+        }
+        if (catchError) catchError(mount, fail)
+        else mount()
       }),
     )
+    first = false
+    if (firstError) throw firstError.error
   }
   const convertRender = (
     el: HTMLDivElement | HTMLHeadingElement,
     Component: SolidPluginRender,
     renderProps: TanStackDevtoolsPluginProps,
-  ) =>
-    mountInto(el, () =>
-      typeof Component === 'function' ? Component(el, renderProps) : Component,
+    rethrowFirst = false,
+  ) => {
+    const last = rendered.get(el)
+    if (
+      mounts.has(el) &&
+      last !== undefined &&
+      last.render === Component &&
+      !last.failed
+    ) {
+      // Copy the props: the shell may reuse and change the object.
+      last.setProps({ ...renderProps })
+      return
+    }
+    rendered.delete(el)
+    const [current, setProps] = createSignal<TanStackDevtoolsPluginProps>(
+      { ...renderProps },
+      { equals: haveSameValues },
     )
+    const reactive = reactiveProps(current)
+    // Once an update fails, the next call creates the root again, even with
+    // the same values.
+    const entry = { render: Component, setProps, failed: false }
+    rendered.set(el, entry)
+    mountInto(
+      el,
+      () =>
+        typeof Component === 'function' ? Component(el, reactive) : Component,
+      entry,
+      rethrowFirst,
+    )
+  }
 
   // Convert plugins to the format expected by the core
   const pluginsMap = createMemo<Array<TanStackDevtoolsPlugin> | undefined>(() =>
@@ -212,7 +301,8 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
         name:
           typeof plugin.name === 'string'
             ? plugin.name
-            : (el, renderProps) => convertRender(el, plugin.name, renderProps),
+            : (el, renderProps) =>
+                convertRender(el, plugin.name, renderProps, true),
         destroyTitle: (heading: HTMLHeadingElement) => {
           // Notify the plugin even if disposing the title throws.
           try {
@@ -226,23 +316,7 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
           renderProps: TanStackDevtoolsPluginProps,
         ) => {
           panes.add(el)
-          const last = rendered.get(el)
-          if (
-            mounts.has(el) &&
-            last !== undefined &&
-            last.render === plugin.render &&
-            haveSameValues(last.props, renderProps)
-          ) {
-            return
-          }
-          // Record the render only once it succeeds, so a retry after a throw
-          // is not skipped. Copy the props: the shell may reuse the object.
-          rendered.delete(el)
           convertRender(el, plugin.render, renderProps)
-          rendered.set(el, {
-            render: plugin.render,
-            props: { ...renderProps },
-          })
         },
         destroy: (pluginId: string) => {
           for (const el of panes) mounts.get(el)?.()
@@ -255,8 +329,11 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
 
   const convertTrigger = (el: HTMLElement, triggerProps: TriggerProps) => {
     const Trigger = props.config?.customTrigger
-    mountInto(el, () =>
-      typeof Trigger === 'function' ? Trigger(el, triggerProps) : Trigger,
+    mountInto(
+      el,
+      () =>
+        typeof Trigger === 'function' ? Trigger(el, triggerProps) : Trigger,
+      { failed: false },
     )
   }
   // `customTrigger` and `openSourceUrl` are always passed, so removing one
@@ -315,4 +392,26 @@ function haveSameValues(a: object, b: object) {
       (key) => Object.hasOwn(prev, key) && Object.is(prev[key], next[key]),
     )
   )
+}
+
+/**
+ * Props that read `source` on each access, so a plugin that reads them in a
+ * reactive scope follows the latest values. Each key is a getter, so they stay
+ * reactive when Solid spreads or merges them. Listing the keys is untracked:
+ * Solid lists them when it merges props, and the keys never change, so only
+ * reading a value subscribes to it.
+ */
+function reactiveProps<T extends object>(source: () => T): T {
+  const read = (key: PropertyKey) =>
+    (source() as Record<PropertyKey, unknown>)[key]
+  const has = (key: PropertyKey) => key in Solid.untrack(source)
+  return new Proxy({} as T, {
+    get: (_, key) => read(key),
+    has: (_, key) => has(key),
+    ownKeys: () => Reflect.ownKeys(Solid.untrack(source)),
+    getOwnPropertyDescriptor: (_, key) =>
+      has(key)
+        ? { configurable: true, enumerable: true, get: () => read(key) }
+        : undefined,
+  })
 }
