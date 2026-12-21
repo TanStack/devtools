@@ -26,24 +26,26 @@ export function createVuePanel<
       let devtools: TCoreDevtoolsClass | null = null
 
       function mount() {
+        const el = devToolRef.value
+        if (!el) return
+
         const devtoolsProps = config.devtoolsProps as TComponentProps
         const instance = new CoreClass(devtoolsProps)
-
-        if (devToolRef.value) {
-          instance.mount(devToolRef.value, devtoolsProps)
-          devtools = instance
-        }
+        instance.mount(el, devtoolsProps)
+        devtools = instance
       }
 
       onMounted(mount)
 
       // The host passes a new 'devtoolsProps' object on every render, so
       // re-mount only when a value such as 'theme' or 'devtoolsOpen' changes.
+      // A failed mount leaves 'devtools' null, so mount again rather than
+      // skipping the change.
       watch(
         () => config.devtoolsProps,
         (next, prev) => {
-          if (!devtools || (next && prev && haveSameValues(prev, next))) return
-          devtools.unmount()
+          if (next && prev && haveSameValues(prev, next)) return
+          devtools?.unmount()
           devtools = null
           mount()
         },

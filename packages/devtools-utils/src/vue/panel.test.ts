@@ -193,4 +193,45 @@ describe('createVuePanel', () => {
 
     app.unmount()
   })
+
+  it('mounts the core devtools on the next devtools props change after a failed mount', async () => {
+    const mount =
+      vi.fn<(el: HTMLElement, props?: TanStackDevtoolsPluginProps) => void>()
+    let shouldThrow = true
+    const [Panel] = createVuePanel(
+      class {
+        constructor() {
+          if (shouldThrow) throw new Error('mount failed')
+        }
+        mount = mount
+        unmount() {}
+      },
+    )
+    const host = document.createElement('div')
+    const devtoolsProps = shallowRef<TanStackDevtoolsPluginProps>({
+      theme: 'dark',
+      devtoolsOpen: true,
+    })
+    const errorHandler = vi.fn<(err: unknown) => void>()
+
+    const app = createApp({
+      render: () => h(Panel, { devtoolsProps: devtoolsProps.value }),
+    })
+    app.config.errorHandler = errorHandler
+    app.mount(host)
+    expect(errorHandler).toHaveBeenCalledTimes(1)
+    expect(mount).not.toHaveBeenCalled()
+
+    shouldThrow = false
+    devtoolsProps.value = { theme: 'light', devtoolsOpen: true }
+    await nextTick()
+
+    expect(mount).toHaveBeenCalledTimes(1)
+    expect(mount).toHaveBeenCalledWith(expect.any(HTMLDivElement), {
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+
+    app.unmount()
+  })
 })
