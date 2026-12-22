@@ -182,6 +182,37 @@ describe('createSveltePanel', () => {
       expect(coreUnmount.mock.contexts[1]).toBe(coreMount.mock.contexts[1])
     })
 
+    it('should unmount the previous core only once when the core that replaces it fails to construct', () => {
+      const { Core, construct, coreMount, coreUnmount, coreUpdate } =
+        makeUpdatableCoreClass(false)
+      const [Panel] = createSveltePanel(Core as any)
+
+      const host = mountComponent(PanelHost, {
+        target: document.body,
+        props: {
+          component: Panel,
+          componentProps: { theme: 'dark', devtoolsOpen: true },
+        },
+      })
+      flushSync()
+
+      construct.mockImplementationOnce(() => {
+        throw new Error('construct failed')
+      })
+
+      expect(() =>
+        flushSync(() => host.update({ theme: 'light', devtoolsOpen: true })),
+      ).toThrow('construct failed')
+      expect(coreUpdate).toHaveBeenCalledTimes(1)
+      expect(construct).toHaveBeenCalledTimes(2)
+      expect(coreMount).toHaveBeenCalledTimes(1)
+      expect(coreUnmount).toHaveBeenCalledTimes(1)
+
+      unmount(host)
+
+      expect(coreUnmount).toHaveBeenCalledTimes(1)
+    })
+
     it('should remount the core with the new props when it has no update', () => {
       const { Core, construct, coreMount, coreUnmount } = makeCoreClass()
       const [Panel] = createSveltePanel(Core as any)

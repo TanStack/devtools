@@ -75,6 +75,9 @@
         return
       }
       instance.unmount()
+      // Drop the unmounted core first, so the cleanup does not unmount it
+      // again when the core that replaces it fails to construct.
+      instance = undefined
       mountCore(nextProps)
     })
   })
