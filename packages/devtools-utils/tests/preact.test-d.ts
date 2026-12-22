@@ -32,6 +32,44 @@ describe('createPreactPanel', () => {
       .toEqualTypeOf<TanStackDevtoolsPluginProps>()
   })
 
+  it('should accept a core class with update', () => {
+    createPreactPanel(
+      class {
+        mount(_el: HTMLElement, _props: TanStackDevtoolsPluginProps) {}
+        unmount() {}
+        update(_props: TanStackDevtoolsPluginProps) {
+          return true
+        }
+      },
+    )
+  })
+
+  it('should accept a core class without update', () => {
+    const [Panel] = createPreactPanel(
+      class {
+        mount(_el: HTMLElement, _props: TanStackDevtoolsPluginProps) {}
+        unmount() {}
+      },
+    )
+
+    expectTypeOf(Panel)
+      .parameter(0)
+      .toEqualTypeOf<TanStackDevtoolsPluginProps>()
+  })
+
+  it('should reject a core class whose update does not take the plugin props', () => {
+    createPreactPanel(
+      // @ts-expect-error update must accept the plugin props
+      class {
+        mount(_el: HTMLElement, _props: TanStackDevtoolsPluginProps) {}
+        unmount() {}
+        update(_props: number) {
+          return true
+        }
+      },
+    )
+  })
+
   it('should reject a core class without mount and unmount', () => {
     // @ts-expect-error the core class must implement mount and unmount
     createPreactPanel(class {})

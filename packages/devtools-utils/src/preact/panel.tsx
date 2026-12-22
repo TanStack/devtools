@@ -27,6 +27,7 @@ export function createPreactPanel<
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, props: TanStackDevtoolsPluginProps) => void
     unmount: () => void
+    update?: (props: TanStackDevtoolsPluginProps) => boolean | void
   },
 >(CoreClass: new () => TCoreDevtoolsClass) {
   function Panel(props: TComponentProps) {
@@ -34,7 +35,7 @@ export function createPreactPanel<
     const devtools = useRef<TCoreDevtoolsClass | null>(null)
     // The host often re-renders the panel with a new props object holding the
     // same values. Keep the previous object unless a value changed, so the core
-    // is remounted only for real changes such as the theme or open state.
+    // is updated only for real changes such as the theme or open state.
     // Preact has no concurrent rendering, so updating a ref during render is
     // safe and avoids the extra render a state update would cause.
     const coreProps = useRef(props)
@@ -45,22 +46,49 @@ export function createPreactPanel<
       coreProps.current = props
     }
     const currentProps = coreProps.current
+    // The props the core last received, through `mount` or `update`.
+    const passedProps = useRef<TComponentProps | null>(null)
+
     useEffect(() => {
-      if (devtools.current) return
-      devtools.current = new CoreClass()
       // Preact 11 clears the ref before this effect's cleanup runs.
       const el = devToolRef.current
+      if (!el) return
 
-      if (el) {
-        devtools.current.mount(el, currentProps)
-      }
+      const core = new CoreClass()
+      devtools.current = core
+      passedProps.current = coreProps.current
+      core.mount(el, coreProps.current)
 
       return () => {
-        if (el) {
-          devtools.current?.unmount()
-          devtools.current = null
-        }
+        // A failed `update` may have replaced the core mounted here.
+        devtools.current?.unmount()
+        devtools.current = null
+        passedProps.current = null
       }
+    }, [])
+
+    useEffect(() => {
+      const core = devtools.current
+      const el = devToolRef.current
+      if (!core || !el || passedProps.current === currentProps) return
+      passedProps.current = currentProps
+
+      // Pass the new props to the mounted core so it keeps its state. Mount a
+      // new core when it cannot take them: it has no `update`, or `update`
+      // returns `false` (for example, it is not mounted or failed to load).
+      if (
+        typeof core.update === 'function' &&
+        core.update(currentProps) !== false
+      ) {
+        return
+      }
+      core.unmount()
+      // Clear it first, so the cleanup does not unmount it again if the new
+      // core fails to construct.
+      devtools.current = null
+      const next = new CoreClass()
+      devtools.current = next
+      next.mount(el, currentProps)
     }, [currentProps])
 
     return <div style={{ height: '100%' }} ref={devToolRef} />

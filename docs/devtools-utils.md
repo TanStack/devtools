@@ -180,6 +180,8 @@ import { createPreactPanel } from '@tanstack/devtools-utils/preact'
 const [MyPanel, NoOpPanel] = createPreactPanel(MyDevtoolsCore)
 ```
 
+The Preact `Panel` mounts the core once. When a plugin prop value (such as `theme` or `devtoolsOpen`) changes, it calls `core.update(props)` so the panel keeps its state, and re-renders with equal values do nothing. If the core has no `update` method, or `update` returns `false`, it unmounts the core and mounts a new instance with the new props.
+
 ## Solid
 
 ### createSolidPlugin
