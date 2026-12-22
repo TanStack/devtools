@@ -173,4 +173,32 @@ describe('createPreactPanel', () => {
     act(() => render(null, host))
     expect(unmount).toHaveBeenCalledTimes(2)
   })
+
+  it('does not unmount the old core again when the new core fails to construct', () => {
+    const mount =
+      vi.fn<(el: HTMLElement, props: TanStackDevtoolsPluginProps) => void>()
+    const unmount = vi.fn<() => void>()
+    let constructed = 0
+    const [Panel] = createPreactPanel(
+      class {
+        mount = mount
+        unmount = unmount
+        constructor() {
+          constructed++
+          if (constructed > 1) throw new Error('construct failed')
+        }
+      },
+    )
+    const host = document.createElement('div')
+
+    act(() => render(h(Panel, { theme: 'dark', devtoolsOpen: true }), host))
+    expect(() =>
+      act(() => render(h(Panel, { theme: 'light', devtoolsOpen: true }), host)),
+    ).toThrow('construct failed')
+    expect(unmount).toHaveBeenCalledTimes(1)
+
+    act(() => render(null, host))
+    expect(unmount).toHaveBeenCalledTimes(1)
+    expect(mount).toHaveBeenCalledTimes(1)
+  })
 })

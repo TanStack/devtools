@@ -83,6 +83,9 @@ export function createPreactPanel<
         return
       }
       core.unmount()
+      // Clear it first, so the cleanup does not unmount it again if the new
+      // core fails to construct.
+      devtools.current = null
       const next = new CoreClass()
       devtools.current = next
       next.mount(el, currentProps)
