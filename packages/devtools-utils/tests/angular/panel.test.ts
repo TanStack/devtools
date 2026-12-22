@@ -144,6 +144,25 @@ describe('createAngularPanel', () => {
     })
   })
 
+  it('unmounts the previous core devtools only once when its replacement cannot be constructed', async () => {
+    const reportError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { inputs, destroy } = renderPanel(UpdatableCoreClass)
+    await appRef.whenStable()
+
+    update.mockReturnValueOnce(false)
+    constructed.mockImplementationOnce(() => {
+      throw new Error('constructor failed')
+    })
+    inputs.set({ theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+    expect(unmount).toHaveBeenCalledTimes(1)
+    expect(mount).toHaveBeenCalledTimes(1)
+
+    destroy()
+    expect(unmount).toHaveBeenCalledTimes(1)
+    reportError.mockRestore()
+  })
+
   it('updates a lazily loaded core devtools in place when the inputs change', async () => {
     const { inputs, destroy } = renderPanel(() =>
       Promise.resolve(UpdatableCoreClass),

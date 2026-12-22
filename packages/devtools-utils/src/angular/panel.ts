@@ -113,6 +113,10 @@ export function createAngularPanel<
               return
             }
             instance.unmount()
+            // Drop the unmounted core devtools before constructing a new one,
+            // so it is not unmounted again if that fails.
+            instance = null
+            mountedProps = null
             mountCore(Core)
           })
         })
