@@ -9,6 +9,7 @@ import {
   createStore,
   deep,
   useContext as getContext,
+  onCleanup,
   snapshot,
 } from 'solid-js'
 import { filterIssuesAboveThreshold, runAudit } from '../utils/ally-audit.utils'
@@ -26,7 +27,7 @@ import type {
 // context state
 //
 
-function createAllyValue() {
+function createAllyValue(props: AllyProviderProps) {
   const { theme } = createTheme()
   const [config, setConfig] =
     createStore<Required<A11yPluginOptions>>(mergeConfig())
@@ -70,9 +71,11 @@ function createAllyValue() {
     return results.filter((val) => val.impact === impactKey())
   })
 
+  // Closing devtools keeps the panel mounted, so the overlays come off the
+  // page while it is closed and are drawn again from the result on reopen.
   createEffect(
     () =>
-      config.showOverlays === false
+      config.showOverlays === false || props.devtoolsOpen === false
         ? null
         : allyResult.state === 'done'
           ? { issues: filteredIssues(), theme: theme() }
@@ -109,10 +112,13 @@ type ContextType = ReturnType<typeof createAllyValue>
 
 const AllyContext = createContext<ContextType>()
 
-type AllyProviderProps = {}
+type AllyProviderProps = {
+  devtoolsOpen: boolean
+}
 
 export const AllyProvider: ParentComponent<AllyProviderProps> = (props) => {
-  const value = createAllyValue()
+  const value = createAllyValue(props)
+  onCleanup(clearHighlights)
 
   return <AllyContext value={value}>{props.children}</AllyContext>
 }
