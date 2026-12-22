@@ -100,6 +100,7 @@ function createReactPanel<
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, props: DevtoolsPanelProps) => void
     unmount: () => void
+    update?: (props: DevtoolsPanelProps) => boolean | void
   },
 >(CoreClass: new () => TCoreDevtoolsClass): readonly [Panel, NoOpPanel]
 ```
@@ -134,7 +135,7 @@ The returned `Panel` component:
 - Creates a `div` with `height: 100%` and stores a ref to it.
 - Instantiates `CoreClass` on mount and calls `core.mount(el, props)`.
 - Calls `core.unmount()` on cleanup.
-- Re-mounts when the plugin props change.
+- Calls `core.update(props)` when a plugin prop value changes, so the mounted panel keeps its state. Cores built with `constructCoreClass` have this method. When the core has no `update` method, or `update` returns `false`, it unmounts the core and mounts a new one with the new props.
 
 `NoOpPanel` renders an empty fragment and does nothing.
 

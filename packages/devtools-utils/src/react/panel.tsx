@@ -25,29 +25,61 @@ export function createReactPanel<
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, props: TanStackDevtoolsPluginProps) => void
     unmount: () => void
+    update?: (props: TanStackDevtoolsPluginProps) => boolean | void
   },
 >(CoreClass: new () => TCoreDevtoolsClass) {
   function Panel(props: TComponentProps) {
     const devToolRef = useRef<HTMLDivElement>(null)
+    const coreRef = useRef<TCoreDevtoolsClass | null>(null)
     // The host often re-renders the panel with a new props object holding the
     // same values. Keep the previous object unless a value changed, so the core
-    // is remounted only for real changes such as the theme or open state.
+    // only gets real changes such as the theme or open state.
     const [coreProps, setCoreProps] = useState(props)
     if (coreProps !== props && !haveSameValues(coreProps, props)) {
       setCoreProps(props)
     }
+    // The props the core was last given, read by the mount effect so that it
+    // does not depend on them.
+    const corePropsRef = useRef(coreProps)
 
     useEffect(() => {
       const el = devToolRef.current
       if (!el) return
 
       const devtools = new CoreClass()
-      devtools.mount(el, coreProps)
+      devtools.mount(el, corePropsRef.current)
+      coreRef.current = devtools
 
-      // React can detach the ref before running this cleanup.
+      // React can detach the ref before running this cleanup, and the props
+      // effect may have replaced the core.
       return () => {
-        devtools.unmount()
+        coreRef.current?.unmount()
+        coreRef.current = null
       }
+    }, [])
+
+    useEffect(() => {
+      if (corePropsRef.current === coreProps) return
+      corePropsRef.current = coreProps
+
+      const devtools = coreRef.current
+      const el = devToolRef.current
+      if (!devtools || !el) return
+
+      // Pass the new props to the mounted core in place, so it keeps its state.
+      // A core without `update`, or one that could not take the props, is
+      // mounted again with them.
+      if (
+        typeof devtools.update === 'function' &&
+        devtools.update(coreProps) !== false
+      ) {
+        return
+      }
+      devtools.unmount()
+      coreRef.current = null
+      const next = new CoreClass()
+      next.mount(el, coreProps)
+      coreRef.current = next
     }, [coreProps])
 
     return <div style={{ height: '100%' }} ref={devToolRef} />
