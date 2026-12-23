@@ -45,7 +45,11 @@ function createAllyValue(props: AllyProviderProps) {
     'all',
   )
 
+  // The id of the issue picked in the list, or '' when none is.
+  const [selectedIssueId, setSelectedIssueId] = createSignal('')
+
   const triggerAllyScan = async () => {
+    setSelectedIssueId('')
     setAllyResult((result) => {
       result.state = 'scanning'
     })
@@ -54,6 +58,13 @@ function createAllyValue(props: AllyProviderProps) {
     setAllyResult((result) => {
       result.audit = audit
       result.state = 'done'
+    })
+  }
+
+  const toggleOverlays = () => {
+    if (config.showOverlays) setSelectedIssueId('')
+    setConfig((c) => {
+      c.showOverlays = !c.showOverlays
     })
   }
 
@@ -76,21 +87,28 @@ function createAllyValue(props: AllyProviderProps) {
     return results.filter((val) => val.impact === impactKey())
   })
 
+  // A selected issue that the filters hide no longer counts as selected.
+  const selectedIssue = createMemo(() =>
+    filteredIssues().find((issue) => issue.id === selectedIssueId()),
+  )
+
   // Closing devtools, or showing another tab of the same group, keeps the
   // panel mounted, so the overlays come off the page while it is hidden and
-  // are drawn again from the result when it is shown.
+  // are drawn again from the result when it is shown. A selected issue is
+  // drawn alone, so a redraw keeps it the only highlight. Hiding overlays
+  // clears the selection, but an issue selected after that is still drawn.
   // A memo, because a theme change can re-run this with the same values, and
   // an effect applies again even then. That redraw would query every issue
-  // selector again and replace the highlight of a selected issue.
-  const overlayIssues = createMemo(() =>
-    config.showOverlays === false ||
-    props.devtoolsOpen === false ||
-    props.visible === false
-      ? null
-      : allyResult.state === 'done'
-        ? filteredIssues()
-        : undefined,
-  )
+  // selector again.
+  const overlayIssues = createMemo(() => {
+    if (props.devtoolsOpen === false || props.visible === false) return null
+    // Read before the early return, so showing overlays always redraws.
+    const showOverlays = config.showOverlays
+    const selected = selectedIssue()
+    if (selected) return [selected]
+    if (!showOverlays) return null
+    return allyResult.state === 'done' ? filteredIssues() : undefined
+  })
   createEffect(overlayIssues, (issues) => {
     if (issues === null) clearHighlights()
     else if (issues) highlightAllIssues(issues, theme())
@@ -107,7 +125,11 @@ function createAllyValue(props: AllyProviderProps) {
 
     filteredIssues,
 
+    selectedIssueId,
+    setSelectedIssueId,
+
     triggerAllyScan,
+    toggleOverlays,
 
     setConfig,
     config,
