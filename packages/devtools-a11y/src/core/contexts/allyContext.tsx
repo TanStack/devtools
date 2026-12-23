@@ -44,6 +44,7 @@ function createAllyValue() {
     setAllyResult((result) => {
       result.state = 'scanning'
     })
+    clearHighlights()
     const audit = await runAudit(config)
     setAllyResult((result) => {
       result.audit = audit
