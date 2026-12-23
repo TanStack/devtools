@@ -7,12 +7,13 @@ import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
 
 interface DevtoolsProps {
   theme: TanStackDevtoolsTheme
+  devtoolsOpen: boolean
 }
 
 export default function Devtools(props: DevtoolsProps) {
   return (
     <ThemeContextProvider theme={props.theme}>
-      <AllyProvider>
+      <AllyProvider devtoolsOpen={props.devtoolsOpen}>
         <Shell />
       </AllyProvider>
     </ThemeContextProvider>
