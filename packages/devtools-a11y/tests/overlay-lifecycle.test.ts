@@ -130,6 +130,7 @@ describe('accessibility overlays', () => {
   afterEach(() => {
     clearHighlights()
     document.body.replaceChildren()
+    localStorage.clear()
     vi.mocked(runAudit).mockReset()
   })
 
@@ -275,6 +276,146 @@ describe('accessibility overlays', () => {
       flush()
       expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
       core.unmount()
+    })
+  })
+
+  describe('when an issue is selected', () => {
+    async function selectSecondIssue() {
+      const button = document.body.appendChild(document.createElement('button'))
+      button.id = 'bad-button'
+      const devtools = mountDevtools()
+      flush()
+      devtools.runButton().click()
+      await finishAudit({ ...audit, issues: [...audit.issues, secondIssue] })
+      expect(overlays()).toStrictEqual({ highlights: 2, tooltips: 2 })
+
+      devtools.issueButton('button-name').click()
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      expect(button).toHaveClass('tsd-a11y-highlight')
+      return { ...devtools, button }
+    }
+
+    const panelButton = (text: string) =>
+      [...document.querySelectorAll('button')].find(
+        (element) => element.textContent === text,
+      )!
+
+    it('redraws only the selected issue when devtools reopens', async () => {
+      const { dispose, setDevtoolsOpen, issueButton, button } =
+        await selectSecondIssue()
+
+      setDevtoolsOpen(false)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+      setDevtoolsOpen(true)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      expect(button).toHaveClass('tsd-a11y-highlight')
+      expect(issueButton('button-name')).toHaveAttribute('aria-pressed', 'true')
+      dispose()
+    })
+
+    it('redraws only the selected issue when the plugin tab is shown again', async () => {
+      const { dispose, setVisible, button } = await selectSecondIssue()
+
+      setVisible(false)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+      setVisible(true)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      expect(button).toHaveClass('tsd-a11y-highlight')
+      dispose()
+    })
+
+    it('scrolls to the issue only when it is clicked, not on a redraw', async () => {
+      const scrollIntoView = vi.fn<Element['scrollIntoView']>()
+      Element.prototype.scrollIntoView = scrollIntoView
+      const { dispose, setDevtoolsOpen } = await selectSecondIssue()
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+
+      setDevtoolsOpen(false)
+      flush()
+      setDevtoolsOpen(true)
+      flush()
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      dispose()
+      // @ts-expect-error jsdom does not implement scrollIntoView
+      delete Element.prototype.scrollIntoView
+    })
+
+    it('draws every issue again when the issue is deselected after a redraw', async () => {
+      const { dispose, setDevtoolsOpen, issueButton } =
+        await selectSecondIssue()
+
+      setDevtoolsOpen(false)
+      flush()
+      setDevtoolsOpen(true)
+      flush()
+
+      issueButton('button-name').click()
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 2, tooltips: 2 })
+      expect(issueButton('button-name')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      )
+      dispose()
+    })
+
+    it('keeps the selected issue the only highlight when overlays are shown again', async () => {
+      const { dispose, button } = await selectSecondIssue()
+
+      panelButton('Hide Overlays').click()
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+
+      panelButton('Show Overlays').click()
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      expect(button).toHaveClass('tsd-a11y-highlight')
+      dispose()
+    })
+
+    it('draws every issue when the rule of the selected issue is disabled', async () => {
+      // The stored config gets its own 'disabledRules' array, so disabling a
+      // rule here does not leak into the defaults of later tests.
+      localStorage.setItem(
+        'tanstack-devtools-a11y-config',
+        JSON.stringify({ disabledRules: [] }),
+      )
+      const { dispose, button } = await selectSecondIssue()
+
+      const card = button.ownerDocument
+        .querySelector('button[aria-pressed="true"]')!
+        .closest('article')!
+      ;[...card.querySelectorAll('button')]
+        .find((element) => element.textContent === 'Disable rule')!
+        .click()
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      expect(button).not.toHaveClass('tsd-a11y-highlight')
+      expect(document.getElementById('bad-image')).toHaveClass(
+        'tsd-a11y-highlight',
+      )
+      dispose()
+    })
+
+    it('clears the selection when the audit runs again', async () => {
+      const { dispose, runButton, issueButton } = await selectSecondIssue()
+
+      runButton().click()
+      flush()
+      await finishAudit({ ...audit, issues: [...audit.issues, secondIssue] })
+      expect(overlays()).toStrictEqual({ highlights: 2, tooltips: 2 })
+      expect(issueButton('button-name')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      )
+      dispose()
     })
   })
 

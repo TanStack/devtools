@@ -16,7 +16,6 @@ export function Shell() {
     createAllyContext()
 
   // ui state
-  const selectedIssueSignal = createSignal<string>('')
   const [displaySettings, setDisplaySettings] = createSignal<boolean>(false)
 
   const handleExport = (format: 'json' | 'csv') => {
@@ -146,7 +145,7 @@ export function Shell() {
           </Match>
 
           <Match when={allyResult.audit && allyResult.audit.issues.length > 0}>
-            <A11yIssueList selectedIssueSignal={selectedIssueSignal} />
+            <A11yIssueList />
           </Match>
         </Switch>
       </div>
