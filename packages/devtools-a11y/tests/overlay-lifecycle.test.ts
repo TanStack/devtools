@@ -2,9 +2,12 @@ import { render } from '@solidjs/web'
 import { createComponent, createSignal, flush } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Devtools from '../src/core/components'
+import { A11yDevtoolsCore } from '../src/core/core'
+import { getSeverityStyle } from '../src/core/styles/severity-theme'
 import { runAudit } from '../src/core/utils/ally-audit.utils'
 import { clearHighlights } from '../src/core/utils/ui.utils'
-import type { A11yAuditResult } from '../src/core/types/types'
+import type { TanStackDevtoolsTheme } from '@tanstack/devtools-ui'
+import type { A11yAuditResult, A11yIssue } from '../src/core/types/types'
 
 vi.mock(
   import('../src/core/utils/ally-audit.utils'),
@@ -57,11 +60,14 @@ const overlays = () => ({
 
 function mountDevtools() {
   const [devtoolsOpen, setDevtoolsOpen] = createSignal(true)
+  const [theme, setTheme] = createSignal<TanStackDevtoolsTheme>('dark')
   const host = document.body.appendChild(document.createElement('div'))
   const dispose = render(
     () =>
       createComponent(Devtools, {
-        theme: 'dark',
+        get theme() {
+          return theme()
+        },
         get devtoolsOpen() {
           return devtoolsOpen()
         },
@@ -72,8 +78,29 @@ function mountDevtools() {
     [...host.querySelectorAll('button')].find(
       (button) => button.textContent === 'Run Audit',
     )!
-  return { dispose, setDevtoolsOpen, runButton }
+  const issueButton = (ruleId: string) =>
+    [...host.querySelectorAll('button[aria-pressed]')].find((button) =>
+      button.textContent.includes(ruleId),
+    ) as HTMLButtonElement
+  return { dispose, setDevtoolsOpen, setTheme, runButton, issueButton }
 }
+
+const secondIssue: A11yIssue = {
+  ...audit.issues[0]!,
+  id: 'issue-2',
+  ruleId: 'button-name',
+  impact: 'serious',
+  nodes: [
+    {
+      selector: '#bad-button',
+      html: '<button id="bad-button"></button>',
+      failureSummary: 'Missing name',
+    },
+  ],
+}
+
+const overlayStyle = () =>
+  document.getElementById('tsd-a11y-highlight-styles')?.textContent ?? ''
 
 describe('accessibility overlays', () => {
   let resolveAudit: (result: A11yAuditResult) => void
@@ -95,8 +122,8 @@ describe('accessibility overlays', () => {
     vi.mocked(runAudit).mockReset()
   })
 
-  async function finishAudit() {
-    resolveAudit(audit)
+  async function finishAudit(result = audit) {
+    resolveAudit(result)
     await Promise.resolve()
     flush()
   }
@@ -151,5 +178,100 @@ describe('accessibility overlays', () => {
     flush()
     expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
     dispose()
+  })
+
+  describe('when the devtools theme changes', () => {
+    it('recolors the overlays without querying the issue selectors again', async () => {
+      const { dispose, setTheme, runButton } = mountDevtools()
+      flush()
+      runButton().click()
+      await finishAudit()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+
+      const replacement = document.createElement('img')
+      replacement.id = 'bad-image'
+      document.getElementById('bad-image')!.replaceWith(replacement)
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 1 })
+
+      setTheme('light')
+      flush()
+      expect(replacement).not.toHaveClass('tsd-a11y-highlight')
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 1 })
+      dispose()
+    })
+
+    it('does not query the issue selectors again when the core gets the new theme through update', async () => {
+      const host = document.body.appendChild(document.createElement('div'))
+      const core = new A11yDevtoolsCore()
+      await core.mount(host, { theme: 'dark', devtoolsOpen: true })
+      const runButton = await vi.waitFor(() => {
+        flush()
+        const button = [...host.querySelectorAll('button')].find(
+          (element) => element.textContent === 'Run Audit',
+        )
+        expect(button).toBeDefined()
+        return button!
+      })
+      runButton.click()
+      await finishAudit()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+
+      const replacement = document.createElement('img')
+      replacement.id = 'bad-image'
+      document.getElementById('bad-image')!.replaceWith(replacement)
+
+      core.update({ theme: 'light', devtoolsOpen: true })
+      flush()
+      expect(replacement).not.toHaveClass('tsd-a11y-highlight')
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 1 })
+      expect(overlayStyle()).toContain(
+        getSeverityStyle('critical', 'light').colors.border,
+      )
+      core.unmount()
+    })
+
+    it('rewrites the injected overlay style with the new theme colors', async () => {
+      const { dispose, setTheme, runButton } = mountDevtools()
+      flush()
+      runButton().click()
+      await finishAudit()
+      const dark = getSeverityStyle('critical', 'dark').colors
+      const light = getSeverityStyle('critical', 'light').colors
+      expect(dark.border).not.toBe(light.border)
+      expect(overlayStyle()).toContain(dark.border)
+
+      setTheme('light')
+      flush()
+      expect(
+        document.querySelectorAll('#tsd-a11y-highlight-styles'),
+      ).toHaveLength(1)
+      expect(overlayStyle()).toContain(light.border)
+      expect(overlayStyle()).not.toContain(dark.border)
+      dispose()
+    })
+
+    it('keeps the highlight of a selected issue', async () => {
+      const button = document.body.appendChild(document.createElement('button'))
+      button.id = 'bad-button'
+      const { dispose, setTheme, runButton, issueButton } = mountDevtools()
+      flush()
+      runButton().click()
+      await finishAudit({ ...audit, issues: [...audit.issues, secondIssue] })
+      expect(overlays()).toStrictEqual({ highlights: 2, tooltips: 2 })
+
+      issueButton('button-name').click()
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      expect(button).toHaveClass('tsd-a11y-highlight')
+
+      setTheme('light')
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      expect(button).toHaveClass('tsd-a11y-highlight')
+      expect(overlayStyle()).toContain(
+        getSeverityStyle('serious', 'light').colors.border,
+      )
+      dispose()
+    })
   })
 })

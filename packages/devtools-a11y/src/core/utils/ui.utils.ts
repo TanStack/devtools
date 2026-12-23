@@ -91,15 +91,29 @@ export const RULE_SET_LABELS: Record<RuleSetPreset, string> = {
 function injectStyles(theme: TanStackDevtoolsTheme): void {
   document.getElementById(HIGHLIGHT_STYLE_ID)?.remove()
 
+  const style = document.createElement('style')
+  style.id = HIGHLIGHT_STYLE_ID
+  style.textContent = overlayStyles(theme)
+  document.head.appendChild(style)
+}
+
+/**
+ * Recolor the overlays already on the page for a new theme. Only the injected
+ * styles change, so the highlighted elements are not queried again.
+ */
+export function updateOverlayTheme(theme: TanStackDevtoolsTheme): void {
+  const style = document.getElementById(HIGHLIGHT_STYLE_ID)
+  if (style) style.textContent = overlayStyles(theme)
+}
+
+function overlayStyles(theme: TanStackDevtoolsTheme): string {
   const semantic = resolveSemanticTheme(theme)
   const styleFor = (impact: SeverityThreshold) =>
     getSeverityStyle(impact, theme)
 
-  const style = document.createElement('style')
-  style.id = HIGHLIGHT_STYLE_ID
   // Highlights use outline which doesn't affect layout
   // Tooltips use fixed positioning to avoid layout shifts
-  style.textContent = `
+  return `
     .${HIGHLIGHT_CLASS}--critical {
       outline: ${styleFor('critical').outline} ${styleFor('critical').colors.border} !important;
       outline-offset: 2px !important;
@@ -158,7 +172,6 @@ function injectStyles(theme: TanStackDevtoolsTheme): void {
       color: ${styleFor('minor').colors.onFill};
     }
   `
-  document.head.appendChild(style)
 }
 
 /**
