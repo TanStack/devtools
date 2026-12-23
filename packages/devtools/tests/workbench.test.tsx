@@ -1640,6 +1640,59 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(events).not.toContain('destroy:one')
   })
 
+  it('renders a plugin again with visible false when another tab of its group is shown', () => {
+    localStorage.setItem(
+      TANSTACK_DEVTOOLS_STATE,
+      JSON.stringify({
+        activeTab: 'plugins',
+        activePlugins: ['one', 'two'],
+        layout: { kind: 'group', id: 'g0', tabs: ['one', 'two'], active: 0 },
+        height: 400,
+        persistOpen: true,
+      }),
+    )
+    const renders: Array<string> = []
+    const tracked = (id: string): TanStackDevtoolsPlugin => ({
+      ...plugin(id),
+      render: (mount, props) => {
+        renders.push(`${id}:${props.visible}:${props.devtoolsOpen}`)
+        mount.textContent = id
+      },
+    })
+    mountWorkbench([tracked('one'), tracked('two')])
+    expect(renders).toStrictEqual(['one:true:true', 'two:false:true'])
+
+    renders.length = 0
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="plugin-tab-two"]')!
+      .click()
+    expect(renders).toStrictEqual(['one:false:true', 'two:true:true'])
+
+    // Closing devtools leaves the shown tab as it is.
+    renders.length = 0
+    click('Close TanStack Devtools')
+    expect(renders).toStrictEqual(['one:false:false', 'two:true:false'])
+  })
+
+  it('does not render plugins again when a split is resized', () => {
+    mountWorkbench([plugin('one'), plugin('two')])
+    click('Plugin one')
+    click('Plugin two')
+    const stored = () =>
+      JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout
+    expect(stored().kind).toBe('split')
+    const sizesBefore = stored().sizes
+
+    events.length = 0
+    document
+      .querySelector<HTMLElement>('[data-testid="plugin-splitter"]')!
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      )
+    expect(stored().sizes).not.toStrictEqual(sizesBefore)
+    expect(events).toStrictEqual([])
+  })
+
   it('gives three active plugins equal shares and a draggable gutter between each', () => {
     mountWorkbench(['one', 'two', 'three'].map(plugin))
     for (const name of ['Plugin one', 'Plugin two', 'Plugin three']) click(name)

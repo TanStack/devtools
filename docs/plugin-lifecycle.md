@@ -13,6 +13,7 @@ All plugins implement the `TanStackDevtoolsPlugin` interface, which is the low-l
 interface TanStackDevtoolsPluginProps {
   theme: 'dark' | 'light'
   devtoolsOpen: boolean
+  visible?: boolean
 }
 
 interface TanStackDevtoolsPlugin {
@@ -74,7 +75,7 @@ The plugin strip calls `destroyTitle(heading)` when it removes a title, includin
 
 ### `render` (required)
 
-The main rendering function receives a `<div>` container element and the current `{ theme, devtoolsOpen }` props. Your job is to render your plugin UI into this container using whatever approach you prefer - raw DOM manipulation, a framework portal, or anything else.
+The main rendering function receives a `<div>` container element and the current `{ theme, devtoolsOpen, visible }` props. Your job is to render your plugin UI into this container using whatever approach you prefer - raw DOM manipulation, a framework portal, or anything else.
 
 ```ts
 render: (el, { theme, devtoolsOpen }) => {
@@ -86,6 +87,9 @@ The `render` function is called:
 
 1. When the plugin's tab is first activated (clicked or opened by default).
 2. When the theme or devtools open state changes, so your UI can adapt.
+3. When another tab in the plugin's group is shown, or the plugin's tab is shown again.
+
+`visible` is `false` while another tab in the same group is shown. The hidden pane stays mounted, so the plugin keeps its state. Use `visible` to stop work that only makes sense on screen, such as drawing on the host page. It does not reflect `devtoolsOpen`: a plugin whose tab is shown keeps `visible: true` while the devtools are closed, so check both. A `name` function does not receive `visible`, and a caller that does not know may leave it `undefined`, which means visible.
 
 ### `destroy` (optional)
 
@@ -113,11 +117,11 @@ Here is what happens when you provide plugins to the devtools:
 
 3. **Title rendering** - For each plugin, the core checks if `name` is a string or function. If it is a string, the text is set directly on the heading element. If it is a function, the function is called with the heading element and current plugin props.
 
-4. **Plugin activation** - When the user clicks a plugin's tab (or the plugin is auto-opened via `defaultOpen`), the plugin is added to the `activePlugins` list. The core then calls `plugin.render(container, props)` with the content `<div>` and `{ theme, devtoolsOpen }`.
+4. **Plugin activation** - When the user clicks a plugin's tab (or the plugin is auto-opened via `defaultOpen`), the plugin is added to the `activePlugins` list. The core then calls `plugin.render(container, props)` with the content `<div>` and `{ theme, devtoolsOpen, visible }`.
 
 5. **Rendering** - The container is a regular `<div>` element. Your plugin can render anything into it - DOM nodes, a framework component tree via portals, a canvas, an iframe, etc.
 
-6. **Plugin prop changes** - When the theme or devtools open state changes, `render` is called again with the new props. Your plugin should update accordingly.
+6. **Plugin prop changes** - When the theme, the devtools open state or the shown tab of the plugin's group changes, `render` is called again with the new props. Your plugin should update accordingly.
 
 ```mermaid
 flowchart TD
@@ -193,7 +197,7 @@ The Solid adapter uses Solid's `<Portal>` component to mount your JSX into the c
 
 Since the devtools core is itself built in Solid, this is the most native integration. Your component runs inside the same Solid reactive system as the devtools shell.
 
-When `render` or `name` is a function, it receives `{ theme, devtoolsOpen }` as reactive props. When the theme or open state changes, the adapter updates these props in place. It does not create your plugin again, so the plugin keeps its state. Read the props where Solid tracks them, such as `props.theme` in JSX or a `createMemo`. A component that destructures its props keeps the first values. A `render` function that reads a prop at its top level, for example `(el, { theme }) => …`, runs again when that prop changes. The adapter creates the plugin again only when its `render` or `name` changes, after the pane is destroyed, or on the next call after rendering the plugin throws. Each plugin renders inside its own error boundary, so an error in the plugin, including in one of its effects, is logged and doesn't stop the devtools from updating. After an update throws, the plugin shows its last content until the next call creates it again. On Solid 2, an error in the compute function of a `createEffect` is logged and skipped instead, so the plugin is not created again. That effect runs again only when one of its sources changes.
+When `render` or `name` is a function, it receives the plugin props as reactive props: `{ theme, devtoolsOpen, visible }` for `render`, `{ theme, devtoolsOpen }` for `name`. When one of them changes, the adapter updates these props in place. It does not create your plugin again, so the plugin keeps its state. Read the props where Solid tracks them, such as `props.theme` in JSX or a `createMemo`. A component that destructures its props keeps the first values. A `render` function that reads a prop at its top level, for example `(el, { theme }) => …`, runs again when that prop changes. The adapter creates the plugin again only when its `render` or `name` changes, after the pane is destroyed, or on the next call after rendering the plugin throws. Each plugin renders inside its own error boundary, so an error in the plugin, including in one of its effects, is logged and doesn't stop the devtools from updating. After an update throws, the plugin shows its last content until the next call creates it again. On Solid 2, an error in the compute function of a `createEffect` is logged and skipped instead, so the plugin is not created again. That effect runs again only when one of its sources changes.
 
 ### Vue
 
@@ -240,7 +244,7 @@ The Svelte adapter mounts the plugin component directly into the container and f
 <TanStackDevtools {plugins} />
 ```
 
-Internally, the adapter mounts a Svelte host component into the plugin container with `{ theme, devtoolsOpen, ...plugin.props }`. Repeated renders update that host's component and props, preserving the mounted plugin's state when its component identity is unchanged. The host is unmounted when the plugin is destroyed or the adapter shuts down, which runs the component's Svelte cleanup lifecycle.
+Internally, the adapter mounts a Svelte host component into the plugin container with `{ theme, devtoolsOpen, visible, ...plugin.props }`. Repeated renders update that host's component and props, preserving the mounted plugin's state when its component identity is unchanged. The host is unmounted when the plugin is destroyed or the adapter shuts down, which runs the component's Svelte cleanup lifecycle.
 
 ### The Key Insight
 

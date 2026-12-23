@@ -30,6 +30,15 @@ import type {
 export interface TanStackDevtoolsPluginProps {
   theme: TanStackDevtoolsTheme
   devtoolsOpen: boolean
+  /**
+   * Whether the plugin's tab is the one shown in its group. Another tab in the
+   * same group hides the pane without unmounting it, so `render` is called
+   * again with `false`. It does not reflect `devtoolsOpen`.
+   *
+   * Passed to `render` only, not to a `name` function. `undefined` means the
+   * caller does not know, so treat it as visible.
+   */
+  visible?: boolean
 }
 export interface TanStackDevtoolsPlugin {
   /**
