@@ -360,11 +360,12 @@ export const PluginWorkspace = (props: {
 
   // Hand each plugin its mount node. Re-runs when the theme, the open state or
   // the shown tab of a group changes, which is the documented contract for
-  // `render`. A hidden tab stays mounted, so `visible` is how its plugin learns
-  // that it is out of sight.
+  // `render`. A hidden tab stays mounted, and so does the whole workspace while
+  // another destination is shown, so `visible` is how its plugin learns that it
+  // is out of sight.
   createEffect(
     () => {
-      const shown = visibleTabs()
+      const shown = props.visible ? visibleTabs() : []
       const refs = pluginRefs()
       return activePlugins().map((pluginId) => ({
         pluginId,

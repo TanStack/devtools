@@ -87,9 +87,9 @@ The `render` function is called:
 
 1. When the plugin's tab is first activated (clicked or opened by default).
 2. When the theme or devtools open state changes, so your UI can adapt.
-3. When another tab in the plugin's group is shown, or the plugin's tab is shown again.
+3. When another tab in the plugin's group or another destination, such as Settings or the Marketplace, is shown, and when the plugin's pane is shown again.
 
-`visible` is `false` while another tab in the same group is shown. The hidden pane stays mounted, so the plugin keeps its state. Use `visible` to stop work that only makes sense on screen, such as drawing on the host page. It does not reflect `devtoolsOpen`: a plugin whose tab is shown keeps `visible: true` while the devtools are closed, so check both. A `name` function does not receive `visible`, and a caller that does not know may leave it `undefined`, which means visible.
+`visible` is `false` while another tab in the same group is shown, and while the devtools show another destination, such as Settings or the Marketplace. The hidden pane stays mounted, so the plugin keeps its state. Use `visible` to stop work that only makes sense on screen, such as drawing on the host page. It does not reflect `devtoolsOpen`: a plugin whose tab is shown keeps `visible: true` while the devtools are closed, so check both. A `name` function does not receive `visible`, and a caller that does not know may leave it `undefined`, which means visible.
 
 ### `destroy` (optional)
 
