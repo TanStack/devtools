@@ -39,7 +39,7 @@ type TanStackDevtoolsSveltePlugin = {
 | --- | --- | --- |
 | `id` | `string` (optional) | Unique identifier for the plugin. |
 | `component` | `Component<any>` | The Svelte component to render as the plugin panel content. It receives the shared `theme`, `devtoolsOpen` and `visible` props. |
-| `name` | `string \| Component<any>` | Display name for the tab title. A custom Svelte component receives the same merged plugin props. |
+| `name` | `string \| Component<any>` | Display name for the tab title. A custom Svelte component receives `{ theme, devtoolsOpen, ...plugin.props }`, without `visible`. |
 | `props` | `Record<string, any>` (optional) | Additional props merged with the shared plugin props when the component mounts. |
 | `defaultOpen` | `boolean` (optional) | Whether this plugin tab should be open by default. |
 
