@@ -60,6 +60,7 @@ const overlays = () => ({
 
 function mountDevtools() {
   const [devtoolsOpen, setDevtoolsOpen] = createSignal(true)
+  const [visible, setVisible] = createSignal<boolean | undefined>(undefined)
   const [theme, setTheme] = createSignal<TanStackDevtoolsTheme>('dark')
   const host = document.body.appendChild(document.createElement('div'))
   const dispose = render(
@@ -70,6 +71,9 @@ function mountDevtools() {
         },
         get devtoolsOpen() {
           return devtoolsOpen()
+        },
+        get visible() {
+          return visible()
         },
       }),
     host,
@@ -82,7 +86,14 @@ function mountDevtools() {
     [...host.querySelectorAll('button[aria-pressed]')].find((button) =>
       button.textContent.includes(ruleId),
     ) as HTMLButtonElement
-  return { dispose, setDevtoolsOpen, setTheme, runButton, issueButton }
+  return {
+    dispose,
+    setDevtoolsOpen,
+    setVisible,
+    setTheme,
+    runButton,
+    issueButton,
+  }
 }
 
 const secondIssue: A11yIssue = {
@@ -178,6 +189,93 @@ describe('accessibility overlays', () => {
     flush()
     expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
     dispose()
+  })
+
+  describe('when another plugin tab of the same group is shown', () => {
+    it('removes the overlays while the tab is hidden and redraws them when it is shown', async () => {
+      const { dispose, setVisible, runButton } = mountDevtools()
+      flush()
+      runButton().click()
+      await finishAudit()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+
+      setVisible(false)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+      setVisible(true)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      dispose()
+    })
+
+    it('treats an undefined visible as shown', async () => {
+      const { dispose, setVisible, runButton } = mountDevtools()
+      flush()
+      runButton().click()
+      await finishAudit()
+
+      setVisible(false)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+      setVisible(undefined)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      dispose()
+    })
+
+    it('does not draw a result that arrives while the tab is hidden', async () => {
+      const { dispose, setVisible, runButton } = mountDevtools()
+      flush()
+      runButton().click()
+      setVisible(false)
+      flush()
+      await finishAudit()
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+      setVisible(true)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      dispose()
+    })
+
+    it('removes and redraws the overlays when the core gets visible through update', async () => {
+      const host = document.body.appendChild(document.createElement('div'))
+      const core = new A11yDevtoolsCore()
+      await core.mount(host, { theme: 'dark', devtoolsOpen: true })
+      const runButton = await vi.waitFor(() => {
+        flush()
+        const button = [...host.querySelectorAll('button')].find(
+          (element) => element.textContent === 'Run Audit',
+        )
+        expect(button).toBeDefined()
+        return button!
+      })
+      runButton.click()
+      await finishAudit()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+
+      // Not yet a key of the core props type, so passed as a variable.
+      const hidden = {
+        theme: 'dark',
+        devtoolsOpen: true,
+        visible: false,
+      } as const
+      core.update(hidden)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+      const shown = {
+        theme: 'dark',
+        devtoolsOpen: true,
+        visible: true,
+      } as const
+      core.update(shown)
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      core.unmount()
+    })
   })
 
   describe('when the devtools theme changes', () => {
