@@ -14,18 +14,29 @@ export const DEFAULT_CONFIG: Required<A11yPluginOptions> = {
 }
 
 /**
+ * Merge a partial config over the defaults. The result gets its own
+ * `disabledRules` array, so mutating it never changes `DEFAULT_CONFIG`.
+ */
+function withDefaults(
+  config: Partial<A11yPluginOptions>,
+): Required<A11yPluginOptions> {
+  const merged = { ...DEFAULT_CONFIG, ...config }
+  return { ...merged, disabledRules: [...merged.disabledRules] }
+}
+
+/**
  * Load configuration from localStorage
  */
 export function loadConfig(): Required<A11yPluginOptions> {
   if (typeof localStorage === 'undefined') {
-    return DEFAULT_CONFIG
+    return withDefaults({})
   }
 
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored) {
       const parsed = JSON.parse(stored) as Partial<A11yPluginOptions>
-      return { ...DEFAULT_CONFIG, ...parsed }
+      return withDefaults(parsed)
     }
   } catch (error) {
     console.warn(
@@ -34,7 +45,7 @@ export function loadConfig(): Required<A11yPluginOptions> {
     )
   }
 
-  return DEFAULT_CONFIG
+  return withDefaults({})
 }
 
 /**
@@ -61,8 +72,7 @@ export function mergeConfig(
   options: A11yPluginOptions = {},
 ): Required<A11yPluginOptions> {
   if (options.persistSettings !== false) {
-    const saved = loadConfig()
-    return { ...saved, ...options }
+    return withDefaults({ ...loadConfig(), ...options })
   }
-  return { ...DEFAULT_CONFIG, ...options }
+  return withDefaults(options)
 }
