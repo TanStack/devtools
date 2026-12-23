@@ -341,6 +341,22 @@ export const PluginWorkspace = (props: {
     return group !== null && group.tabs[group.active] === tabId
   }
 
+  /**
+   * The open plugins whose tab is the one shown in its group. A memo, so that
+   * resizing a split, which replaces the layout, does not render every plugin
+   * again.
+   */
+  const visibleTabs = createMemo(() => activePlugins().filter(isVisibleTab), {
+    equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+  })
+
+  /**
+   * Whether the workspace itself is shown. A memo, because `props.visible` is
+   * worked out from the whole devtools state, and moving between two other
+   * destinations would otherwise render every plugin again.
+   */
+  const workspaceShown = createMemo(() => props.visible)
+
   const pluginById = (id: string) => plugins()?.find((entry) => entry.id === id)
 
   const titleOf = (id: string) => {
@@ -349,17 +365,24 @@ export const PluginWorkspace = (props: {
     return typeof plugin.name === 'string' ? plugin.name : id
   }
 
-  // Hand each plugin its mount node. Re-runs when the theme or open state
-  // changes, which is the documented contract for `render`.
+  // Hand each plugin its mount node. Re-runs when the theme, the open state or
+  // the shown tab of a group changes, which is the documented contract for
+  // `render`. A hidden tab stays mounted, and so does the whole workspace while
+  // another destination is shown, so `visible` is how its plugin learns that it
+  // is out of sight.
   createEffect(
     () => {
-      const renderProps = { theme: theme(), devtoolsOpen: props.isOpen }
+      const shown = workspaceShown() ? visibleTabs() : []
       const refs = pluginRefs()
       return activePlugins().map((pluginId) => ({
         pluginId,
         render: pluginById(pluginId)?.render,
         ref: refs.get(pluginId),
-        renderProps,
+        renderProps: {
+          theme: theme(),
+          devtoolsOpen: props.isOpen,
+          visible: shown.includes(pluginId),
+        },
       }))
     },
     (mounts) => {

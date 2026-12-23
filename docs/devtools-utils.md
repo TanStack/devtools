@@ -272,7 +272,7 @@ The returned functions differ from the JSX-based variants:
 - **`Plugin(props)`** -- returns `{ name, component, props }` where `component` is your Vue component.
 - **`NoOpPlugin(props)`** -- returns `{ name, component: Fragment, props }` where the component is Vue's built-in `Fragment` (renders nothing visible).
 
-Both accept props that get forwarded to the component. Their type is inferred from the component's props: `theme` and `devtoolsOpen` are left out when the component accepts the values `@tanstack/vue-devtools` passes for them (and required otherwise, so they are overridden), and a component with a `devtoolsProps` prop (such as one created with `createVuePanel`) takes the props it expects there.
+Both accept props that get forwarded to the component. Their type is inferred from the component's props: `theme`, `devtoolsOpen` and `visible` are left out when the component accepts the values `@tanstack/vue-devtools` passes for them (and required otherwise, so they are overridden), and a component with a `devtoolsProps` prop (such as one created with `createVuePanel`) takes the props it expects there.
 
 ### createVuePanel
 
@@ -336,7 +336,7 @@ import { createSveltePanel } from '@tanstack/devtools-utils/svelte'
 const [MyPanel, NoOpPanel] = createSveltePanel(MyDevtoolsCore)
 ```
 
-The panel constructs the core without arguments. It creates a `div` element, passes the complete `{ theme, devtoolsOpen }` plugin props to `mount()`, and registers `unmount()` with Svelte's component cleanup lifecycle.
+The panel constructs the core without arguments. It creates a `div` element, passes the complete `{ theme, devtoolsOpen, visible }` plugin props to `mount()`, and registers `unmount()` with Svelte's component cleanup lifecycle.
 
 When a plugin prop gets a new value, such as the theme or the open state, the panel passes the new props to the core's `update()` method, so the mounted panel keeps its state. Props with the same values do nothing. If the core has no `update()` method, or `update()` returns `false`, the panel unmounts the core and mounts a new one with the new props.
 
