@@ -14,7 +14,11 @@ import {
 } from 'solid-js'
 import { filterIssuesAboveThreshold, runAudit } from '../utils/ally-audit.utils'
 import { mergeConfig, saveConfig } from '../utils/config.utils'
-import { clearHighlights, highlightAllIssues } from '../utils/ui.utils'
+import {
+  clearHighlights,
+  highlightAllIssues,
+  updateOverlayTheme,
+} from '../utils/ui.utils'
 import type { ParentComponent } from 'solid-js'
 // types
 import type {
@@ -74,18 +78,23 @@ function createAllyValue(props: AllyProviderProps) {
 
   // Closing devtools keeps the panel mounted, so the overlays come off the
   // page while it is closed and are drawn again from the result on reopen.
-  createEffect(
-    () =>
-      config.showOverlays === false || props.devtoolsOpen === false
-        ? null
-        : allyResult.state === 'done'
-          ? { issues: filteredIssues(), theme: theme() }
-          : undefined,
-    (overlay) => {
-      if (overlay === null) clearHighlights()
-      else if (overlay) highlightAllIssues(overlay.issues, overlay.theme)
-    },
+  // A memo, because a theme change can re-run this with the same values, and
+  // an effect applies again even then. That redraw would query every issue
+  // selector again and replace the highlight of a selected issue.
+  const overlayIssues = createMemo(() =>
+    config.showOverlays === false || props.devtoolsOpen === false
+      ? null
+      : allyResult.state === 'done'
+        ? filteredIssues()
+        : undefined,
   )
+  createEffect(overlayIssues, (issues) => {
+    if (issues === null) clearHighlights()
+    else if (issues) highlightAllIssues(issues, theme())
+  })
+
+  // The theme only recolors the overlays that are already drawn.
+  createEffect(theme, updateOverlayTheme)
 
   createEffect(() => snapshot(deep(config)), saveConfig)
 
