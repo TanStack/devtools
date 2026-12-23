@@ -67,7 +67,7 @@ describe('audit overlays', () => {
     image.id = 'bad-image'
     const host = document.body.appendChild(document.createElement('div'))
     const dispose = render(
-      () => createComponent(Devtools, { theme: 'dark' }),
+      () => createComponent(Devtools, { theme: 'dark', devtoolsOpen: true }),
       host,
     )
     flush()
