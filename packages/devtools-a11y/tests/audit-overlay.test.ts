@@ -108,4 +108,49 @@ describe('audit overlays', () => {
 
     dispose()
   })
+
+  it('should clear the highlight of a selected issue before re-running an audit while overlays are hidden', async () => {
+    const image = document.body.appendChild(document.createElement('img'))
+    image.id = 'bad-image'
+    const host = document.body.appendChild(document.createElement('div'))
+    const dispose = render(
+      () => createComponent(Devtools, { theme: 'dark', devtoolsOpen: true }),
+      host,
+    )
+    flush()
+    const button = (text: string) =>
+      [...host.querySelectorAll('button')].find(
+        (element) => element.textContent === text,
+      )!
+
+    vi.mocked(runAudit).mockResolvedValueOnce(audit)
+    button('Run Audit').click()
+    await vi.waitFor(() =>
+      expect(overlayCount()).toStrictEqual({ highlights: 1, tooltips: 1 }),
+    )
+
+    button('Hide Overlays').click()
+    flush()
+    expect(overlayCount()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+    host.querySelector<HTMLButtonElement>('article button')!.click()
+    flush()
+    expect(overlayCount()).toStrictEqual({ highlights: 1, tooltips: 1 })
+
+    let finishAudit!: (result: A11yAuditResult) => void
+    vi.mocked(runAudit).mockImplementationOnce(
+      () => new Promise((resolve) => (finishAudit = resolve)),
+    )
+    button('Run Audit').click()
+    flush()
+
+    expect(overlayCount()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+    finishAudit(audit)
+    await vi.waitFor(() => expect(button('Run Audit')).toBeInTheDocument())
+    flush()
+    expect(overlayCount()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+    dispose()
+  })
 })
