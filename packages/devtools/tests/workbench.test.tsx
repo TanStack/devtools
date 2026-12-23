@@ -1708,6 +1708,53 @@ describe('workbench', { timeout: 30_000 }, () => {
     }
   })
 
+  it('does not render plugins again when moving between other destinations', () => {
+    const renders: Array<string> = []
+    const tracked = (id: string): TanStackDevtoolsPlugin => ({
+      ...plugin(id),
+      render: (mount, props) => {
+        renders.push(`${id}:${props.visible}`)
+        mount.textContent = id
+      },
+    })
+    mountWorkbench([tracked('one'), tracked('two')])
+    click('Plugin one')
+    click('Settings')
+    expect(renders.at(-1)).toBe('one:false')
+
+    // The workspace stays hidden, so `visible` does not change.
+    renders.length = 0
+    click('SEO')
+    click('Marketplace')
+    click('Settings')
+    expect(renders).toStrictEqual([])
+  })
+
+  it('renders every pane of a split with visible false while another destination is shown', () => {
+    const renders: Array<string> = []
+    const tracked = (id: string): TanStackDevtoolsPlugin => ({
+      ...plugin(id),
+      render: (mount, props) => {
+        renders.push(`${id}:${props.visible}`)
+        mount.textContent = id
+      },
+    })
+    mountWorkbench([tracked('one'), tracked('two')])
+    click('Plugin one')
+    click('Plugin two')
+    expect(
+      JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout.kind,
+    ).toBe('split')
+
+    renders.length = 0
+    click('Settings')
+    expect(renders).toStrictEqual(['one:false', 'two:false'])
+
+    renders.length = 0
+    click('Plugins')
+    expect(renders).toStrictEqual(['one:true', 'two:true'])
+  })
+
   it('does not render plugins again when a split is resized', () => {
     mountWorkbench([plugin('one'), plugin('two')])
     click('Plugin one')

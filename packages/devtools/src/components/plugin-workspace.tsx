@@ -350,6 +350,13 @@ export const PluginWorkspace = (props: {
     equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
   })
 
+  /**
+   * Whether the workspace itself is shown. A memo, because `props.visible` is
+   * worked out from the whole devtools state, and moving between two other
+   * destinations would otherwise render every plugin again.
+   */
+  const workspaceShown = createMemo(() => props.visible)
+
   const pluginById = (id: string) => plugins()?.find((entry) => entry.id === id)
 
   const titleOf = (id: string) => {
@@ -365,7 +372,7 @@ export const PluginWorkspace = (props: {
   // is out of sight.
   createEffect(
     () => {
-      const shown = props.visible ? visibleTabs() : []
+      const shown = workspaceShown() ? visibleTabs() : []
       const refs = pluginRefs()
       return activePlugins().map((pluginId) => ({
         pluginId,
