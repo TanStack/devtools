@@ -381,12 +381,6 @@ describe('accessibility overlays', () => {
     })
 
     it('draws every issue when the rule of the selected issue is disabled', async () => {
-      // The stored config gets its own 'disabledRules' array, so disabling a
-      // rule here does not leak into the defaults of later tests.
-      localStorage.setItem(
-        'tanstack-devtools-a11y-config',
-        JSON.stringify({ disabledRules: [] }),
-      )
       const { dispose, button } = await selectSecondIssue()
 
       const card = button.ownerDocument
