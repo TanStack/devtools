@@ -76,13 +76,16 @@ function createAllyValue(props: AllyProviderProps) {
     return results.filter((val) => val.impact === impactKey())
   })
 
-  // Closing devtools keeps the panel mounted, so the overlays come off the
-  // page while it is closed and are drawn again from the result on reopen.
+  // Closing devtools, or showing another tab of the same group, keeps the
+  // panel mounted, so the overlays come off the page while it is hidden and
+  // are drawn again from the result when it is shown.
   // A memo, because a theme change can re-run this with the same values, and
   // an effect applies again even then. That redraw would query every issue
   // selector again and replace the highlight of a selected issue.
   const overlayIssues = createMemo(() =>
-    config.showOverlays === false || props.devtoolsOpen === false
+    config.showOverlays === false ||
+    props.devtoolsOpen === false ||
+    props.visible === false
       ? null
       : allyResult.state === 'done'
         ? filteredIssues()
@@ -124,6 +127,7 @@ const AllyContext = createContext<ContextType>()
 
 type AllyProviderProps = {
   devtoolsOpen: boolean
+  visible?: boolean
 }
 
 export const AllyProvider: ParentComponent<AllyProviderProps> = (props) => {
