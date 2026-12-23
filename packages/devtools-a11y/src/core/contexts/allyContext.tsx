@@ -78,9 +78,9 @@ function createAllyValue(props: AllyProviderProps) {
 
   // Closing devtools keeps the panel mounted, so the overlays come off the
   // page while it is closed and are drawn again from the result on reopen.
-  // A memo, so new props with the same values (a theme change reaches the
-  // panel as a new props object) do not redraw: a redraw queries every issue
-  // selector again and replaces the highlight of a selected issue.
+  // A memo, because a theme change can re-run this with the same values, and
+  // an effect applies again even then. That redraw would query every issue
+  // selector again and replace the highlight of a selected issue.
   const overlayIssues = createMemo(() =>
     config.showOverlays === false || props.devtoolsOpen === false
       ? null
