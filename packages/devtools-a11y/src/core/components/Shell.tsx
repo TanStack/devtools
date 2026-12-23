@@ -12,8 +12,13 @@ export function Shell() {
   const styles = createStyles()
 
   // ally context
-  const { filteredIssues, allyResult, config, setConfig, triggerAllyScan } =
-    createAllyContext()
+  const {
+    filteredIssues,
+    allyResult,
+    config,
+    toggleOverlays,
+    triggerAllyScan,
+  } = createAllyContext()
 
   // ui state
   const [displaySettings, setDisplaySettings] = createSignal<boolean>(false)
@@ -80,11 +85,7 @@ export function Shell() {
             <Button
               data-tsd-selected={showOverlayState() ? 'true' : undefined}
               variant={showOverlayState() ? 'success' : 'warning'}
-              onClick={() =>
-                setConfig((c) => {
-                  c.showOverlays = !c.showOverlays
-                })
-              }
+              onClick={toggleOverlays}
             >
               {showOverlayState() ? 'Hide' : 'Show'} Overlays
             </Button>

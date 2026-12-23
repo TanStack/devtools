@@ -366,17 +366,40 @@ describe('accessibility overlays', () => {
       dispose()
     })
 
-    it('keeps the selected issue the only highlight when overlays are shown again', async () => {
-      const { dispose, button } = await selectSecondIssue()
+    it('clears the selection when overlays are hidden and draws every issue when they are shown again', async () => {
+      const { dispose, issueButton } = await selectSecondIssue()
 
       panelButton('Hide Overlays').click()
       flush()
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 0 })
+      expect(issueButton('button-name')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      )
+
+      panelButton('Show Overlays').click()
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 2, tooltips: 2 })
+      dispose()
+    })
+
+    it('redraws only an issue selected while overlays are hidden when they are shown again', async () => {
+      const { dispose, issueButton, button } = await selectSecondIssue()
+      panelButton('Hide Overlays').click()
+      flush()
+      issueButton('button-name').click()
+      flush()
       expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+
+      const replacement = document.createElement('button')
+      replacement.id = 'bad-button'
+      button.replaceWith(replacement)
 
       panelButton('Show Overlays').click()
       flush()
       expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
-      expect(button).toHaveClass('tsd-a11y-highlight')
+      expect(replacement).toHaveClass('tsd-a11y-highlight')
+      expect(issueButton('button-name')).toHaveAttribute('aria-pressed', 'true')
       dispose()
     })
 
