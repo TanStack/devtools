@@ -4,8 +4,9 @@ import { tokens } from '../src/styles/tokens'
 
 const commonTheme = {
   font: {
-    display: "'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif",
-    body: "'Inter', ui-sans-serif, system-ui, sans-serif",
+    display:
+      "'TanStack Devtools Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif",
+    body: "'TanStack Devtools Inter', ui-sans-serif, system-ui, sans-serif",
     mono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
   },
   space: { 1: '4px', 2: '8px', 3: '12px', 4: '16px' },

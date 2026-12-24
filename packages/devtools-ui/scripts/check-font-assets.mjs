@@ -297,7 +297,10 @@ try {
     const consumerDist = join(resolvedConsumerDirectory, 'dist')
     inspectFonts(join(consumerDist, 'assets'))
     const consumerOutput = inspectGeneratedFontUrls(consumerDist)
-    for (const marker of ['Bricolage Grotesque', 'Inter']) {
+    for (const marker of [
+      'TanStack Devtools Bricolage Grotesque',
+      'TanStack Devtools Inter',
+    ]) {
       if (!consumerOutput.includes(marker)) {
         fail(`consumer output is missing font marker: ${marker}`)
       }

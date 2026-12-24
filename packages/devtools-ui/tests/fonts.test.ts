@@ -80,17 +80,22 @@ describe('devtools fonts', () => {
   })
 
   it('defines both external font faces with swap rendering', () => {
-    expect(devtoolsFontCss).toContain("font-family: 'Bricolage Grotesque'")
+    expect(devtoolsFontCss).toContain(
+      "font-family: 'TanStack Devtools Bricolage Grotesque'",
+    )
     expect(devtoolsFontCss).toContain('BricolageGrotesque-Bold.ttf')
     expect(devtoolsFontCss).toContain("format('truetype')")
     expect(devtoolsFontCss).toMatch(
-      /font-family: 'Bricolage Grotesque'[\s\S]*font-weight:\s*700/,
+      /font-family: 'TanStack Devtools Bricolage Grotesque'[\s\S]*font-weight:\s*700/,
     )
-    expect(devtoolsFontCss).toContain("font-family: 'Inter'")
+    expect(devtoolsFontCss).toContain("font-family: 'TanStack Devtools Inter'")
     expect(devtoolsFontCss).toContain('Inter-latin.woff2')
     expect(devtoolsFontCss).toContain("format('woff2')")
     expect(devtoolsFontCss).toMatch(
-      /font-family: 'Inter'[\s\S]*font-weight:\s*100 900/,
+      /font-family: 'TanStack Devtools Inter'[\s\S]*font-weight:\s*100 900/,
+    )
+    expect(devtoolsFontCss).not.toMatch(
+      /font-family: '(?:Inter|Bricolage Grotesque)'/,
     )
     expect(devtoolsFontCss.match(/font-display:\s*swap/g)).toHaveLength(2)
     expect(devtoolsFontCss).not.toMatch(/data:/i)
