@@ -5,7 +5,7 @@ import {
   PackageIcon,
   XCircleIcon,
 } from '@tanstack/devtools-ui'
-import { For, Show } from 'solid-js'
+import { For, Show, untrack } from 'solid-js'
 import { createStyles } from '../../styles/use-styles'
 import {
   getBadgeClass,
@@ -23,8 +23,7 @@ interface PluginCardComponentProps {
 export const PluginCardComponent = (props: PluginCardComponentProps) => {
   const styles = createStyles()
   // `<For>` creates a new component for each new card object
-  // oxlint-disable-next-line solid/reactivity
-  const { card } = props
+  const card = untrack(() => props.card)
 
   return (
     <div

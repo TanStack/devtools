@@ -32,7 +32,7 @@ export type { TreeNode, TreePath }
 
 type SearchRows = WeakMap<
   Entry,
-  () => { rows: Array<Entry>; data: TreeEntries }
+  { rows: () => Array<Entry>; data: () => TreeEntries }
 >
 
 type Action = 'edit' | 'delete' | 'clear' | 'bulk'
@@ -62,7 +62,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
     expandPaths?: Array<TName>
   },
 ) {
-  const read = createReader()
+  const { read, trackSearch } = createReader()
   const expansion = new Map<string, boolean>()
   const root = createMemo<Entry>(() => ({
     value: props.value,
@@ -81,7 +81,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
     revision()
     const owner = getOwner()
     const size = normalizedSize()
-    const updatePause = read.trackSearch()
+    const updatePause = trackSearch()
     const format = props.config?.dateFormat
     const matches: SearchRows = new WeakMap()
     const changed = new Set<() => void>()
@@ -114,15 +114,13 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
         resume()
       }
       if (data)
-        // `Row` calls this in its `result` memo
-        // oxlint-disable-next-line solid/reactivity
-        matches.set(node, () => ({
-          rows: entries(),
-          data: {
+        matches.set(node, {
+          rows: entries,
+          data: () => ({
             ...data,
             more: !result.remaining && data.more ? showMore : undefined,
-          },
-        }))
+          }),
+        })
       return result
     }
     type Frame = ReturnType<typeof frame>
@@ -290,7 +288,7 @@ function Row(props: {
   expansion: Map<string, boolean>
   node: Entry
   options: Options & { value: unknown }
-  read: ReturnType<typeof createReader>
+  read: ReturnType<typeof createReader>['read']
 }) {
   // Break long paths into separate Solid updates before the call stack fills.
   // A mounted row keeps its path, so its depth never changes.
@@ -313,7 +311,11 @@ function Row(props: {
   const tree = () => styles().tree
   const root = () => !props.node.path.length
   const size = createMemo(() => pageSize(opts))
-  const result = createMemo(() => props.matches?.get(props.node)?.())
+  const result = createMemo(() => {
+    const match = props.matches?.get(props.node)
+    // `data` is not reactive. Reading `rows` here updates both after each batch.
+    return match && { rows: match.rows(), data: match.data() }
+  })
   const data = createMemo(() =>
     props.matches ? result()?.data : props.read(props.node, size()),
   )
