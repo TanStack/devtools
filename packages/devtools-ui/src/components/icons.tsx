@@ -270,6 +270,11 @@ export function Offline() {
   )
 } */
 
+/**
+ * Renders two overlapping sheets, used for copying. By default it is 24 pixels wide and has the
+ * color of the text around it.
+ * @returns The `svg` element.
+ */
 export function Copier() {
   return (
     <svg
@@ -291,6 +296,11 @@ export function Copier() {
   )
 }
 
+/**
+ * Renders three lines of different lengths. By default it is 24 pixels wide and has the color of
+ * the text around it.
+ * @returns The `svg` element.
+ */
 export function List() {
   return (
     <svg
@@ -311,6 +321,11 @@ export function List() {
   )
 }
 
+/**
+ * Renders a page with a magnifying glass. By default it is 24 pixels wide and has the color of the
+ * text around it.
+ * @returns The `svg` element.
+ */
 export function PageSearch() {
   return (
     <svg
@@ -333,6 +348,11 @@ export function PageSearch() {
   )
 }
 
+/**
+ * Renders a cogwheel with spokes. By default it is 24 pixels wide and has the color of the text
+ * around it.
+ * @returns The `svg` element.
+ */
 export function Cogs() {
   return (
     <svg
@@ -364,6 +384,11 @@ export function Cogs() {
   )
 }
 
+/**
+ * Renders a speech bubble with angle brackets in it, the same one as `SocialBubble`. By default it
+ * is 20 pixels wide and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function SettingsCog() {
   return (
     <svg
@@ -384,6 +409,10 @@ export function SettingsCog() {
   )
 }
 
+/**
+ * Renders a keyboard. By default it is 20 pixels wide and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function Keyboard() {
   return (
     <svg
@@ -410,6 +439,10 @@ export function Keyboard() {
   )
 }
 
+/**
+ * Renders a map pin. By default it is 20 pixels wide and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function GeoTag() {
   return (
     <svg
@@ -429,6 +462,11 @@ export function GeoTag() {
   )
 }
 
+/**
+ * Renders a speech bubble with angle brackets in it. By default it is 20 pixels wide and has the
+ * color of the text around it.
+ * @returns The `svg` element.
+ */
 export function SocialBubble() {
   return (
     <svg
@@ -449,6 +487,10 @@ export function SocialBubble() {
   )
 }
 
+/**
+ * Renders two chain links. By default it is 20 pixels wide and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function Link() {
   return (
     <svg
@@ -490,6 +532,10 @@ export function Pencil() {
   )
 } */
 
+/**
+ * Renders a cross. By default it is 24 pixels wide and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function X() {
   return (
     <svg
@@ -509,6 +555,10 @@ export function X() {
   )
 }
 
+/**
+ * Renders a package. By default it is 20 pixels wide and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function PackageIcon() {
   return (
     <svg
@@ -529,6 +579,11 @@ export function PackageIcon() {
   )
 }
 
+/**
+ * Renders a check mark in a circle. By default it is 18 pixels wide and has the color of the text
+ * around it.
+ * @returns The `svg` element.
+ */
 export function CheckCircleIcon() {
   return (
     <svg
@@ -549,6 +604,11 @@ export function CheckCircleIcon() {
   )
 }
 
+/**
+ * Renders a cross in a circle. By default it is 18 pixels wide and has the color of the text around
+ * it.
+ * @returns The `svg` element.
+ */
 export function XCircleIcon() {
   return (
     <svg
@@ -569,6 +629,11 @@ export function XCircleIcon() {
   )
 }
 
+/**
+ * Renders a chevron that points down. By default it is 20 pixels wide and has the color of the text
+ * around it.
+ * @returns The `svg` element.
+ */
 export function ChevronDownIcon() {
   return (
     <svg
@@ -589,6 +654,11 @@ export function ChevronDownIcon() {
   )
 }
 
+/**
+ * Renders a magnifying glass. By default it is 18 pixels wide and has the color of the text around
+ * it.
+ * @returns The `svg` element.
+ */
 export function SearchIcon() {
   return (
     <svg
@@ -609,6 +679,11 @@ export function SearchIcon() {
   )
 }
 
+/**
+ * Renders an arrow that leaves a box, used for external links. By default it is 12 pixels wide and
+ * has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function ExternalLinkIcon() {
   return (
     <svg
@@ -629,6 +704,10 @@ export function ExternalLinkIcon() {
   )
 }
 
+/**
+ * Renders a gear. By default it is 20 pixels wide and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function SettingsIcon() {
   return (
     <svg
@@ -656,6 +735,10 @@ export function SettingsIcon() {
   )
 }
 
+/**
+ * Renders a cross. By default it is 20 pixels wide and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function CloseIcon() {
   return (
     <svg
@@ -676,6 +759,11 @@ export function CloseIcon() {
   )
 }
 
+/**
+ * Renders an arrow that points to a small window, used for picture-in-picture. By default it is 24
+ * pixels wide and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function PiP() {
   return (
     <svg
@@ -698,7 +786,18 @@ export function PiP() {
   )
 }
 
-export function CopiedCopier(_props: { theme: TanStackDevtoolsTheme }) {
+/**
+ * Renders a check mark in a rounded square, shown after copying. By default it is 24 pixels wide
+ * and has the color of the text around it.
+ * @param _props - The props accepted by `CopiedCopier`. Unused.
+ * @returns The `svg` element.
+ */
+export function CopiedCopier(_props: {
+  /**
+   * The current theme. It does not change the icon.
+   */
+  theme: TanStackDevtoolsTheme
+}) {
   return (
     <svg
       width="24"
@@ -718,6 +817,11 @@ export function CopiedCopier(_props: { theme: TanStackDevtoolsTheme }) {
   )
 }
 
+/**
+ * Renders a cross in a rounded square, shown when copying failed. By default it is 24 pixels wide
+ * and has the color of the text around it.
+ * @returns The `svg` element.
+ */
 export function ErrorCopier() {
   return (
     <svg

@@ -1,6 +1,10 @@
 import { createUniqueId } from 'solid-js'
 import { createStyles } from '../styles/use-styles'
 
+/**
+ * Renders the TanStack logo at 48 by 48 pixels, which fades slightly on hover.
+ * @returns The `svg` element.
+ */
 export function TanStackLogo() {
   const id = createUniqueId()
   const styles = createStyles()

@@ -14,16 +14,56 @@ import { PanelResizeHandle, handleSize } from './panel-resize-handle'
 import { createTheme } from './theme'
 import type { JSX } from '@solidjs/web'
 
+/**
+ * The props accepted by `ListDetailPanel`, which `MultiColumnPanel` accepts as well.
+ */
 type PanelProps = {
+  /**
+   * The content above the toolbar.
+   */
   header?: JSX.Element
+  /**
+   * The controls between the header and the panes.
+   */
   toolbar?: JSX.Element
+  /**
+   * The content of the list pane. The pane is left out when this is empty.
+   */
   list?: JSX.Element
+  /**
+   * The content of the details pane. The pane is left out when this is empty.
+   */
   details?: JSX.Element
+  /**
+   * The content below the panes.
+   */
   footer?: JSX.Element
+  /**
+   * How the panel gets its height. It fills its parent when `embedded`, or when `height` is not
+   * set. Otherwise, `standalone` gives it the height set by `height`.
+   * @defaultValue 'embedded'
+   */
   mode?: 'embedded' | 'standalone'
+  /**
+   * The height in pixels in `standalone` mode. It is at least 100, or more if the header, toolbar,
+   * footer and a small part of the panes need it, and at most the height of the window.
+   */
   height?: number
+  /**
+   * Adds a handle at the bottom edge in `standalone` mode when `height` is set, and is called with
+   * the new height in pixels while it is moved. Store it and pass it back as `height`.
+   */
   onHeightChange?: (pixels: number) => void
+  /**
+   * Set this to `true` to add a padding of 16 pixels around the content.
+   * @defaultValue false
+   */
   withPadding?: boolean
+  /**
+   * Set this to `true` to put handles between the panes that change their widths. There are none
+   * while the panes are stacked.
+   * @defaultValue false
+   */
   resizable?: boolean
 }
 
@@ -31,13 +71,42 @@ const paneNames = ['overview', 'list', 'details', 'auxiliary'] as const
 const minimum = 160
 const minimumPaneHeight = 40
 
+/**
+ * Renders a panel with a list next to the details of the selected item. In a narrow panel, the
+ * details move below the list.
+ * @param props - The props accepted by `ListDetailPanel`.
+ * @returns The panel, wrapped in an element that sets its height.
+ * @example
+ * ```tsx
+ * import { ListDetailPanel, PanelDetails, PanelHeader, PanelRow } from '@tanstack/devtools-ui'
+ *
+ * <ListDetailPanel
+ *   header={<PanelHeader title="Queries" />}
+ *   list={<PanelRow id="todos" label="todos" selected />}
+ *   details={<PanelDetails title="todos" />}
+ *   resizable
+ * />
+ * ```
+ */
 export function ListDetailPanel(props: PanelProps) {
   return <MultiColumnPanel {...props} />
 }
 
+/**
+ * Renders a panel with up to four panes side by side: overview, list, details and auxiliary. The
+ * panes are stacked when the panel is narrower than 480 pixels, or than 168 pixels per pane.
+ * @param props - The props accepted by `MultiColumnPanel`.
+ * @returns The panel, wrapped in an element that sets its height.
+ */
 export function MultiColumnPanel(
   props: PanelProps & {
+    /**
+     * The content of the first pane. The pane is left out when this is empty.
+     */
     overview?: JSX.Element
+    /**
+     * The content of the last pane. The pane is left out when this is empty.
+     */
     auxiliary?: JSX.Element
   },
 ) {
@@ -105,6 +174,11 @@ export function MultiColumnPanel(
   )
   const extra = () => Math.max(0, available() - minimum * panes().length)
   const size = (index: number) => minimum + extra() * shares()[index]!
+  /**
+   * Resizes a pane and gives or takes the difference from the next one.
+   * @param index - The position of the pane.
+   * @param next - The new width in pixels.
+   */
   function change(index: number, next: number) {
     const result = shares().slice()
     const delta = (next - size(index)) / extra()

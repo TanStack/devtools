@@ -3,14 +3,61 @@ import { resolveSemanticTheme } from '../styles/semantic-theme'
 import { css } from '../styles/use-styles'
 import { createTheme } from './theme'
 
+/**
+ * The thickness of the handle in pixels.
+ */
 export const handleSize = 8
 
+/**
+ * Renders a bar that resizes a pane when it is dragged. With the keyboard, the arrow keys move it
+ * by 10 pixels, and Home and End go to the limits.
+ *
+ * The handle does not keep the size itself: store what `onChange` reports and pass it back as
+ * `value`.
+ * @param props - The props accepted by `PanelResizeHandle`.
+ * @returns The separator element.
+ * @example
+ * ```tsx
+ * import { PanelResizeHandle } from '@tanstack/devtools-ui'
+ * import { createSignal } from 'solid-js'
+ *
+ * const [width, setWidth] = createSignal(240)
+ *
+ * <PanelResizeHandle
+ *   label="Resize list"
+ *   orientation="vertical"
+ *   value={width()}
+ *   min={160}
+ *   max={480}
+ *   onChange={setWidth}
+ * />
+ * ```
+ */
 export function PanelResizeHandle(props: {
+  /**
+   * The accessible name of the handle.
+   */
   label: string
+  /**
+   * The direction of the bar itself. A `vertical` bar moves left and right, a `horizontal` one up
+   * and down.
+   */
   orientation: 'horizontal' | 'vertical'
+  /**
+   * The current size in pixels. It is limited to the range from `min` to `max`.
+   */
   value: number
+  /**
+   * The smallest size in pixels.
+   */
   min: number
+  /**
+   * The largest size in pixels.
+   */
   max: number
+  /**
+   * Called with the new size in pixels while the handle is dragged or moved with the keyboard.
+   */
   onChange: (next: number) => void
 }) {
   const { theme } = createTheme()
@@ -22,6 +69,11 @@ export function PanelResizeHandle(props: {
   let drag:
     | { target: HTMLElement; id: number; start: number; value: number }
     | undefined
+  /**
+   * Ends the current drag and gives up the pointer.
+   * @param event - The event that ended the drag. It is ignored if it belongs to another pointer.
+   * Without it, any drag ends.
+   */
   function release(event?: PointerEvent) {
     if (!drag || (event && event.pointerId !== drag.id)) return
     const { target, id } = drag
