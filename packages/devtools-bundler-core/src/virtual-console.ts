@@ -1,3 +1,4 @@
+// cspell:ignore sdifoc
 import type { ConsoleLevel } from './types'
 
 // export const VIRTUAL_MODULE_ID = 'virtual:tanstack-devtools-console'

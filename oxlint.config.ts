@@ -8,6 +8,7 @@ export default defineConfig({
   extends: [tanstackConfig],
   plugins: ['oxc', 'vitest'],
   jsPlugins: [
+    { name: 'cspell', specifier: '@cspell/eslint-plugin' },
     { name: 'unused-imports', specifier: 'eslint-plugin-unused-imports' },
   ],
   env: tanstackConfig.env,
@@ -25,6 +26,50 @@ export default defineConfig({
     // Any `export *` counts as at least one module, so `0` disallows all of them
     'oxc/no-barrel-file': ['error', { threshold: 0 }],
     'unused-imports/no-unused-imports': 'warn',
+    // Spelling
+    'cspell/spellchecker': [
+      'warn',
+      {
+        cspell: {
+          words: [
+            'Consolas', // Font name
+            'DDMMMYY', // Default date format of the tree view
+            'Laravel', // Tag in the plugin marketplace
+            'Menlo', // Font name
+            'Qwik', // Framework name
+            'TSDT', // Name of the picture-in-picture window
+            'Vinxi', // Server toolkit name
+            'deadzone',
+            'dequeuniversity', // Domain of the axe rule docs
+            'describedby', // ARIA attribute
+            'destructures',
+            'extralight', // Font weight token
+            'menuitemcheckbox', // ARIA role
+            'menuitemradio', // ARIA role
+            'napi', // Node-API
+            'neodrag', // Library name
+            'pathed',
+            'popout', // Part of our public interface (`onPopout`)
+            'redispatches',
+            'resizer',
+            'scrollers',
+            'serp', // Search engine results page
+            'solidjs', // Our target framework
+            'spinbutton', // ARIA role
+            'subcomponent',
+            'teardowns',
+            'tsqd', // Class name prefix from TanStack Query Devtools
+            'tsrd', // CSS variable prefix from TanStack Router Devtools
+            'undocked',
+            'unkeyed',
+            'unsalvageable',
+            'webmcp', // Our package name
+            'wordmark',
+            'workerd', // Cloudflare Workers runtime
+          ],
+        },
+      },
+    ],
   },
   overrides: [
     {

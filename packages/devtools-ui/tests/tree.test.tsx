@@ -1,4 +1,5 @@
-﻿import { render } from '@solidjs/web'
+﻿// cspell:ignore İXİX
+import { render } from '@solidjs/web'
 import { createSignal, createStore, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CopyButton } from '../src/components/copy-button'
