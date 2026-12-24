@@ -147,4 +147,17 @@ describe('SettingsTab', () => {
     fireEvent.click(getByRole('button', { name: 'Reset' }))
     expect(select.value).toBe('1')
   })
+
+  it('keeps the focus on a hotkey modifier when it is toggled', () => {
+    const { getAllByRole } = renderSettingsTab({ openHotkey: ['Shift', 'A'] })
+    const shift = getAllByRole('button', { name: 'Shift' })[0]!
+
+    expect(shift).toHaveAttribute('aria-pressed', 'true')
+
+    shift.focus()
+    fireEvent.click(shift)
+
+    expect(shift).toHaveFocus()
+    expect(shift).toHaveAttribute('aria-pressed', 'false')
+  })
 })

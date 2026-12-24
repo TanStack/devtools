@@ -632,6 +632,31 @@ describe('dragging the trigger off screen', () => {
     expect(storedSettings().triggerEdge).toBe('right')
   })
 
+  it('opens the panel on a click right after a drag docks it', () => {
+    const setIsOpen = vi.fn<(isOpen: boolean) => void>()
+    const { getByLabelText } = render(() => (
+      <DevtoolsProvider
+        config={{ triggerMode: 'floating' } as TanStackDevtoolsConfig}
+      >
+        <Trigger isOpen={() => false} setIsOpen={setIsOpen} />
+      </DevtoolsProvider>
+    ))
+    const button = getByLabelText('Open TanStack Devtools')
+
+    // The drag previews the tab before the release docks it.
+    drag(button, 'pointerdown', 8, 8)
+    drag(button, 'pointermove', 5000, 400)
+    const tab = getByLabelText('Open TanStack Devtools (docked)')
+    fireEvent.click(tab)
+
+    expect(setIsOpen).not.toHaveBeenCalled()
+
+    drag(button, 'pointerup', 5000, 400)
+    fireEvent.click(getByLabelText('Open TanStack Devtools (docked)'))
+
+    expect(setIsOpen).toHaveBeenCalledWith(true)
+  })
+
   it('docks to the edge even when the release is also corner-hot', () => {
     const { container, getByLabelText } = renderTrigger({
       triggerMode: 'floating',
