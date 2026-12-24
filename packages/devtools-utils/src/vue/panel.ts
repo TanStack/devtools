@@ -2,8 +2,31 @@ import { defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { DefineComponent } from 'vue'
 
+/**
+ * The props accepted by the panels of {@link createVuePanel}: the theme, and whether the devtools
+ * and the pane are shown.
+ */
 export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
 
+/**
+ * Creates a Vue component that mounts a class-based devtools core into a `<div>`, and unmounts it
+ * with the component. The core gets the `devtoolsProps` prop, both in its constructor and in
+ * `mount`.
+ *
+ * When a value in `devtoolsProps` changes, the props go to the `update` method of the core, which
+ * keeps its state. A core without `update`, or one that returns `false` from it, is unmounted, and
+ * a new one is mounted.
+ * @param CoreClass - The class of the devtools core.
+ * @returns The panel component, and a no-op component that renders nothing, for production.
+ * @example
+ * ```ts
+ * import { createVuePanel, createVuePlugin } from '@tanstack/devtools-utils/vue'
+ *
+ * const [MyPanel, NoOpPanel] = createVuePanel(MyDevtoolsCore)
+ *
+ * const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyPanel)
+ * ```
+ */
 export function createVuePanel<
   TComponentProps extends DevtoolsPanelProps,
   TCoreDevtoolsClass extends {
@@ -26,6 +49,10 @@ export function createVuePanel<
       // private fields are called on the instance itself, not a proxy.
       let devtools: TCoreDevtoolsClass | null = null
 
+      /**
+       * Creates a core with the current `devtoolsProps` and mounts it. If that throws, `devtools`
+       * stays `null`, so the next change of the props tries again.
+       */
       function mount() {
         const el = devToolRef.value
         if (!el) return
@@ -90,6 +117,12 @@ export function createVuePanel<
   ]
 }
 
+/**
+ * Checks whether two objects have the same keys with identical values, compared with `Object.is`.
+ * @param a - The previous props.
+ * @param b - The next props.
+ * @returns `true` if no value changed.
+ */
 function haveSameValues(a: object, b: object) {
   const prev = a as Record<string, unknown>
   const next = b as Record<string, unknown>
