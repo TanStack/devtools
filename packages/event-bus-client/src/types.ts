@@ -6,22 +6,22 @@ export interface TanStackDevtoolsEvent<
   TPayload = any,
 > {
   /**
-   * Name the event is dispatched under. Events created by an `EventClient` use `pluginId:eventSuffix`.
+   * The name the event is dispatched under. Events created by an `EventClient` use `pluginId:eventSuffix`.
    */
   type: TEventName
   /**
-   * Data sent with the event. It is serialized to JSON to reach other tabs and the dev server, so
+   * The data sent with the event. It is serialized to JSON to reach other tabs and the dev server, so
    * only JSON values and `bigint` arrive there intact.
    */
   payload: TPayload
   /**
-   * ID of the plugin that emitted the event, used to filter events by plugin.
+   * The ID of the plugin that emitted the event, used to filter events by plugin.
    */
   pluginId?: string
 }
 
 /**
- * Union of every event in an event map, so that checking `type` narrows `payload`. `type` holds the
+ * A union of every event in an event map, so that checking `type` narrows `payload`. `type` holds the
  * keys of the map, while the events received at runtime have the plugin ID in front of it.
  */
 export type AllDevtoolsEvents<TEventMap extends Record<string, any>> = {

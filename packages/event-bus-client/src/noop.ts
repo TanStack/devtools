@@ -55,8 +55,8 @@ export class EventClientNoOp<
 
   /**
    * Drops the event.
-   * @param _eventSuffix - Ignored.
-   * @param _payload - Ignored.
+   * @param _eventSuffix - The event name without the plugin ID. Unused.
+   * @param _payload - The data to send with the event. Unused.
    */
   emit<TEvent extends keyof TEventMap & string>(
     _eventSuffix: TEvent,
@@ -65,9 +65,9 @@ export class EventClientNoOp<
 
   /**
    * Registers nothing, so the callback is never called.
-   * @param _eventSuffix - Ignored.
-   * @param _cb - Ignored.
-   * @param _options - Ignored.
+   * @param _eventSuffix - The event name without the plugin ID. Unused.
+   * @param _cb - The listener. Unused.
+   * @param _options - The listener options. Unused.
    * @returns A function that does nothing.
    */
   on<TEvent extends keyof TEventMap & string>(
@@ -82,7 +82,7 @@ export class EventClientNoOp<
 
   /**
    * Registers nothing, so the callback is never called.
-   * @param _cb - Ignored.
+   * @param _cb - The listener. Unused.
    * @returns A function that does nothing.
    */
   onAll(_cb: (event: TanStackDevtoolsEvent<string, any>) => void) {
@@ -91,7 +91,7 @@ export class EventClientNoOp<
 
   /**
    * Registers nothing, so the callback is never called.
-   * @param _cb - Ignored.
+   * @param _cb - The listener. Unused.
    * @returns A function that does nothing.
    */
   onAllPluginEvents(_cb: (event: AllDevtoolsEvents<TEventMap>) => void) {

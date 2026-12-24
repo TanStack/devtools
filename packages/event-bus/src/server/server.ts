@@ -13,16 +13,16 @@ export interface TanStackDevtoolsEvent<
   TPayload = any,
 > {
   /**
-   * Name the event is dispatched under. Events created by an `EventClient` use `pluginId:eventSuffix`.
+   * The name the event is dispatched under. Events created by an `EventClient` use `pluginId:eventSuffix`.
    */
   type: TEventName
   /**
-   * Data sent with the event. It is serialized to JSON to reach other tabs and the dev server, so
+   * The data sent with the event. It is serialized to JSON to reach other tabs and the dev server, so
    * only JSON values and `bigint` arrive there intact.
    */
   payload: TPayload
   /**
-   * ID of the plugin that emitted the event, used to filter events by plugin.
+   * The ID of the plugin that emitted the event, used to filter events by plugin.
    */
   pluginId?: string
 }
@@ -59,22 +59,22 @@ export interface HttpServerLike {
 }
 
 /**
- * Options of the {@link ServerEventBus}.
+ * Options for {@link ServerEventBus}.
  */
 export interface ServerEventBusConfig {
   /**
-   * Port to listen on. If it is already in use, the operating system assigns a free one instead.
+   * The port to listen on. If it is already in use, the operating system assigns a free one instead.
    * Ignored when attached to an `httpServer` that is already listening.
    * @defaultValue 4206
    */
   port?: number | undefined
   /**
-   * Host to listen on. Ignored when `httpServer` is set.
+   * The host to listen on. Ignored when `httpServer` is set.
    * @defaultValue 'localhost'
    */
   host?: string | undefined
   /**
-   * Whether to log connections and events to the console.
+   * Set this to `true` to log connections and events to the console.
    * @defaultValue false
    */
   debug?: boolean | undefined
@@ -88,9 +88,9 @@ export interface ServerEventBusConfig {
 }
 
 /**
- * Connects the devtools in the browser to code running in the dev server. Events emitted on the
- * server reach the listeners on the server and every connected browser, over WebSocket or server-sent
- * events. Events received from a browser only reach the listeners on the server.
+ * The `ServerEventBus` connects the devtools in the browser to code running in the dev server. Events
+ * emitted on the server reach the listeners on the server and every connected browser, over WebSocket
+ * or server-sent events. Events received from a browser only reach the listeners on the server.
  *
  * Server listeners share one `EventTarget`, stored on `globalThis.__TANSTACK_EVENT_TARGET__`, which
  * is where an `EventClient` running on the server finds the bus.
@@ -258,6 +258,12 @@ export class ServerEventBus {
    * including one an earlier event bus left on `globalThis`, so that hot reloads do not start another.
    * @returns The port in use once the bus is listening, or the configured port if nothing was
    * started. The two differ if the configured port was taken, for example.
+   * @example
+   * ```ts
+   * const bus = new ServerEventBus()
+   *
+   * const port = await bus.start()
+   * ```
    */
   start(): Promise<number> {
     return new Promise((resolve) => {
@@ -397,9 +403,9 @@ export class ServerEventBus {
   }
 
   /**
-   * Port the server is listening on, or the configured port before `start` has resolved. The two may
-   * differ if the configured port was in use.
-   * @returns The port number.
+   * The port the server is listening on, or the configured port before `start` has resolved. The two
+   * may differ if the configured port was in use.
+   * @returns The current port, starting out as the `port` option.
    */
   get port(): number {
     return this.#port
