@@ -1,4 +1,5 @@
-﻿import { resolveSemanticTheme } from '../styles/semantic-theme'
+﻿import { For } from 'solid-js'
+import { resolveSemanticTheme } from '../styles/semantic-theme'
 import { css } from '../styles/use-styles'
 import { Button } from './button'
 import { createTheme } from './theme'
@@ -167,11 +168,13 @@ export function PanelTiming(props: {
         }
       `}
     >
-      {props.items.map((item) => (
-        <div>
-          <dt>{item.label}</dt> <dd>{item.value}</dd>
-        </div>
-      ))}
+      <For each={props.items}>
+        {(item) => (
+          <div>
+            <dt>{item.label}</dt> <dd>{item.value}</dd>
+          </div>
+        )}
+      </For>
     </dl>
   )
 }

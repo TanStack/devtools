@@ -4,6 +4,7 @@ import {
   createEffect,
   createStore,
   reconcile,
+  untrack,
 } from 'solid-js'
 import { getDefaultActivePlugins } from '../utils/get-default-active-plugins'
 import {
@@ -256,7 +257,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const DevtoolsProvider = (props: ContextProps) => {
   // `config` and `plugins` are plain values here (initial settings; plugins
   // update through `onSetPlugins`, live config keys through `onSetLiveConfig`).
-  const initial = getExistingStateFromStorage(props.config, props.plugins)
+  const initial = untrack(() =>
+    getExistingStateFromStorage(props.config, props.plugins),
+  )
   const [store, setStore] = createStore(initial)
 
   setStorageItem(TANSTACK_DEVTOOLS_STATE, JSON.stringify(initial.state))

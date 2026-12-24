@@ -48,7 +48,7 @@ export const PluginSectionComponent = (props: PluginSectionComponentProps) => {
         aria-expanded={props.isCollapsed() ? 'false' : 'true'}
         data-tsd-control
         class={styles().pluginMarketplaceSectionHeader}
-        onClick={props.onToggleCollapse}
+        onClick={() => props.onToggleCollapse()}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()

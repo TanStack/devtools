@@ -77,6 +77,8 @@ export function Select<T extends string | number>(props: SelectProps<T>) {
           class={styles().select}
           onChange={handleChange}
         >
+          {/* New options are all recreated, so the browser drops its own selection */}
+          {/* oxlint-disable-next-line solid/prefer-for */}
           {props.options.map((opt) => (
             <option value={opt.value}>{opt.label}</option>
           ))}

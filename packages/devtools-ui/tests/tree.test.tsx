@@ -1256,6 +1256,12 @@ describe('JsonTree', () => {
     })
   })
 
+  it('does not warn about untracked reads', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderTree({ a: { b: 1 } }, { defaultExpansionDepth: 2 })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   describe('live values', () => {
     it('follows a store whose array and keys change in place', () => {
       const [state, setState] = createStore<{
