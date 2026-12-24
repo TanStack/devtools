@@ -28,7 +28,7 @@ export function Shell() {
     // Keep export logic in runtime via event -> overlay? export is still a direct helper.
     // We keep this import local to avoid pulling export code into the runtime module.
 
-    void import('../utils/export-audit.uitls').then((m) =>
+    void import('../utils/export-audit.utils').then((m) =>
       m.exportAuditResults(allyResult.audit!, { format }),
     )
   }
