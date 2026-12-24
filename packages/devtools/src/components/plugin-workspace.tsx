@@ -730,10 +730,10 @@ export const PluginWorkspace = (props: {
     event.preventDefault()
     const group = groupOf(tabId)
     if (group === null) return
-    // Aim at the neighbour in that direction if there is one, otherwise split
+    // Aim at the neighbor in that direction if there is one, otherwise split
     // the tab's own group, which is how a lone pane gets divided by keyboard.
     const rect = groupRects()[group.id]
-    const neighbour = groups().find((entry) => {
+    const neighbor = groups().find((entry) => {
       if (entry.id === group.id) return false
       const other = groupRects()[entry.id]
       if (!other || !rect) return false
@@ -746,8 +746,8 @@ export const PluginWorkspace = (props: {
             : other.top >= rect.top + rect.height - 1
     })
     setDropTarget(
-      neighbour
-        ? { groupId: neighbour.id, zone: 'center', willStack: true }
+      neighbor
+        ? { groupId: neighbor.id, zone: 'center', willStack: true }
         : resolveTarget(group.id, {
             x:
               (rect?.left ?? 0) +

@@ -39,7 +39,7 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
    * rather than appending it. The strip only announces the drag — the workspace
    * owns the pane rects, so it does the hit-testing and the commit.
    *
-   * A drag is only declared once the pointer has actually travelled, so a plain
+   * A drag is only declared once the pointer has actually traveled, so a plain
    * click still toggles the plugin. `suppressClick` swallows the click that
    * follows a real drag, which would otherwise immediately toggle it back off.
    */

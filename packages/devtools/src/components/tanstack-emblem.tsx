@@ -1,7 +1,7 @@
 /**
  * The TanStack palm emblem, inlined as a single vector path.
  *
- * It paints with `currentColor` so each surface picks the correct mark colour
+ * It paints with `currentColor` so each surface picks the correct mark color
  * from the semantic theme (near-black ink on cream, cream on near-black)
  * instead of filtering a raster.
  */

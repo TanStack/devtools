@@ -1,6 +1,6 @@
 import { createUniqueId } from 'solid-js'
 
-// The rainbow favicon paints its own colours so it stays readable on any host
+// The rainbow favicon paints its own colors so it stays readable on any host
 // page. These literals are the official dark-favicon stops, not theme tokens.
 const PALM_INK = '#171717' // semantic-color-exempt: trigger-rainbow-mark
 const RAINBOW_STOP_0 = '#FF5F5F' // semantic-color-exempt: trigger-rainbow-mark

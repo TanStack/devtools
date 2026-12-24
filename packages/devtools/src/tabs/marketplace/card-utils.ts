@@ -51,7 +51,7 @@ export const getBadgeClass = (card: PluginCard, styles: any): string => {
     case 'add-to-devtools':
       return `${base} ${s.pluginMarketplaceCardBadgeAdd}`
     // Active matches the green rule down the card's leading edge, so the two
-    // signals for "this one is running" agree instead of using two colours.
+    // signals for "this one is running" agree instead of using two colors.
     case 'already-installed':
       return `${base} ${s.pluginMarketplaceCardBadgeActive}`
     case 'bump-version':
