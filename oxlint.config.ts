@@ -6,7 +6,7 @@ import { defineConfig } from 'oxlint'
 
 export default defineConfig({
   extends: [tanstackConfig],
-  plugins: ['vitest'],
+  plugins: ['oxc', 'vitest'],
   jsPlugins: [
     { name: 'unused-imports', specifier: 'eslint-plugin-unused-imports' },
   ],
@@ -22,6 +22,8 @@ export default defineConfig({
   rules: {
     'no-case-declarations': 'off',
     'no-shadow': 'off',
+    // Any `export *` counts as at least one module, so `0` disallows all of them
+    'oxc/no-barrel-file': ['error', { threshold: 0 }],
     'unused-imports/no-unused-imports': 'warn',
   },
   overrides: [

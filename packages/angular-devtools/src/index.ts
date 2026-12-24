@@ -1,4 +1,4 @@
-export * from './devtools'
+export { TanStackDevtools } from './devtools'
 
 export type {
   TanStackDevtoolsAngularPlugin,
