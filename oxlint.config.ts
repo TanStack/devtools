@@ -188,7 +188,8 @@ export const jsdocConfig = defineConfig({
         // `flat/recommended-typescript-error`; recheck it on upgrades
         'jsdoc-js/check-tag-names': [
           'error',
-          { definedTags: ['defaultValue'] },
+          // `jsxTags` allows the `@jsxImportSource` pragma of the Solid files
+          { definedTags: ['defaultValue'], jsxTags: true },
         ],
         'jsdoc-js/check-param-names': ['error', { checkDestructured: false }],
         'jsdoc-js/require-jsdoc': [
