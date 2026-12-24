@@ -449,4 +449,18 @@ describe('Panel controls', () => {
     expect(first).not.toHaveBeenCalled()
     expect(second).toHaveBeenCalledTimes(1)
   })
+
+  it('should call the HeaderLogo onClick with the button as this', () => {
+    const onClick = vi.fn<() => void>()
+    mount('dark', () => (
+      <HeaderLogo flavor={{ light: '#000', dark: '#fff' }} onClick={onClick}>
+        Query
+      </HeaderLogo>
+    ))
+    const logo = host.querySelector('button')!
+    logo.click()
+
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onClick.mock.contexts[0]).toBe(logo)
+  })
 })

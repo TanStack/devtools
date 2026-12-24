@@ -32,7 +32,7 @@ export function HeaderLogo(props: {
       <button
         data-tsd-control
         class={clsx(styles().header.logo)}
-        onClick={(event) => props.onClick?.(event)}
+        onClick={(event) => props.onClick?.call(event.currentTarget, event)}
       >
         <span class={clsx(styles().header.tanstackLogo)}>TANSTACK</span>
         <span
