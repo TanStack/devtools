@@ -13,8 +13,10 @@ import type {
 import type { Loc } from './offset-to-loc'
 
 /**
- * Extract the props name from a function's first parameter.
- * Handles: `(props) => {}`, `({ ...props }) => {}`, `function(props) {}`
+ * Extracts the props name from a function's first parameter.
+ * Handles: `(props) => {}`, `({ ...props }) => {}`, `function(props) {}`.
+ * @param params - The parameters of the function.
+ * @returns The name of the props or rest object, or `null` if there is none.
  */
 function getPropsName(params: Array<ParamPattern>): string | null {
   const first = params[0]
@@ -36,7 +38,9 @@ function getPropsName(params: Array<ParamPattern>): string | null {
 }
 
 /**
- * Get the display name from a JSX element name node.
+ * Returns the name of a JSX element as it is written in the code.
+ * @param name - The name node of the element.
+ * @returns The name, such as `div`, `Menu.Item` or `svg:path`.
  */
 function getNameOfElement(name: JSXElementName): string {
   if (name.type === 'JSXIdentifier') return name.name
@@ -48,7 +52,12 @@ function getNameOfElement(name: JSXElementName): string {
 }
 
 /**
- * Check whether a JSXOpeningElement should receive `data-tsd-source`.
+ * Checks whether an element should receive `data-tsd-source`. Fragments, ignored elements, elements
+ * that already have it and elements that spread the props of their component are skipped.
+ * @param node - The opening tag of the element.
+ * @param propsName - The name of the props of the enclosing function, or `null` if there is none.
+ * @param ignorePatterns - Glob strings or regular expressions for the element names to skip.
+ * @returns `true` if the attribute should be added.
  */
 function shouldTransform(
   node: JSXOpeningElement,
@@ -89,6 +98,12 @@ function shouldTransform(
   return true
 }
 
+/**
+ * Checks whether a node is a function declaration, function expression or arrow function.
+ * @param node - The node to check.
+ * @returns `true` if it is one of these. Object and class methods match through the function
+ * expression they contain.
+ */
 function isFunctionLike(node: Node): boolean {
   return (
     node.type === 'FunctionDeclaration' ||
@@ -98,9 +113,11 @@ function isFunctionLike(node: Node): boolean {
 }
 
 /**
- * Walk a subtree collecting JSXOpeningElements owned by the current function.
+ * Walks a subtree collecting JSXOpeningElements owned by the current function.
  * Function-like nodes are traversal boundaries so inner components keep their
  * own propsName context and aren't annotated with an outer function's props.
+ * @param node - The node to start from.
+ * @param out - The array that the elements are added to.
  */
 function collectJsx(node: Node, out: Array<JSXOpeningElement>) {
   if (node.type === 'JSXOpeningElement') {
@@ -112,8 +129,17 @@ function collectJsx(node: Node, out: Array<JSXOpeningElement>) {
 }
 
 /**
- * Walk the AST to find all function-like nodes (in document order).
- * For each, extract propsName and collect JSX elements from its body.
+ * Walks the AST to find all function-like nodes (in document order).
+ * For each, extracts propsName and annotates the JSX elements from its body. JSX outside of
+ * functions is not annotated.
+ * @param node - The node to start from.
+ * @param annotated - The start offsets of the elements that are already done. New ones are added.
+ * @param file - The path to write into the attribute.
+ * @param ignorePatterns - Glob strings or regular expressions for the element names to skip.
+ * @param offsetToLoc - Converts an offset in the code to a line and column.
+ * @param s - The code being edited, which receives the attributes.
+ * @param code - The original code. Only passed on to the nested calls.
+ * @returns `true` if at least one attribute was added.
  */
 function visitFunctions(
   node: Node,
@@ -184,6 +210,17 @@ function visitFunctions(
   return didTransform
 }
 
+/**
+ * Adds a `data-tsd-source` attribute with the file, line and column to JSX elements inside
+ * functions, so that the source inspector can open them in the editor.
+ * @param code - The code of the module, parsed as TSX.
+ * @param id - The module ID. A query is ignored, and paths inside the working directory are
+ * shortened.
+ * @param ignore - Glob strings or regular expressions for the files and element names to skip. File
+ * paths are matched without the working directory but with a leading slash, such as `/src/app.tsx`.
+ * @returns The new code and its source map, or `undefined` if nothing was added, the file is
+ * ignored or the code cannot be parsed.
+ */
 export function addSourceToJsx(
   code: string,
   id: string,

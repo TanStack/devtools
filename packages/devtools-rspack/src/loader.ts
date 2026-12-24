@@ -28,8 +28,18 @@ const DEFAULT_LEVELS: Array<ConsoleLevel> = [
   'debug',
 ]
 
+/**
+ * What {@link runPipeline} needs to know about the build.
+ */
 export interface PipelineCtx {
+  /**
+   * The mode of the build. Most steps only run in `'development'`, and the devtools are only
+   * removed in `'production'`.
+   */
   mode: 'development' | 'production' | 'none'
+  /**
+   * The options passed to the plugin. Features that are not configured are enabled.
+   */
   config: TanStackDevtoolsConfig
   /**
    * The event-bus connection (devtools client <-> event bus, default port 4206).
@@ -43,9 +53,21 @@ export interface PipelineCtx {
    * `connection` when absent (e.g. in unit tests).
    */
   devServer?: DevServerOrigin
+  /**
+   * The Rspack `target`. Targets containing `node` count as a server, which gets the runtime
+   * bridge.
+   */
   target: string
 }
 
+/**
+ * Runs the devtools transforms on a module. Remembers the module as the devtools file if it imports
+ * the devtools in development.
+ * @param code - The code of the module.
+ * @param id - The path of the module, used to decide which transforms apply.
+ * @param ctx - The build the module belongs to.
+ * @returns The transformed code, or `code` itself if no transform applies. There is no source map.
+ */
 export function runPipeline(
   code: string,
   id: string,
@@ -156,7 +178,12 @@ export function runPipeline(
   return result
 }
 
-// webpack/rspack loader entry
+/**
+ * The webpack/Rspack loader that the plugin adds for JavaScript and TypeScript modules. Runs
+ * {@link runPipeline} with the plugin options and the current connection.
+ * @param source - The code of the module.
+ * @returns The transformed code.
+ */
 export default function tanstackDevtoolsLoader(
   this: any,
   source: string,

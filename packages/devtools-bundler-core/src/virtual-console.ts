@@ -17,9 +17,11 @@ import type { ConsoleLevel } from './types'
  * SERVER (Nitro/Vinxi runtime):
  * 1. Store original console methods
  * 2. Create batched wrappers that POST to Vite dev server
- * 3. Override global console - original logging still happens, just also pipes to Vite
- *
- * Returns the inline code as a string - no imports needed since we use fetch.
+ * 3. Override global console - original logging still happens, just also pipes to Vite.
+ * @param levels - The console methods to wrap. Others are not piped.
+ * @param viteServerUrl - The origin of the dev server, which code on the server posts to. The
+ * browser uses its own origin instead.
+ * @returns The inline code as a string - no imports needed since we use fetch.
  */
 export function generateConsolePipeCode(
   levels: Array<ConsoleLevel>,
