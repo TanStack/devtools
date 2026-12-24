@@ -1,7 +1,10 @@
 import type { A11yAuditResult, ExportOptions } from '../types/types'
 
 /**
- * Export audit results to JSON format
+ * Converts an audit result to indented JSON, with the page and the time of the audit under `meta`.
+ * @param result - The audit result to export.
+ * @param _options - Unused.
+ * @returns The JSON text.
  */
 export function exportToJson(
   result: A11yAuditResult,
@@ -36,7 +39,11 @@ export function exportToJson(
 }
 
 /**
- * Export audit results to CSV format
+ * Converts an audit result to CSV, with a header and a row for each affected element. The summary
+ * is left out.
+ * @param result - The audit result to export.
+ * @param _options - Unused.
+ * @returns The CSV text, with every cell in quotes.
  */
 export function exportToCsv(
   result: A11yAuditResult,
@@ -75,7 +82,10 @@ export function exportToCsv(
 }
 
 /**
- * Download a file with the given content
+ * Downloads text as a file, by clicking a temporary link to it.
+ * @param content - The text of the file.
+ * @param filename - The suggested file name, with its extension.
+ * @param mimeType - The type given to the browser, such as `text/csv`.
  */
 function downloadFile(
   content: string,
@@ -94,7 +104,9 @@ function downloadFile(
 }
 
 /**
- * Export audit results and trigger download
+ * Downloads an audit result as a JSON or CSV file.
+ * @param result - The audit result to export.
+ * @param options - The file type, and the file name if the default does not fit.
  */
 export function exportAuditResults(
   result: A11yAuditResult,
@@ -119,7 +131,10 @@ export function exportAuditResults(
 }
 
 /**
- * Generate a summary report as a formatted string
+ * Creates a plain text report of an audit, with the counts and then the issues from most to least
+ * severe.
+ * @param result - The audit result to describe.
+ * @returns The report, with lines separated by `\n`.
  */
 export function generateSummaryReport(result: A11yAuditResult): string {
   const { summary } = result
