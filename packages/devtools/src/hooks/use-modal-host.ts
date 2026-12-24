@@ -2,9 +2,9 @@ import { createEffect } from 'solid-js'
 import type { Accessor } from 'solid-js'
 
 /**
- * A modal dialog of the app (`dialog.showModal()`) makes the rest of the page inert, the devtools
- * included, and no z-index or popover gets past that: only the content of the topmost modal dialog
- * takes input.
+ * Keeps the devtools usable while the app shows a modal dialog (`dialog.showModal()`). Such a
+ * dialog makes the rest of the page inert, the devtools included, and no z-index or popover gets
+ * past that: only the content of the topmost modal dialog takes input.
  *
  * While the panel is open and the app has a modal dialog open, this moves the devtools root into a
  * modal dialog of its own, shown on top of the app's. It moves the root back when the panel or the

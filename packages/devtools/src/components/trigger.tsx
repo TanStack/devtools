@@ -89,9 +89,9 @@ export const cornerCoords = (
 })
 
 /**
- * Magnetic-mode corner: which corner a nudge (dx, dy) points toward, from wherever the trigger
- * currently sits. A tiny move is enough — the corner is read from the direction alone, not from
- * distance to any actual corner.
+ * Determines which corner a nudge (dx, dy) points toward in magnetic mode, from wherever the
+ * trigger currently sits. A tiny move is enough: the corner is read from the direction alone, not
+ * from the distance to any actual corner.
  *
  * Intent is judged per axis relative to the dominant one, not against a flat pixel threshold: a
  * long drag "up" always carries some sideways wander, and absolute thresholds read that wander as a
@@ -133,9 +133,9 @@ export const directionCorner = (
 }
 
 /**
- * The corner of the viewport quadrant the trigger sits in — the magnetic fallback for an unpinned
- * trigger, so an axis with no intent holds the side it is already on instead of always reading as
- * right/bottom.
+ * Returns the corner of the viewport quadrant the trigger sits in. It is the magnetic fallback for
+ * an unpinned trigger, so an axis with no intent holds the side it is already on instead of always
+ * reading as right/bottom.
  * @param coords - The position of the trigger in pixels.
  * @param size - The size of the trigger, whose center decides.
  * @param viewport - The size of the viewport.
@@ -152,9 +152,9 @@ export const quadrantCorner = (
 }
 
 /**
- * Which viewport edge the trigger's centre has crossed, if any. Horizontal wins at a corner so the
- * tab docks to a side edge rather than the top/bottom strip a diagonal fling happened to reach
- * last.
+ * Determines which viewport edge the trigger's centre has crossed, if any. Horizontal wins at a
+ * corner so the tab docks to a side edge rather than the top/bottom strip a diagonal fling happened
+ * to reach last.
  * @param coords - The position of the trigger in pixels.
  * @param size - The size of the trigger.
  * @param viewport - The size of the viewport.
@@ -479,8 +479,9 @@ export const Trigger = (props: {
   }
 
   /**
-   * Escape abandons the gesture: a drag goes back to where it was picked up (pin and all), a throw
-   * stops where it is rather than rewinding a flight the user has already watched.
+   * Abandons the gesture when Escape is pressed: a drag goes back to where it was picked up (pin
+   * and all), a throw stops where it is rather than rewinding a flight the user has already
+   * watched.
    * @returns Whether there was anything to undo.
    */
   const cancelGesture = () => {

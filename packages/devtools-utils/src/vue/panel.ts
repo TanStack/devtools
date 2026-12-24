@@ -18,6 +18,7 @@ export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
  * a new one is mounted.
  * @param CoreClass - The class of the devtools core.
  * @returns The panel component, and a no-op component that renders nothing, for production.
+ * @see {@link createVuePlugin} to turn the panel into a plugin.
  * @example
  * ```ts
  * import { createVuePanel, createVuePlugin } from '@tanstack/devtools-utils/vue'

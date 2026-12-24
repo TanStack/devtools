@@ -10,6 +10,7 @@ import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
  * is already mounted.
  * @param importFn - A function that returns a dynamic import of the Solid component.
  * @returns The core class, and the no-op core class.
+ * @see {@link createSolidPanel} to mount the core class in a Solid component.
  * @example
  * ```ts
  * import { constructCoreClass } from '@tanstack/devtools-utils/solid'

@@ -90,7 +90,8 @@ function getPluginReferences(opening: JSXOpeningElement): Array<string> {
 
 /**
  * Removes the TanStack devtools imports and elements from a module, along with named imports that
- * were only used in their `plugins` prop. Elements outside of other JSX become `null`.
+ * were only used in their `plugins` prop. Elements that are not direct children of another JSX
+ * element or fragment become `null`.
  * @param code - The code of the module, parsed as TSX.
  * @param id - The module ID. A query is ignored.
  * @returns The new code and its source map, or `undefined` if the module imports nothing from the

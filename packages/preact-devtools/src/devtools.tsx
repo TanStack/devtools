@@ -118,6 +118,7 @@ export interface TanStackDevtoolsPreactInit {
    *
    * The function-valued options, `customTrigger` and `openSourceUrl`, are never
    * persisted, so they keep following the config after mount.
+   * `hideInAutomation` is always read from this config, even if there are saved settings.
    */
   config?: TanStackDevtoolsPreactConfig
   /**
@@ -208,9 +209,9 @@ const omitKey = <T,>(record: Record<string, T>, key: string) => {
 }
 
 /**
- * Mounts the devtools and renders the `plugins` into them as part of the Preact tree of the app, so
- * plugins can read its context. The devtools mount in an effect, so the server only renders an
- * empty `<div>`.
+ * Mounts the devtools and renders each of the `plugins` into them as a separate Preact root. The
+ * context of the app is passed on, so plugins can read it. The devtools mount in an effect, so the
+ * server only renders an empty `<div>`.
  * @param props - The plugins to show, and the initial configuration of the devtools.
  * @returns The element that hosts the devtools, and the portals of the plugins.
  * @example

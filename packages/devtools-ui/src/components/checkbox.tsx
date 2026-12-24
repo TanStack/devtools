@@ -25,7 +25,7 @@ interface CheckboxProps {
    */
   onChange?: (checked: boolean) => void
   /**
-   * The smaller text below the label.
+   * The dimmed text below the label.
    */
   description?: string
 }

@@ -34,7 +34,7 @@ interface InputProps {
    */
   onChange?: (value: string) => void
   /**
-   * The smaller text between the label and the field.
+   * The dimmed text between the label and the field.
    */
   description?: string
 }

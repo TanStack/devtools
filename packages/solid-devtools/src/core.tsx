@@ -165,10 +165,12 @@ interface TanStackDevtoolsInit {
    *
    * The function-valued options, `customTrigger` and `openSourceUrl`, are never
    * persisted, so they keep following the config after mount.
+   * `hideInAutomation` is always read from this config, even if there are saved settings.
    */
   config?: Omit<Partial<TanStackDevtoolsConfig>, 'customTrigger'> & {
     /**
-     * An optional custom function to render the dev tools trigger component.
+     * Optional custom trigger component for the devtools.
+     * It can be a Solid element or a function that renders one.
      */
     customTrigger?:
       | ((el: HTMLElement, props: TriggerProps) => SolidElement)

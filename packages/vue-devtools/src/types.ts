@@ -61,6 +61,7 @@ export interface TanStackDevtoolsVueInit {
    *
    * The function-valued options, `customTrigger` and `openSourceUrl`, are never
    * persisted, so they keep following the config after mount.
+   * `hideInAutomation` is always read from this config, even if there are saved settings.
    */
   config?: Partial<TanStackDevtoolsConfig>
   /**

@@ -23,8 +23,8 @@ type UseHeadChangesOptions = {
    */
   childList?: boolean
   /**
-   * Set this to `false` to observe only `<head>` itself and its direct children, not deeper
-   * descendants.
+   * Set this to `false` to observe only `<head>` itself: its own attributes and the nodes added to
+   * or removed from it, not changes inside those nodes.
    * @defaultValue true
    */
   subtree?: boolean
@@ -36,11 +36,11 @@ type UseHeadChangesOptions = {
 }
 
 /**
- * A `<style>` tag in `<head>` never carries SEO metadata, and CSS-in-JS libraries write into one
- * constantly — goober alone re-stamps its `nonce` attribute and rewrites its text on every `css()`
- * call. Reporting those as head changes feeds a loop: the consumer re-renders, the re-render emits
- * CSS, the CSS mutates `<head>`, and the observer fires again. Stylesheets are filtered out so only
- * real metadata reaches the consumer.
+ * Checks whether a node belongs to a `<style>` tag. In `<head>`, one never carries SEO metadata,
+ * and CSS-in-JS libraries write into it constantly: goober alone re-stamps its `nonce` attribute
+ * and rewrites its text on every `css()` call. Reporting those as head changes feeds a loop: the
+ * consumer re-renders, the re-render emits CSS, the CSS mutates `<head>`, and the observer fires
+ * again. Stylesheets are filtered out so only real metadata reaches the consumer.
  * @param node - The changed node.
  * @returns `true` if it is a `<style>` element or text inside one.
  */
@@ -51,9 +51,10 @@ const isStyleNode = (node: Node): boolean => {
 }
 
 /**
- * Watches `<head>` for changes, except those to `<style>` elements, until the owner is disposed. If
- * the page has no `<title>`, an empty one is added so that it can be observed. One change of the
- * title can be reported more than once.
+ * Watches `<head>` for changes until the owner is disposed. Changes to `<style>` elements are left
+ * out, except the removal of text from one. With `observeTitle`, an empty `<title>` is added if the
+ * page has none, so that it can be observed. One change of the title can be reported more than
+ * once.
  * @param onChange - Called for each change. `raw` is the mutation it comes from, and is missing for
  * changes reported by the separate `<title>` observer.
  * @param opts - Which changes to watch. All of them by default.

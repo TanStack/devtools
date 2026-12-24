@@ -12,6 +12,7 @@ export interface DevtoolsPluginProps extends TanStackDevtoolsPluginProps {
  * What the `render` function of a plugin can return: a component, or a function that fills
  * `hostElement` itself and returns its cleanup. `inputs` reads signals, so an `effect` that calls
  * it runs again when the inputs change. With `null` the pane stays empty.
+ * @template TInputs - The type of the inputs the plugin receives.
  */
 export type TanStackDevtoolsAngularPluginRenderFn<
   TInputs extends DevtoolsPluginProps,
@@ -24,6 +25,7 @@ export type TanStackDevtoolsAngularPluginRenderFn<
  * What a plugin renders in its pane: a component, or a function that returns one or loads it with a
  * dynamic import. Write the function as an arrow function, since a plain `function` is taken for a
  * component class. With `null` the pane stays empty.
+ * @template T - The type of the inputs the plugin receives.
  */
 export type TanStackDevtoolsAngularPluginRender<
   T extends DevtoolsPluginProps,
@@ -49,6 +51,7 @@ type AngularPlugin<T extends DevtoolsPluginProps> = (
  * @param options - What to render in the pane, and the details of the plugin.
  * @returns Two functions that take extra inputs and return a plugin: one that renders `render`, and
  * one with the same name and ID that renders nothing.
+ * @see {@link createAngularPanel} to create the `render` from a devtools core.
  * @example
  * ```ts
  * import { createAngularPlugin } from '@tanstack/devtools-utils/angular'

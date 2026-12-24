@@ -307,6 +307,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
    * @param options - Set `withEventTarget` to also receive the events this client emits directly, even
    * if no bus is connected. With a bus, `cb` is then called twice for each of them.
    * @returns A function that removes the listener from the event bus.
+   * @see {@link EventClient#onAllPluginEvents} to listen to every event of this plugin.
    * @example
    * ```ts
    * const cleanup = client.on('count-changed', (event) => {
@@ -358,6 +359,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
    * Listens to the events of all plugins, including this one.
    * @param cb - Called with each event that goes through the event bus.
    * @returns A function that removes the listener.
+   * @see {@link EventClient#onAllPluginEvents} to listen only to the events of this plugin.
    * @example
    * ```ts
    * const cleanup = client.onAll((event) => {
@@ -389,6 +391,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
    * Listens to all events of this plugin, whichever client emitted them.
    * @param cb - Called with each event whose `pluginId` is the ID of this client.
    * @returns A function that removes the listener.
+   * @see {@link EventClient#onAll} to listen to the events of all plugins.
    * @example
    * ```ts
    * const cleanup = client.onAllPluginEvents((event) => {

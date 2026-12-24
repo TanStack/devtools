@@ -16,6 +16,7 @@ type SveltePlugin<TComponentProps extends Record<string, any>> = (
  * @param options - The component to render in the pane, and the details of the plugin.
  * @returns Two functions that take extra props for the component and return a plugin: one that
  * renders `Component`, and one with the same name and ID that renders nothing.
+ * @see {@link createSveltePanel} to create the `Component` from a devtools core.
  * @example
  * ```ts
  * import { createSveltePlugin } from '@tanstack/devtools-utils/svelte'

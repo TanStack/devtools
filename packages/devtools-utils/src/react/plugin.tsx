@@ -7,6 +7,7 @@ import type { DevtoolsPanelProps } from './panel'
  * @param options - The component to render in the pane, and the details of the plugin.
  * @returns Two functions that return a plugin: one that renders `Component`, and one with the same
  * name and ID that renders nothing.
+ * @see {@link createReactPanel} to create the `Component` from a devtools core.
  * @example
  * ```tsx
  * import { createReactPlugin } from '@tanstack/devtools-utils/react'

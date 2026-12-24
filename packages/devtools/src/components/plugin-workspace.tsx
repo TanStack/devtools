@@ -247,9 +247,8 @@ export const PluginWorkspace = (props: {
   const moveHintId = 'tsd-pane-move-hint'
 
   /**
-   * The workspace measures itself rather than reading the panel width, because
-   * the gutters and the tab bars come out of this box and nothing else knows
-   * about them.
+   * Measures the workspace itself rather than reading the panel width, because the gutters and the
+   * tab bars come out of this box and nothing else knows about them.
    */
   const measure = () => {
     if (!workspaceEl) return
@@ -328,7 +327,7 @@ export const PluginWorkspace = (props: {
   })
 
   /**
-   * The rounded card a group sits in, inset from the workspace chrome.
+   * Returns the rect of the rounded card a group sits in, inset from the workspace chrome.
    * @param groupId - The group to look up in the current layout.
    * @returns The rect of the card, or `null` if there is no such group.
    */
@@ -449,7 +448,7 @@ export const PluginWorkspace = (props: {
   )
 
   /**
-   * `aria-grabbed` is deprecated, so the state of a move is narrated through a live region instead.
+   * Announces the state of a move through a live region, since `aria-grabbed` is deprecated.
    * Without this a screen-reader user gets no feedback at all from picking a pane up.
    * @param message - The text to read out.
    * @returns The announced message.
@@ -502,7 +501,7 @@ export const PluginWorkspace = (props: {
   }
 
   /**
-   * Viewport coordinates into the workspace's own space, which the rects use.
+   * Converts viewport coordinates into the workspace's own space, which the rects use.
    * @param point - The position in the viewport.
    * @returns The position relative to the top left corner of the workspace.
    */
@@ -551,7 +550,7 @@ export const PluginWorkspace = (props: {
   }
 
   /**
-   * The group under a point, in workspace coordinates.
+   * Finds the group under a point, in workspace coordinates.
    * @param point - The position to look at.
    * @returns The group, or `undefined` if the point is between or outside the cards.
    */
@@ -714,10 +713,11 @@ export const PluginWorkspace = (props: {
   }
 
   /**
-   * Keyboard equivalent of the pointer drag: Enter picks a tab up, the arrows choose a destination,
-   * Enter drops it and Escape puts it back. Everything the mouse can do to the layout is reachable
-   * this way, which matters because the pointer gestures are suppressed while detached into a PiP
-   * window.
+   * Handles the keyboard equivalent of the pointer drag: Enter or Space picks a tab up, the arrows
+   * choose a destination, Enter or Space drops it and Escape puts it back. An arrow stacks the tab
+   * into the group in that direction, or splits its own group if there is none. This matters while
+   * detached into a PiP window, where the pointer gestures do not work because they listen on the
+   * main document.
    * @param tabId - The plugin ID of the focused tab.
    * @param event - The `keydown` event of that tab.
    */

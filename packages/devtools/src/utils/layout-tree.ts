@@ -139,8 +139,8 @@ const findGroupById = (
   allGroups(tree).find((group) => group.id === groupId) ?? null
 
 /**
- * A group ID no other group is using. Derived from the IDs already in the tree rather than a
- * counter or a random value, so the same inputs always give the same output and tests stay
+ * Returns a group ID no other group is using. It is derived from the IDs already in the tree rather
+ * than a counter or a random value, so the same inputs always give the same output and tests stay
  * readable.
  * @param tree - The layout to read.
  * @returns `g` followed by one more than the highest number in use, starting at `g0`.
@@ -234,7 +234,7 @@ const prune = (node: LayoutNode | null): LayoutNode | null => {
 }
 
 /**
- * Removes a tab wherever it is, then restore invariants.
+ * Removes a tab wherever it is, then restores the invariants.
  * @param tree - The current layout.
  * @param tabId - The plugin ID to remove. If it is not open, nothing is removed.
  * @returns The new layout, or `null` if that was the last tab.
@@ -345,14 +345,15 @@ export const activateTab = (
 }
 
 /**
- * Puts `tabId` into `groupId` at `index`, removing it from wherever it was, and select it. Used for
- * reordering inside one group and for moving between groups; they are the same operation with a
+ * Puts `tabId` into `groupId` at `index`, removing it from wherever it was, and selects it. Used
+ * for reordering inside one group and for moving between groups; they are the same operation with a
  * different target.
  * @param tree - The current layout.
  * @param tabId - The plugin ID to move. It is added if it is not open yet.
  * @param groupId - The ID of the group to move it to.
  * @param index - The position among the other tabs of the group, clamped to the ends.
- * @returns The new layout, or the same tree if there is no such group.
+ * @returns The new layout, or the same tree if there is no such group or `tabId` is already its only
+ * tab.
  */
 export const moveTab = (
   tree: LayoutNode | null,
@@ -386,7 +387,7 @@ export const moveTab = (
 }
 
 /**
- * Adds a tab to a group as a new stacked tab, and select it.
+ * Adds a tab to a group as a new stacked tab, and selects it.
  * @param tree - The current layout.
  * @param groupId - The ID of the group to add it to.
  * @param tabId - The plugin ID to add. If it is open elsewhere, it is moved.
@@ -611,8 +612,8 @@ export const resizeFromPointer = (
 }
 
 /**
- * Rect per group, from a walk of the tree. Tabs in the same group share its rect because only the
- * active one is displayed.
+ * Computes the rect of each group by walking the tree. Tabs in the same group share its rect
+ * because only the active one is displayed.
  * @param tree - The layout to read.
  * @param box - The size of the workspace in pixels.
  * @param gutter - The space between two children of a split in pixels.
@@ -675,7 +676,7 @@ export type SplitterHandle = {
 }
 
 /**
- * Every gutter in the tree, positioned in the same space as the pane rects.
+ * Lists every gutter in the tree, positioned in the same space as the pane rects.
  * @param tree - The layout to read.
  * @param box - The size of the workspace in pixels.
  * @param gutter - The thickness of each gutter in pixels.
@@ -734,7 +735,7 @@ export const splitterHandles = (
 }
 
 /**
- * Rect per plugin ID, which is what the panes are keyed by.
+ * Computes the rect of each plugin by its ID, which is what the panes are keyed by.
  * @param tree - The layout to read.
  * @param box - The size of the workspace in pixels.
  * @param gutter - The space between two children of a split in pixels.
@@ -755,8 +756,8 @@ export const paneRects = (
 }
 
 /**
- * Whether splitting a group leaves both halves at least `min`. The workspace is short, so a split
- * that would produce an unreadable cell is refused and the caller stacks instead.
+ * Checks whether splitting a group leaves both halves at least `min`. The workspace is short, so a
+ * split that would produce an unreadable cell is refused and the caller stacks instead.
  * @param tree - The layout to read.
  * @param groupId - The ID of the group to split.
  * @param zone - The side the new group would go on. Only the size along that axis is checked.
@@ -782,7 +783,7 @@ export const canSplit = (
 }
 
 /**
- * Which zone a pointer is in, given the pane's rect.
+ * Determines which zone a pointer is in, given the pane's rect.
  * @param point - The pointer position, in the same space as `rect`.
  * @param rect - The rect of the pane.
  * @param edge - How far from an edge still counts as that edge, as a fraction of the pane's size.
@@ -808,7 +809,7 @@ export const zoneAt = (
 }
 
 /**
- * Insertion index for a tab dropped at `x` over a row of tab rects.
+ * Computes the insertion index for a tab dropped at `x` over a row of tab rects.
  * @param x - The horizontal position of the drop, in the same space as the rects.
  * @param tabs - The rects of the tabs, from left to right.
  * @returns The number of tabs whose middle is at or before `x`.
@@ -894,7 +895,7 @@ export const repairLayout = (
 }
 
 /**
- * Every string in `raw` that names a known plugin, in encounter order.
+ * Collects every string in `raw` that names a known plugin, in encounter order.
  * @param raw - The value to search, at any depth.
  * @param known - The plugin IDs to look for.
  * @returns The IDs found, without duplicates.
@@ -932,7 +933,7 @@ const collectKnownIds = (
 /**
  * Gives any groups that share an ID a fresh one, so lookups stay unambiguous.
  * @param tree - The layout to fix.
- * @returns The layout with unique group IDs. The first group with an ID keeps it.
+ * @returns The layout with unique group IDs.
  */
 const dedupeIds = (tree: LayoutNode): LayoutNode => {
   const used = new Set<string>()

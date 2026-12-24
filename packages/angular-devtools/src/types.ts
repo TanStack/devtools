@@ -33,6 +33,7 @@ export interface TanStackDevtoolsAngularPluginInputProps extends TanStackDevtool
  * Renders a pane without an Angular component, by filling `hostElement` itself. It is called once
  * per pane, in an injection context. `inputs` reads signals, so an `effect` that calls it runs
  * again when the inputs change. The function it returns is called when the pane is removed.
+ * @template TInputs - The type of the inputs the plugin receives.
  */
 export type TanStackDevtoolsAngularFunctionalComponent<
   TInputs extends TanStackDevtoolsAngularPluginInputProps =
@@ -123,6 +124,7 @@ export interface TanStackDevtoolsAngularInit {
    *
    * The function-valued options, `customTrigger` and `openSourceUrl`, are never
    * persisted, so they keep following the config after mount.
+   * `hideInAutomation` is always read from this config, even if there are saved settings.
    */
   config?: Partial<TanStackDevtoolsConfig>
   /**

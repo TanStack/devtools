@@ -116,8 +116,8 @@ export const createDevtoolsSettings = () => {
 }
 
 /**
- * Reads and changes whether the panel opens again after a reload. The open state of the
- * panel is reset to match when it changes, unless `defaultOpen` keeps it open.
+ * Reads and changes whether the panel opens again after a reload. The open state of the panel
+ * follows it when it changes, unless `defaultOpen` is `true`.
  * @returns The `persistOpen` accessor and its setter.
  */
 export const createPersistOpen = () => {

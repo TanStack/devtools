@@ -84,20 +84,17 @@ export type DevtoolsStore = {
      * The saved spot of the floating trigger, as a percent (0-100) of the free space from the left
      * and top edges. `{ x: 100, y: 100 }` is the bottom-right corner. Only used when `triggerMode`
      * is `'floating'`.
-     * @defaultValue undefined
      */
     triggerCoords?: TriggerCoords
     /**
      * The corner the floating trigger is pinned to, if any. A pinned trigger is placed at its
      * corner on load and on resize, instead of at `triggerCoords`.
-     * @defaultValue undefined
      */
     triggerCorner?: TriggerCorner
     /**
      * The screen edge the floating trigger was dragged off of to hide it. While set, the trigger is
      * a slim tab docked to that edge. Clicking the tab opens the panel, and dragging it pulls the
      * trigger back out.
-     * @defaultValue undefined
      */
     triggerEdge?: TriggerEdge
 
@@ -173,7 +170,6 @@ export type DevtoolsStore = {
      * priority over this config on the next load, so a string would keep serving whatever the app
      * was configured with the first time it ran. `JSON.stringify` drops functions, which keeps this
      * key out of storage the same way `customTrigger` stays out.
-     * @defaultValue undefined
      * @example
      * ```ts
      * openSourceUrl: (source) => `/api/open-editor?at=${encodeURIComponent(source)}`
@@ -189,7 +185,6 @@ export type DevtoolsStore = {
      * Renders the content of the trigger in place of the default mark. It receives an element
      * inside the trigger button, so a click still opens the devtools, and is called again when the
      * theme changes.
-     * @defaultValue undefined
      */
     customTrigger?: (el: HTMLElement, props: TriggerProps) => void
   }

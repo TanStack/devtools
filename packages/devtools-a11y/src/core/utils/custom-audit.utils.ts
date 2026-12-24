@@ -30,7 +30,8 @@ const INTERACTIVE_ELEMENTS = new Set([
 ])
 
 /**
- * The tags of elements that count as interactive if they have an `href`.
+ * The tags of elements that count as interactive if they have an `href`. `a` is also in
+ * `INTERACTIVE_ELEMENTS`, so it counts without one.
  */
 const INTERACTIVE_WITH_HREF = new Set(['a', 'area'])
 
@@ -522,8 +523,8 @@ function checkMouseOnlyEvents(
 
 /**
  * Finds elements like `<div>` or `<span>` that have an interactive role but lack keyboard support:
- * a missing `tabindex` is `serious`, and a click handler without a keyboard handler on a button,
- * link, menu item or option is `moderate`. An element can have both issues.
+ * no `tabindex` of zero or more is `serious`, and a click handler without a keyboard handler on a
+ * button, link, menu item or option is `moderate`. An element can have both issues.
  * @param context - The document or element to search. The element itself is not checked.
  * @param threshold - The severity used to set `meetsThreshold` on each issue.
  * @returns The issues of the `static-element-interaction` rule.

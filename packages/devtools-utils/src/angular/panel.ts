@@ -52,6 +52,7 @@ function isPanelClassConstructor<
  * the panel is rendered. The constructor and `mount` both get the inputs.
  * @returns The panel to use as the `render` of a plugin, and a no-op panel that renders nothing,
  * for production.
+ * @see {@link createAngularPlugin} to turn the panel into a plugin.
  * @example
  * ```ts
  * import { createAngularPanel, createAngularPlugin } from '@tanstack/devtools-utils/angular'

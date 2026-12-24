@@ -18,7 +18,8 @@ export interface DevtoolsToolAnnotations {
 }
 
 /**
- * A tool that an agent in the browser can call. `TInput` is not checked against `inputSchema`.
+ * A tool that an agent in the browser can call. Its input is not checked against `inputSchema`.
+ * @template TInput - The type of the input that `execute` receives.
  */
 export interface DevtoolsTool<TInput = any> {
   /**

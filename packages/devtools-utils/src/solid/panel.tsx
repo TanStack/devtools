@@ -18,6 +18,7 @@ export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
  * changes, the core has to read reactive props, as one built with `constructCoreClass` does.
  * @param CoreClass - The class of the devtools core, built with `constructCoreClass`.
  * @returns The panel component, and a no-op component that renders nothing, for production.
+ * @see {@link createSolidPlugin} to turn the panel into a plugin.
  * @example
  * ```tsx
  * import { createSolidPanel, createSolidPlugin } from '@tanstack/devtools-utils/solid'

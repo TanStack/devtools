@@ -131,7 +131,7 @@ function collectJsx(node: Node, out: Array<JSXOpeningElement>) {
 /**
  * Walks the AST to find all function-like nodes (in document order).
  * For each, extracts propsName and annotates the JSX elements from its body. JSX outside of
- * functions is not annotated.
+ * functions, or passed directly as an attribute value, is not annotated.
  * @param node - The node to start from.
  * @param annotated - The start offsets of the elements that are already done. New ones are added.
  * @param file - The path to write into the attribute.
@@ -212,7 +212,8 @@ function visitFunctions(
 
 /**
  * Adds a `data-tsd-source` attribute with the file, line and column to JSX elements inside
- * functions, so that the source inspector can open them in the editor.
+ * functions, so that the source inspector can open them in the editor. JSX passed directly as an
+ * attribute value, such as `icon={<Icon />}`, is not annotated.
  * @param code - The code of the module, parsed as TSX.
  * @param id - The module ID. A query is ignored, and paths inside the working directory are
  * shortened.

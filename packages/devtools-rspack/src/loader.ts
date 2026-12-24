@@ -179,8 +179,8 @@ export function runPipeline(
 }
 
 /**
- * The webpack/Rspack loader that the plugin adds for JavaScript and TypeScript modules. Runs
- * {@link runPipeline} with the plugin options and the current connection.
+ * Transforms JavaScript and TypeScript modules as the webpack/Rspack loader that the plugin adds.
+ * Runs {@link runPipeline} with the plugin options and the current connection.
  * @param source - The code of the module.
  * @returns The transformed code.
  */

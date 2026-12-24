@@ -7,6 +7,8 @@ import type { Duplex } from 'node:stream'
 
 /**
  * The envelope every event travels in, both within a page and between the browser and the dev server.
+ * @template TEventName - The type of the name the event is dispatched under.
+ * @template TPayload - The type of the data sent with the event.
  */
 export interface TanStackDevtoolsEvent<
   TEventName extends string,

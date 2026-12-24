@@ -1,6 +1,5 @@
 /**
  * Parses a JSON string without throwing. The result is not checked against the given type.
- * @template T - The type the caller expects the value to have.
  * @param json - The string to parse.
  * @returns The parsed value, or `undefined` if the string is `null`, empty or not valid JSON.
  */
@@ -24,7 +23,6 @@ export const uppercaseFirstLetter = (value: string) =>
 /**
  * Lists every order the items of an array can be in. The number of results grows as a factorial, so
  * this is only for short arrays, such as the modifiers of a hotkey.
- * @template T - The type of the items.
  * @param arr - The items to reorder. Restored to its original order before this returns.
  * @returns One array per permutation, or an empty array if there are no items.
  */

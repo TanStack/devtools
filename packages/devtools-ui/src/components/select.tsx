@@ -44,7 +44,7 @@ interface SelectProps<T extends string | number> {
    */
   onChange?: (value: NoInfer<T>) => void
   /**
-   * The smaller text between the label and the select.
+   * The dimmed text between the label and the select.
    */
   description?: string
 }

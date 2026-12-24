@@ -17,6 +17,7 @@ export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
  * mounted.
  * @param CoreClass - The class of the devtools core. It is constructed without arguments.
  * @returns The panel component, and a no-op component that renders nothing, for production.
+ * @see {@link createReactPlugin} to turn the panel into a plugin.
  * @example
  * ```tsx
  * import { createReactPanel, createReactPlugin } from '@tanstack/devtools-utils/react'

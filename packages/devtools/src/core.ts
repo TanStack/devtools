@@ -107,7 +107,6 @@ export class TanStackDevtoolsCore {
    * Starts the client event bus and renders the devtools. The code is loaded on demand, so they
    * appear some time after this returns. Does nothing when there is no `document`, such as on the
    * server.
-   * @template T - The type of the host element.
    * @param el - The host element of the devtools. The trigger and the panel themselves are added to
    * `document.body`.
    * @throws {Error} If the devtools are already mounted or mounting.
@@ -195,8 +194,9 @@ export class TanStackDevtoolsCore {
    *   that are no longer in it are closed.
    * - `config` is merged into the current config. While the devtools are mounted, only the
    *   function-valued `customTrigger` and `openSourceUrl` change them: a key passed as `undefined`
-   *   clears it, a key left out keeps its value. The other settings are saved in local storage, so
-   *   they only take effect if the devtools have not mounted yet and there is no saved value.
+   *   clears it, a key left out keeps its value. The other settings are only read on mount, so they
+   *   take effect the next time the devtools are mounted, and only if there is no saved value. The
+   *   saved value of `hideInAutomation` is always ignored.
    * - `eventBusConfig` is ignored, since it is read by the constructor only.
    * @param init - The options to update.
    * @example

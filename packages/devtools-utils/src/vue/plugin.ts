@@ -160,6 +160,7 @@ function NoOp() {
  * @param component - The component rendered in the pane.
  * @returns Two functions that take the props of the component and return a plugin: one that renders
  * `component`, and one with the same name that renders nothing.
+ * @see {@link createVuePanel} to create the `component` from a devtools core.
  * @example
  * ```ts
  * import { createVuePlugin } from '@tanstack/devtools-utils/vue'
@@ -175,12 +176,16 @@ export function createVuePlugin<TComponent extends Component>(
   component: TComponent,
 ): PluginFactories<VuePluginProps<TComponent>>
 /**
- * Creates a devtools plugin with explicit component props. Keeps calls that specify the type of the
- * props, as in `createVuePlugin<Props>(...)`, working.
+ * Creates a devtools plugin with explicit component props, for calls that specify the type of the
+ * props, as in `createVuePlugin<Props>(...)`. The component has to be typed as
+ * `DefineComponent<Props, {}, unknown>`. For any other component, leave out the type argument, so
+ * that the props are inferred.
  * @param name - The name shown as the title of the plugin.
  * @param component - The component rendered in the pane.
  * @returns Two functions that take the props of the component and return a plugin: one that renders
  * `component`, and one with the same name that renders nothing.
+ * @see {@link createVuePanel} to create the `component` from a devtools core.
+ * @see {@link createVuePanel} to create the `component` from a devtools core.
  */
 export function createVuePlugin<TProps extends Record<string, any>>(
   name: string,

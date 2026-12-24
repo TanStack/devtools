@@ -106,8 +106,8 @@ type Options = {
   canEdit?: (node: TreeNode, action: Action) => boolean
   /**
    * Adds an "Edit" button to strings, finite numbers, booleans and `null`, and is called with the
-   * path and the new value on save. The tree does not change the data itself, so update `value`
-   * here.
+   * path and the new value on save. The contents of maps, sets and other iterables do not get one.
+   * The tree does not change the data itself, so update `value` here.
    */
   onEdit?: (path: TreePath, next: unknown) => void
   /**
@@ -117,13 +117,13 @@ type Options = {
   onDelete?: (path: TreePath) => void
   /**
    * Adds a "Clear" button to arrays and plain objects, and is called with the path when it is
-   * clicked.
+   * clicked. The contents of maps, sets and other iterables do not get one.
    */
   onClear?: (path: TreePath) => void
   /**
    * Adds a "Bulk edit" button to arrays and plain objects, unless the rows read so far contain
    * something that JSON cannot hold, and is called with the path and the new value on save. The new
-   * value can be any JSON value.
+   * value can be any JSON value. The contents of maps, sets and other iterables do not get one.
    */
   onBulkEdit?: (path: TreePath, next: unknown) => void
 }
