@@ -652,6 +652,34 @@ describe('dragging the trigger off screen', () => {
     expect(storedSettings().triggerCorner).toBeUndefined()
   })
 
+  it.each([
+    { edge: 'right', x: 5000, y: 400 },
+    { edge: 'left', x: -5000, y: 400 },
+    { edge: 'bottom', x: 500, y: 5000 },
+    { edge: 'top', x: 500, y: -5000 },
+  ])(
+    'docks to the $edge edge while the button scale is animating',
+    ({ edge, x, y }) => {
+      const { getByLabelText } = renderTrigger({ triggerMode: 'floating' })
+      const button = getByLabelText('Open TanStack Devtools')
+      vi.spyOn(button, 'offsetWidth', 'get').mockReturnValue(56)
+      vi.spyOn(button, 'offsetHeight', 'get').mockReturnValue(56)
+      // The painted size follows the hover and press scale, the layout size
+      // does not.
+      const rect = vi.spyOn(button, 'getBoundingClientRect')
+      const paintAt = (scale: number) =>
+        rect.mockReturnValue(new DOMRect(0, 0, 56 * scale, 56 * scale))
+
+      drag(button, 'pointerdown', 8, 8)
+      paintAt(1.06)
+      drag(button, 'pointermove', x, y)
+      paintAt(0.98)
+      drag(button, 'pointerup', x, y)
+
+      expect(storedSettings().triggerEdge).toBe(edge)
+    },
+  )
+
   it('keeps the trigger when the release never crosses the edge', () => {
     const { getByLabelText, queryByLabelText } = renderTrigger({
       triggerMode: 'floating',
