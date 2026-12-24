@@ -4,6 +4,9 @@ import type { TanStackDevtoolsPlugin } from './devtools-context'
 
 // The same type as in `@tanstack/devtools-ui`. It is written here so the
 // public types of this package do not import devtools-ui, which is bundled.
+/**
+ * The color theme of the devtools, also passed to each plugin.
+ */
 export type TanStackDevtoolsTheme = 'light' | 'dark'
 
 type ModifierKey = 'Alt' | 'Control' | 'Meta' | 'Shift' | 'CtrlOrMeta'
@@ -41,162 +44,194 @@ type TriggerProps = {
   theme: TanStackDevtoolsTheme
 }
 
+/**
+ * The reactive state of the devtools. `settings` and `state` are saved in local storage under
+ * separate keys, `plugins` is not saved.
+ */
 export type DevtoolsStore = {
+  /**
+   * The options of the devtools, from the config and the settings panel. Functions are not saved in
+   * local storage.
+   */
   settings: {
     /**
-     * Whether the dev tools should be open by default
-     * @default false
+     * Set this to `true` to open the devtools on every load. Otherwise they open only if they were
+     * open before.
+     * @defaultValue false
      */
     defaultOpen: boolean
     /**
-     * Whether the dev tools trigger should be hidden until the user hovers over it
-     * @default false
+     * Set this to `true` to make the trigger invisible until the user hovers over it.
+     * @defaultValue false
      */
     hideUntilHover: boolean
     /**
-     * The position of the trigger button (used when `triggerMode` is "fixed")
-     * @default "bottom-right"
+     * The position of the trigger when `triggerMode` is `'fixed'`. In `'floating'` mode, it is
+     * where the trigger starts until the user moves it.
+     * @defaultValue 'bottom-right'
      */
     position: TriggerPosition
 
     /**
      * How the trigger is placed on screen.
-     * - "fixed": anchored to one of the `position` corners/edges
-     * - "floating": freely draggable, position persisted in local storage
-     * @default "floating"
+     *
+     * - `'fixed'`: anchored to one of the `position` corners or edges.
+     * - `'floating'`: freely draggable, with the position saved in local storage.
+     * @defaultValue 'floating'
      */
     triggerMode: TriggerMode
     /**
-     * The persisted spot of the floating trigger, as a percent (0-100) of the
-     * free space from the left and top edges. `{ x: 100, y: 100 }` is the
-     * bottom-right corner. Only used when `triggerMode` is "floating".
-     * @default undefined
+     * The saved spot of the floating trigger, as a percent (0-100) of the free space from the left
+     * and top edges. `{ x: 100, y: 100 }` is the bottom-right corner. Only used when `triggerMode`
+     * is `'floating'`.
+     * @defaultValue undefined
      */
     triggerCoords?: TriggerCoords
     /**
-     * The corner the floating trigger is pinned to, if any. A pinned trigger is
-     * re-anchored to its corner on load and on resize, instead of having its
-     * stored coordinates clamped back into view.
-     * @default undefined
+     * The corner the floating trigger is pinned to, if any. A pinned trigger is placed at its
+     * corner on load and on resize, instead of at `triggerCoords`.
+     * @defaultValue undefined
      */
     triggerCorner?: TriggerCorner
     /**
-     * The screen edge the floating trigger was dragged off of to hide it.
-     * While set, the trigger is a slim tab docked to that edge. Clicking the
-     * tab opens the panel, and dragging it pulls the trigger back out.
-     * @default undefined
+     * The screen edge the floating trigger was dragged off of to hide it. While set, the trigger is
+     * a slim tab docked to that edge. Clicking the tab opens the panel, and dragging it pulls the
+     * trigger back out.
+     * @defaultValue undefined
      */
     triggerEdge?: TriggerEdge
 
     /**
-     * The location of the panel once it is open
-     * @default "bottom"
+     * The edge of the viewport the panel is attached to.
+     * @defaultValue 'bottom'
      */
     panelLocation: 'top' | 'bottom'
     /**
-     * The hotkey to open the dev tools
-     * @default ["Control", "~"]
+     * The keys that open and close the devtools when pressed together. Ignored while an editable
+     * element has focus.
+     * @defaultValue ['Control', '~']
      */
     openHotkey: Array<KeyboardKey>
     /**
-     * The hotkey to open the source inspector
-     * @default ["Shift", "Alt", "CtrlOrMeta"]
+     * The keys to hold for the source inspector. While exactly these are held, it highlights the
+     * hovered element if that has a `data-tsd-source` attribute, and a click performs
+     * `sourceAction` on it.
+     * @defaultValue ['Shift', 'Alt', 'CtrlOrMeta']
      */
     inspectHotkey: Array<KeyboardKey>
     /**
-     * Whether to require the URL flag to open the dev tools
-     * @default false
+     * Set this to `true` to show the trigger and the panel only when the query string of the page
+     * contains `urlFlag`.
+     * @defaultValue false
      */
     requireUrlFlag: boolean
     /**
-     * The URL flag to open the dev tools, used in conjunction with requireUrlFlag (if set to true)
-     * @default "tanstack-devtools"
+     * The text to look for in the query string when `requireUrlFlag` is `true`.
+     * @defaultValue 'tanstack-devtools'
      */
     urlFlag: string
     /**
-     * Whether to not render the dev tools in a browser driven by automation
-     * (Playwright, Cypress, Selenium), detected by `navigator.webdriver`.
-     * Keeps the dev tools out of end-to-end test selectors.
-     * @default false
+     * Set this to `true` to not render the devtools in a browser driven by automation (Playwright,
+     * Cypress, Selenium), detected by `navigator.webdriver`. This keeps the devtools out of
+     * end-to-end test selectors.
+     * @defaultValue false
      */
     hideInAutomation: boolean
     /**
-     * Whether the open panel moves on top of a modal dialog of the app
-     * (`dialog.showModal()`), which otherwise makes the dev tools inert.
-     * While the panel is on top, the app dialog is inert. Open the panel with
-     * the open hotkey, because the trigger is inert while the dialog is open.
-     * @default false
+     * Set this to `true` to move the open panel on top of a modal dialog of the app
+     * (`dialog.showModal()`), which otherwise makes the devtools inert. While the panel is on top,
+     * the app dialog is inert. Open the panel with the open hotkey, because the trigger is inert
+     * while the dialog is open.
+     * @defaultValue false
      */
     openAsModal: boolean
     /**
-     * The theme of the dev tools
-     * @default "dark"
+     * The color theme of the devtools. If omitted, it is `'dark'` when the system prefers a dark
+     * color scheme, and `'light'` otherwise.
      */
     theme: TanStackDevtoolsTheme
 
     /**
-     * The action to perform when clicking a source-inspected element
-     * - "ide-warp": open the file in the IDE via the Vite middleware
-     * - "copy-path": copy the file path to the clipboard
-     * @default "ide-warp"
+     * What a click on an element does in the source inspector.
+     *
+     * - `'ide-warp'`: request the URL that opens the file in the editor, see `openSourceUrl`.
+     * - `'copy-path'`: copy the `data-tsd-source` value of the element to the clipboard.
+     * @defaultValue 'ide-warp'
      */
     sourceAction: 'ide-warp' | 'copy-path'
     /**
-     * Builds the URL that `sourceAction: "ide-warp"` requests, from the clicked
-     * element's `data-tsd-source` value. Return an absolute URL or a path; a path
-     * is resolved against the current origin.
+     * Builds the URL that `sourceAction: 'ide-warp'` requests, from the clicked element's
+     * `data-tsd-source` value. Return an absolute URL or a path; a path is resolved against the
+     * current origin.
      *
      * Only needed off Vite. The default targets `__tsd/open-source`, which
-     * `@tanstack/devtools-vite` serves — a host that injects `data-tsd-source`
-     * some other way (an SWC plugin under Next.js, say) has its own endpoint and
-     * usually its own parameter shape, so replacing the whole URL is what makes
-     * the feature reachable there at all.
+     * `@tanstack/devtools-vite` serves. A host that injects `data-tsd-source` some other way (an
+     * SWC plugin under Next.js, say) has its own endpoint and usually its own parameter shape, so
+     * replacing the whole URL is what makes the feature reachable there at all.
      *
-     * A function rather than a string on purpose: settings are persisted to local
-     * storage and take priority over this config on the next load, so a string
-     * would keep serving whatever the app was configured with the first time it
-     * ran. `JSON.stringify` drops functions, which keeps this key out of storage
-     * the same way `customTrigger` stays out.
-     *
-     * @default undefined
-     *
-     * Example:
+     * A function rather than a string on purpose: settings are saved in local storage and take
+     * priority over this config on the next load, so a string would keep serving whatever the app
+     * was configured with the first time it ran. `JSON.stringify` drops functions, which keeps this
+     * key out of storage the same way `customTrigger` stays out.
+     * @defaultValue undefined
+     * @example
      * ```ts
-     *   openSourceUrl: (source) =>
-     *     `/api/open-editor?at=${encodeURIComponent(source)}`
+     * openSourceUrl: (source) => `/api/open-editor?at=${encodeURIComponent(source)}`
      * ```
      */
     openSourceUrl?: (source: string) => string | URL
     /**
-     * Whether the trigger should be completely hidden or not (you can still open with the hotkey)
+     * Set this to `true` to not render the trigger at all. The open hotkey still works.
+     * @defaultValue false
      */
     triggerHidden?: boolean
     /**
-     * An optional custom function to render the dev tools trigger component.
-     * If provided, it replaces the default trigger button.
-     * @default undefined
+     * Renders the content of the trigger in place of the default mark. It receives an element
+     * inside the trigger button, so a click still opens the devtools, and is called again when the
+     * theme changes.
+     * @defaultValue undefined
      */
     customTrigger?: (el: HTMLElement, props: TriggerProps) => void
   }
+  /**
+   * What the user has open and how it is arranged, saved in local storage so that a reload brings
+   * it back.
+   */
   state: {
+    /**
+     * The destination shown in the panel. The marketplace is not one of them; it is shown on top of
+     * `'plugins'` and is not saved.
+     */
     activeTab: TabName
+    /**
+     * The height of the panel in pixels. The panel is limited to 90% of the viewport height, even
+     * if this is larger.
+     * @defaultValue 400
+     */
     height: number
     /**
-     * How the open plugins are arranged: a tree of splits and tab groups. This
-     * is the only record of which plugins are open — `activePlugins` is derived
-     * from it by `createPlugins`, so the two can never disagree.
+     * How the open plugins are arranged: a tree of splits and tab groups. This is the only record
+     * of which plugins are open. `activePlugins` is derived from it by `createPlugins`, so the two
+     * can never disagree.
      *
      * `null` means nothing is open.
      */
     layout: LayoutNode | null
+    /**
+     * Whether the panel was open after it was last toggled, so that a reload opens it again.
+     * @defaultValue false
+     */
     persistOpen: boolean
     /**
-     * Whether the secondary strip (plugin and SEO tabs) is folded behind the
-     * header. Kept in state so a reload does not steal that height back.
-     * @default false
+     * Whether the secondary strip (plugin and SEO tabs) is folded behind the header. Kept in state
+     * so a reload does not steal that height back.
+     * @defaultValue false
      */
     subheaderCollapsed: boolean
   }
+  /**
+   * The plugins the devtools were given, each with an `id` filled in.
+   */
   plugins?: Array<TanStackDevtoolsPlugin>
 }
 
@@ -206,10 +241,16 @@ export type DevtoolsStore = {
  * over them.
  */
 export const LIVE_CONFIG_KEYS = ['customTrigger', 'openSourceUrl'] as const
+/**
+ * The settings listed in {@link LIVE_CONFIG_KEYS}. A key set to `undefined` clears the setting.
+ */
 export type LiveConfig = Partial<
   Pick<DevtoolsStore['settings'], (typeof LIVE_CONFIG_KEYS)[number]>
 >
 
+/**
+ * The defaults, used where neither the config nor local storage has a value.
+ */
 export const initialState: DevtoolsStore = {
   // List every settings key, even optional ones as `undefined`: stored settings
   // keep only the keys found here.

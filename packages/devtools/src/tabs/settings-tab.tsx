@@ -20,6 +20,11 @@ import { createStyles } from '../styles/use-styles'
 import { HotkeyConfig } from './hotkey-config'
 import type { KeyboardKey } from '../context/devtools-store'
 
+/**
+ * Renders the form for the devtools settings. Each change is applied right away, without a save
+ * step.
+ * @returns The settings page, split into general, URL, keyboard and position sections.
+ */
 export const SettingsTab = () => {
   const { setSettings, settings } = createDevtoolsSettings()
   const styles = createStyles()

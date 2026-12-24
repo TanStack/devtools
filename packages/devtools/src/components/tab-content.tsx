@@ -6,6 +6,13 @@ import { PluginMarketplace } from '../tabs/plugin-marketplace'
 import { PluginWorkspace } from './plugin-workspace'
 import type { JSX } from '@solidjs/web'
 
+/**
+ * Renders the area below the header, which shows the active destination. The plugin workspace stays
+ * mounted and is only hidden while another destination is shown.
+ * @param props - Whether the panel is open, and whether to show the marketplace in place of the
+ * active tab.
+ * @returns The content element.
+ */
 export const TabContent = (props: {
   isOpen: boolean
   showMarketplace: boolean

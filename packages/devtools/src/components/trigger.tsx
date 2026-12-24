@@ -45,9 +45,23 @@ const viewportWidth = () =>
 const viewportHeight = () =>
   document.documentElement.clientHeight || window.innerHeight
 
+/**
+ * Limits a number to a range.
+ * @param value - The number to limit.
+ * @param min - The lower end, which wins if it is above `max`.
+ * @param max - The upper end.
+ * @returns The number, or the end it is beyond.
+ */
 export const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value))
 
+/**
+ * Finds the corner the trigger is close enough to for pinning it there.
+ * @param coords - The position of the trigger in pixels.
+ * @param b - The range the trigger can move in.
+ * @param snap - The largest distance from the corner in pixels, for each axis.
+ * @returns The corner, or `null` if none is close enough on both axes.
+ */
 export const cornerAt = (
   { x, y }: TriggerCoords,
   b: Bounds,
@@ -60,6 +74,12 @@ export const cornerAt = (
   return vertical && horizontal ? `${vertical}-${horizontal}` : null
 }
 
+/**
+ * Computes the position of a trigger that is pinned to a corner.
+ * @param corner - The corner it is pinned to.
+ * @param b - The range the trigger can move in.
+ * @returns The position in pixels.
+ */
 export const cornerCoords = (
   corner: TriggerCorner,
   b: Bounds,
@@ -69,14 +89,20 @@ export const cornerCoords = (
 })
 
 /**
- * Magnetic-mode corner: which corner a nudge (dx, dy) points toward, from
- * wherever the trigger currently sits. A tiny move is enough — the corner is
- * read from the direction alone, not from distance to any actual corner.
+ * Magnetic-mode corner: which corner a nudge (dx, dy) points toward, from wherever the trigger
+ * currently sits. A tiny move is enough — the corner is read from the direction alone, not from
+ * distance to any actual corner.
  *
- * Intent is judged per axis relative to the dominant one, not against a flat
- * pixel threshold: a long drag "up" always carries some sideways wander, and
- * absolute thresholds read that wander as a deliberate horizontal move. An
- * axis that falls short keeps whichever side of `fallback` it already had.
+ * Intent is judged per axis relative to the dominant one, not against a flat pixel threshold: a
+ * long drag "up" always carries some sideways wander, and absolute thresholds read that wander as a
+ * deliberate horizontal move. An axis that falls short keeps whichever side of `fallback` it
+ * already had.
+ * @param dx - The horizontal movement. Negative is left.
+ * @param dy - The vertical movement. Negative is up.
+ * @param fallback - The corner to use for an axis without intent. With `null`, that is bottom or
+ * right.
+ * @param deadzone - The movement up to which an axis has no intent, in the unit of `dx` and `dy`.
+ * @returns The corner, or `fallback` if neither axis leaves the deadzone.
  */
 export const directionCorner = (
   dx: number,
@@ -107,9 +133,13 @@ export const directionCorner = (
 }
 
 /**
- * The corner of the viewport quadrant the trigger sits in — the magnetic
- * fallback for an unpinned trigger, so an axis with no intent holds the side
- * it is already on instead of always reading as right/bottom.
+ * The corner of the viewport quadrant the trigger sits in — the magnetic fallback for an unpinned
+ * trigger, so an axis with no intent holds the side it is already on instead of always reading as
+ * right/bottom.
+ * @param coords - The position of the trigger in pixels.
+ * @param size - The size of the trigger, whose center decides.
+ * @param viewport - The size of the viewport.
+ * @returns The corner of that quadrant.
  */
 export const quadrantCorner = (
   { x, y }: TriggerCoords,
@@ -122,9 +152,13 @@ export const quadrantCorner = (
 }
 
 /**
- * Which viewport edge the trigger's centre has crossed, if any. Horizontal
- * wins at a corner so the tab docks to a side edge rather than the top/bottom
- * strip a diagonal fling happened to reach last.
+ * Which viewport edge the trigger's centre has crossed, if any. Horizontal wins at a corner so the
+ * tab docks to a side edge rather than the top/bottom strip a diagonal fling happened to reach
+ * last.
+ * @param coords - The position of the trigger in pixels.
+ * @param size - The size of the trigger.
+ * @param viewport - The size of the viewport.
+ * @returns The edge, or `null` if the centre is on screen.
  */
 export const offScreenEdge = (
   { x, y }: TriggerCoords,
@@ -169,8 +203,13 @@ const EdgeTabChevron = (props: { edge: TriggerEdge }) => (
 )
 
 /**
- * Advance one axis by its velocity for a single frame, bouncing off the
- * [min, max] walls with damping. Returns the new position and velocity.
+ * Advances one axis by its velocity for a single frame, bouncing off the [min, max] walls with
+ * damping.
+ * @param pos - The position in pixels.
+ * @param vel - The velocity in pixels per frame.
+ * @param min - The lower wall.
+ * @param max - The upper wall.
+ * @returns The new position and velocity.
  */
 export const stepAxis = (
   pos: number,
@@ -191,16 +230,32 @@ export const stepAxis = (
 }
 
 /**
- * Convert one axis between pixels and a percent (0-100) of the free space
- * between the two walls. The stored spot is a percent, so it maps back into
- * view at any window size.
+ * Converts one axis from pixels to a percent (0-100) of the free space between the two walls. The
+ * stored spot is a percent, so it maps back into view at any window size.
+ * @param pos - The position in pixels.
+ * @param min - The lower wall.
+ * @param max - The upper wall.
+ * @returns The percent, or 0 if there is no free space.
  */
 export const toPercent = (pos: number, min: number, max: number) =>
   max > min ? clamp(((pos - min) / (max - min)) * 100, 0, 100) : 0
 
+/**
+ * Converts one axis from a stored percent back to pixels, the reverse of {@link toPercent}.
+ * @param percent - The position in percent, limited to 0-100.
+ * @param min - The lower wall.
+ * @param max - The upper wall.
+ * @returns The position in pixels, or `min` if there is no free space.
+ */
 export const toPixels = (percent: number, min: number, max: number) =>
   min + (Math.max(max, min) - min) * (clamp(percent, 0, 100) / 100)
 
+/**
+ * Renders the button that opens the devtools. In floating mode it can be dragged, thrown, pinned to
+ * a corner, or docked to a screen edge as a slim tab, and its place is saved in the settings.
+ * @param props - The open state, and the function that changes it.
+ * @returns The button or the docked tab, or nothing when `triggerHidden` is set.
+ */
 export const Trigger = (props: {
   isOpen: Accessor<boolean>
   setIsOpen: (isOpen: boolean) => void
@@ -424,9 +479,9 @@ export const Trigger = (props: {
   }
 
   /**
-   * Escape abandons the gesture: a drag goes back to where it was picked up
-   * (pin and all), a throw stops where it is rather than rewinding a flight
-   * the user has already watched. Returns whether there was anything to undo.
+   * Escape abandons the gesture: a drag goes back to where it was picked up (pin and all), a throw
+   * stops where it is rather than rewinding a flight the user has already watched.
+   * @returns Whether there was anything to undo.
    */
   const cancelGesture = () => {
     if (dragging) {

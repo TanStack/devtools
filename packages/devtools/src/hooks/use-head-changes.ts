@@ -13,34 +13,36 @@ type HeadChange =
 
 type UseHeadChangesOptions = {
   /**
-   * Observe attribute changes on elements inside <head>
-   * Default: true
+   * Set this to `false` to ignore attribute changes on elements inside `<head>`.
+   * @defaultValue true
    */
   attributes?: boolean
   /**
-   * Observe added/removed nodes in <head>
-   * Default: true
+   * Set this to `false` to ignore nodes added to or removed from `<head>`.
+   * @defaultValue true
    */
   childList?: boolean
   /**
-   * Observe descendants of <head>
-   * Default: true
+   * Set this to `false` to observe only `<head>` itself and its direct children, not deeper
+   * descendants.
+   * @defaultValue true
    */
   subtree?: boolean
   /**
-   * Also observe <title> changes explicitly
-   * Default: true
+   * Set this to `false` to not observe `<title>` with an observer of its own.
+   * @defaultValue true
    */
   observeTitle?: boolean
 }
 
 /**
- * A `<style>` tag in `<head>` never carries SEO metadata, and CSS-in-JS
- * libraries write into one constantly — goober alone re-stamps its `nonce`
- * attribute and rewrites its text on every `css()` call. Reporting those as head
- * changes feeds a loop: the consumer re-renders, the re-render emits CSS, the
- * CSS mutates `<head>`, and the observer fires again. Stylesheets are filtered
- * out so only real metadata reaches the consumer.
+ * A `<style>` tag in `<head>` never carries SEO metadata, and CSS-in-JS libraries write into one
+ * constantly — goober alone re-stamps its `nonce` attribute and rewrites its text on every `css()`
+ * call. Reporting those as head changes feeds a loop: the consumer re-renders, the re-render emits
+ * CSS, the CSS mutates `<head>`, and the observer fires again. Stylesheets are filtered out so only
+ * real metadata reaches the consumer.
+ * @param node - The changed node.
+ * @returns `true` if it is a `<style>` element or text inside one.
  */
 const isStyleNode = (node: Node): boolean => {
   const element =
@@ -48,6 +50,14 @@ const isStyleNode = (node: Node): boolean => {
   return (element as Element | null)?.nodeName === 'STYLE'
 }
 
+/**
+ * Watches `<head>` for changes, except those to `<style>` elements, until the owner is disposed. If
+ * the page has no `<title>`, an empty one is added so that it can be observed. One change of the
+ * title can be reported more than once.
+ * @param onChange - Called for each change. `raw` is the mutation it comes from, and is missing for
+ * changes reported by the separate `<title>` observer.
+ * @param opts - Which changes to watch. All of them by default.
+ */
 export function createHeadChanges(
   onChange: (change: HeadChange, raw?: MutationRecord) => void,
   opts: UseHeadChangesOptions = {},

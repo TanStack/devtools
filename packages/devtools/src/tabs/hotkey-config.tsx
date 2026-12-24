@@ -20,6 +20,13 @@ const MODIFIER_DISPLAY_NAMES: Record<KeyboardKey, string> = {
   CtrlOrMeta: 'Ctrl Or Meta',
 }
 
+/**
+ * Edits one keyboard shortcut, with a toggle per modifier and a text field for the other keys. The
+ * text is split into single characters, so named keys such as `Enter` cannot be typed.
+ * @param props - The current shortcut, the modifiers to offer, and the callback that receives each
+ * change.
+ * @returns The toggles, the text field and a preview of the resulting shortcut.
+ */
 export const HotkeyConfig = (props: HotkeyConfigProps) => {
   const styles = createStyles()
 

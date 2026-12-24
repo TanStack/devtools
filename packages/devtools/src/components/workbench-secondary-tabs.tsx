@@ -3,6 +3,12 @@ import { createCollapsed } from '../context/use-devtools-context'
 import { createStyles } from '../styles/use-styles'
 import type { JSX } from '@solidjs/web'
 
+/**
+ * Renders the strip below the header that holds the tabs of the active destination. While folded
+ * away it stays mounted, but is inert and hidden from screen readers.
+ * @param props - The tabs, the accessible name of the strip, and an optional test ID.
+ * @returns The `<nav>` element.
+ */
 export const WorkbenchSecondaryTabs = (props: {
   ariaLabel: string
   dataTestId?: string
@@ -30,13 +36,13 @@ export const WorkbenchSecondaryTabs = (props: {
 }
 
 /**
- * A pull tab hanging off the bottom edge of the subheader, or off the header
- * once the subheader is folded away. It folds ONLY the subheader — the header,
- * the panel height and the destination content are untouched — and the caller
- * renders it only where a subheader exists.
+ * Renders a pull tab hanging off the bottom edge of the subheader, or off the header once the
+ * subheader is folded away. It folds ONLY the subheader — the header, the panel height and the
+ * destination content are untouched — and the caller renders it only where a subheader exists.
  *
- * It is positioned against the panel rather than nested inside the strip: the
- * strip scrolls horizontally, so an overflowing child of it would be clipped.
+ * It is positioned against the panel rather than nested inside the strip: the strip scrolls
+ * horizontally, so an overflowing child of it would be clipped.
+ * @returns The toggle button.
  */
 export const CollapseToggle = () => {
   const styles = createStyles()
@@ -69,6 +75,11 @@ export const CollapseToggle = () => {
   )
 }
 
+/**
+ * Renders one tab in {@link WorkbenchSecondaryTabs}. It scrolls into view when it receives focus.
+ * @param props - The content, the selected state, the ARIA attributes and the pointer handlers.
+ * @returns The tab as a `<button>` element.
+ */
 export const WorkbenchSecondaryTab = (props: {
   selected: boolean
   children: JSX.Element

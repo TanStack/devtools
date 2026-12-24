@@ -2,7 +2,11 @@ import { keyboardModifiers } from '../context/devtools-store'
 import { getAllPermutations } from './sanitize'
 import type { KeyboardKey, ModifierKey } from '../context/devtools-store'
 
-/** Expands CtrlOrMeta into separate Control and Meta variants */
+/**
+ * Expands `CtrlOrMeta` into separate `Control` and `Meta` variants.
+ * @param keys - The configured hotkey.
+ * @returns Both variants, or only the given hotkey if it does not use `CtrlOrMeta`.
+ */
 export const normalizeHotkey = (
   keys: Array<KeyboardKey>,
 ): Array<Array<KeyboardKey>> => {
@@ -18,8 +22,10 @@ export const normalizeHotkey = (
 }
 
 /**
- * Generates all keyboard permutations for a given hotkey configuration
- * Handles CtrlOrMeta expansion and creates all possible combinations
+ * Generates every order in which the modifiers of a hotkey can be pressed, for both variants of
+ * `CtrlOrMeta`. The other keys always come last, in the configured order.
+ * @param hotkey - The configured hotkey.
+ * @returns One array of keys per combination.
  */
 export const getHotkeyPermutations = (
   hotkey: Array<KeyboardKey>,
@@ -45,7 +51,12 @@ export const getHotkeyPermutations = (
   })
 }
 
-/** Checks if the currently pressed keys match any of the hotkey permutations */
+/**
+ * Checks whether the pressed keys are exactly those of a hotkey, in any order and ignoring case.
+ * @param keys - The keys that are held down.
+ * @param hotkey - The configured hotkey.
+ * @returns `true` if every key of the hotkey is pressed and no other key is.
+ */
 export const isHotkeyCombinationPressed = (
   keys: Array<string>,
   hotkey: Array<KeyboardKey>,

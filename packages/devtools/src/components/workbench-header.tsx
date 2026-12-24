@@ -8,6 +8,13 @@ import {
 import { TanStackEmblem } from './tanstack-emblem'
 import type { Accessor, Setter } from 'solid-js'
 
+/**
+ * Renders the top bar of the panel, with the destinations, the settings button, and the buttons
+ * that detach and close the devtools. The last two are not shown while the devtools are detached.
+ * @param props - The marketplace state, which is kept outside the store, and `toggleOpen` for the
+ * close button.
+ * @returns The `<header>` element.
+ */
 export const WorkbenchHeader = (props: {
   showMarketplace: Accessor<boolean>
   setShowMarketplace: Setter<boolean>

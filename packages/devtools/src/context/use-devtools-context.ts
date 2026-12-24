@@ -9,6 +9,11 @@ const createDevtoolsContext = () => {
   return getContext(DevtoolsContext)
 }
 
+/**
+ * Reads and changes the color theme.
+ * @returns The current `theme` as an accessor, and `setTheme`, which also saves it in local
+ * storage.
+ */
 export function createTheme() {
   const { settings, setSettings } = createDevtoolsSettings()
   const theme = createMemo(() => settings().theme)
@@ -19,6 +24,12 @@ export function createTheme() {
   }
 }
 
+/**
+ * Reads the plugins and which of them are open, and opens or closes them.
+ * @returns Accessors for all plugins, the IDs of the open ones and their layout, and the functions
+ * that change the layout. `toggleActivePlugins` does nothing when it would open more than
+ * `MAX_ACTIVE_PLUGINS`.
+ */
 export const createPlugins = () => {
   const { store, setStore } = createDevtoolsContext()
   const plugins = createMemo(() => store.plugins)
@@ -66,6 +77,10 @@ export const createPlugins = () => {
   return { plugins, toggleActivePlugins, activePlugins, layout, setLayout }
 }
 
+/**
+ * Reads and changes the saved UI state, such as the active tab and the panel height.
+ * @returns The `state` accessor, and `setState`, which merges the given keys into it.
+ */
 export const createDevtoolsState = () => {
   const { store, setStore } = createDevtoolsContext()
   const state = createMemo(() => store.state)
@@ -81,6 +96,10 @@ export const createDevtoolsState = () => {
   return { state, setState }
 }
 
+/**
+ * Reads and changes the settings.
+ * @returns The `settings` accessor, and `setSettings`, which merges the given keys into it.
+ */
 export const createDevtoolsSettings = () => {
   const { store, setStore } = createDevtoolsContext()
   const settings = createMemo(() => store.settings)
@@ -96,6 +115,11 @@ export const createDevtoolsSettings = () => {
   return { setSettings, settings }
 }
 
+/**
+ * Reads and changes whether the panel opens again after a reload. The open state of the
+ * panel is reset to match when it changes, unless `defaultOpen` keeps it open.
+ * @returns The `persistOpen` accessor and its setter.
+ */
 export const createPersistOpen = () => {
   const { state, setState } = createDevtoolsState()
   const persistOpen = createMemo(() => state().persistOpen)
@@ -106,8 +130,9 @@ export const createPersistOpen = () => {
 }
 
 /**
- * Whether the secondary strip is folded behind the header. Lives on the
- * persisted store so a reload keeps the height the user folded away.
+ * Reads and changes whether the secondary strip is folded behind the header. Lives on the persisted
+ * store so a reload keeps the height the user folded away.
+ * @returns The `isCollapsed` accessor, and functions that toggle or set it.
  */
 export const createCollapsed = () => {
   const { state, setState } = createDevtoolsState()
@@ -140,10 +165,19 @@ type StripDragHandler = (
   point: { x: number; y: number },
 ) => void
 
+/**
+ * Connects the plugin strip to the workspace, so that a plugin can be dragged from one into the
+ * other.
+ * @returns `acceptStripDrags` for the workspace and `beginStripDrag` for the strip.
+ */
 export const createStripDrag = () => {
   const { paneDragBridge } = createDevtoolsContext()
   return {
-    /** Called by the workspace during setup; cleared when it goes away. */
+    /**
+     * Registers the workspace as the receiver of drags from the strip. Called during its setup, and
+     * undone when it goes away.
+     * @param handler - Called with the plugin ID and the pointer position when a drag starts.
+     */
     acceptStripDrags: (handler: StripDragHandler) => {
       paneDragBridge.handler = handler
       onCleanup(() => {
@@ -151,12 +185,22 @@ export const createStripDrag = () => {
         if (paneDragBridge.handler === handler) paneDragBridge.handler = null
       })
     },
-    /** Called by the strip once a press has been held long enough to be a drag. */
+    /**
+     * Hands a drag over to the workspace. Called by the strip once a press has been held long
+     * enough to be a drag. Does nothing if no workspace is registered.
+     * @param pluginId - The ID of the dragged plugin.
+     * @param point - The pointer position in viewport coordinates.
+     * @returns Nothing.
+     */
     beginStripDrag: (pluginId: string, point: { x: number; y: number }) =>
       paneDragBridge.handler?.(pluginId, point),
   }
 }
 
+/**
+ * Reads and changes the height of the panel in pixels.
+ * @returns The `height` accessor and its setter.
+ */
 export const createHeight = () => {
   const { state, setState } = createDevtoolsState()
   const height = createMemo(() => state().height)
