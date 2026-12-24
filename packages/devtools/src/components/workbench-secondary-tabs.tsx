@@ -28,7 +28,10 @@ export const WorkbenchSecondaryTabs = (props: {
       // and out of the accessibility tree while it is folded shut.
       inert={isCollapsed() || undefined}
       aria-hidden={isCollapsed() ? 'true' : undefined}
-      class={`${styles().workbenchSecondaryTabs(isCollapsed())} tsd-workbench-secondary-tabs`}
+      class={[
+        styles().workbenchSecondaryTabs(isCollapsed()),
+        'tsd-workbench-secondary-tabs',
+      ]}
     >
       {props.children}
     </nav>
@@ -116,7 +119,7 @@ export const WorkbenchSecondaryTab = (props: {
         })
       }
       onPointerDown={(event) => props.onPointerDown?.(event)}
-      onClick={props.onClick}
+      onClick={() => props.onClick()}
     >
       {props.children}
     </button>

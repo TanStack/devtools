@@ -26,10 +26,10 @@ export function TanStackLogo() {
           gradientTransform="matrix(633 0 0 -633 406377 542258)"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0" stop-color="#6bdaff"></stop>
-          <stop offset="0.319" stop-color="#f9ffb5"></stop>
-          <stop offset="0.706" stop-color="#ffa770"></stop>
-          <stop offset="1" stop-color="#ff7373"></stop>
+          <stop offset="0" stop-color="#6bdaff" />
+          <stop offset="0.319" stop-color="#f9ffb5" />
+          <stop offset="0.706" stop-color="#ffa770" />
+          <stop offset="1" stop-color="#ff7373" />
         </linearGradient>
         <circle
           cx="316.5"
@@ -38,7 +38,7 @@ export function TanStackLogo() {
           fill={`url(#a-${id})`}
           fill-rule="evenodd"
           clip-rule="evenodd"
-        ></circle>
+        />
         <defs>
           <filter
             id={`b-${id}`}
@@ -48,7 +48,7 @@ export function TanStackLogo() {
             y="412"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -67,7 +67,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <ellipse
@@ -81,7 +81,7 @@ export function TanStackLogo() {
           mask={`url(#c-${id})`}
           rx="214.5"
           ry="186"
-        ></ellipse>
+        />
         <defs>
           <filter
             id={`d-${id}`}
@@ -91,7 +91,7 @@ export function TanStackLogo() {
             y="412"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -110,7 +110,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <ellipse
@@ -124,7 +124,7 @@ export function TanStackLogo() {
           mask={`url(#e-${id})`}
           rx="214.5"
           ry="186"
-        ></ellipse>
+        />
         <defs>
           <filter
             id={`f-${id}`}
@@ -134,7 +134,7 @@ export function TanStackLogo() {
             y="450"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -153,7 +153,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <ellipse
@@ -167,7 +167,7 @@ export function TanStackLogo() {
           mask={`url(#g-${id})`}
           rx="214.5"
           ry="186"
-        ></ellipse>
+        />
         <defs>
           <filter
             id={`h-${id}`}
@@ -177,7 +177,7 @@ export function TanStackLogo() {
             y="450"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -196,7 +196,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <ellipse
@@ -210,7 +210,7 @@ export function TanStackLogo() {
           mask={`url(#i-${id})`}
           rx="214.5"
           ry="186"
-        ></ellipse>
+        />
         <defs>
           <filter
             id={`j-${id}`}
@@ -220,7 +220,7 @@ export function TanStackLogo() {
             y="486"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -239,7 +239,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <ellipse
@@ -253,7 +253,7 @@ export function TanStackLogo() {
           mask={`url(#k-${id})`}
           rx="214.5"
           ry="186"
-        ></ellipse>
+        />
         <defs>
           <filter
             id={`l-${id}`}
@@ -263,7 +263,7 @@ export function TanStackLogo() {
             y="486"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -282,7 +282,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <ellipse
@@ -296,7 +296,7 @@ export function TanStackLogo() {
           mask={`url(#m-${id})`}
           rx="214.5"
           ry="186"
-        ></ellipse>
+        />
         <defs>
           <filter
             id={`n-${id}`}
@@ -306,7 +306,7 @@ export function TanStackLogo() {
             y="308"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -325,7 +325,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <g mask={`url(#o-${id})`}>
@@ -336,7 +336,7 @@ export function TanStackLogo() {
             stroke-linejoin="bevel"
             stroke-width="11"
             d="M436 403.2l-5 28.6m-140-90.3l-10.9 62m52.8-19.4l-4.3 27.1"
-          ></path>
+          />
           <linearGradient
             id={`p-${id}`}
             x1="-645.656"
@@ -346,15 +346,15 @@ export function TanStackLogo() {
             gradientTransform="matrix(-184.159 -32.4722 11.4608 -64.9973 -128419.844 34938.836)"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stop-color="#ee2700"></stop>
-            <stop offset="1" stop-color="#ff008e"></stop>
+            <stop offset="0" stop-color="#ee2700" />
+            <stop offset="1" stop-color="#ff008e" />
           </linearGradient>
           <path
             fill={`url(#p-${id})`}
             fill-rule="evenodd"
             d="M344.1 363l97.7 17.2c5.8 2.1 8.2 6.2 7.1 12.1-1 5.9-4.7 9.2-11 9.9l-106-18.7-57.5-59.2c-3.2-4.8-2.9-9.1.8-12.8 3.7-3.7 8.3-4.4 13.7-2.1l55.2 53.6z"
             clip-rule="evenodd"
-          ></path>
+          />
           <path
             fill="#D8D8D8"
             fill-rule="evenodd"
@@ -364,7 +364,7 @@ export function TanStackLogo() {
             stroke-width="7"
             d="M428.3 384.5l.9-6.5m-33.9 1.5l.9-6.5m-34 .5l.9-6.1m-38.9-16.1l4.2-3.9m-25.2-16.1l4.2-3.9"
             clip-rule="evenodd"
-          ></path>
+          />
         </g>
         <defs>
           <filter
@@ -375,7 +375,7 @@ export function TanStackLogo() {
             y="113.9"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -394,7 +394,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <g mask={`url(#r-${id})`}>
@@ -407,15 +407,15 @@ export function TanStackLogo() {
             gradientTransform="matrix(-100.1751 48.8587 -97.9753 -200.879 19124.773 203538.61)"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stop-color="#a17500"></stop>
-            <stop offset="1" stop-color="#5d2100"></stop>
+            <stop offset="0" stop-color="#a17500" />
+            <stop offset="1" stop-color="#5d2100" />
           </linearGradient>
           <path
             fill={`url(#s-${id})`}
             fill-rule="evenodd"
             d="M192.3 203c8.1 37.3 14 73.6 17.8 109.1 3.8 35.4 2.8 75.2-2.9 119.2l61.2-16.7c-15.6-59-25.2-97.9-28.6-116.6-3.4-18.7-10.8-51.8-22.2-99.6l-25.3 4.6"
             clip-rule="evenodd"
-          ></path>
+          />
           <linearGradient
             id={`t-${id}`}
             x1="-635.467"
@@ -425,8 +425,8 @@ export function TanStackLogo() {
             gradientTransform="matrix(92.6873 4.8575 2.0257 -38.6535 57323.695 36176.047)"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stop-color="#2f8a00"></stop>
-            <stop offset="1" stop-color="#90ff57"></stop>
+            <stop offset="0" stop-color="#2f8a00" />
+            <stop offset="1" stop-color="#90ff57" />
           </linearGradient>
           <path
             fill={`url(#t-${id})`}
@@ -435,7 +435,7 @@ export function TanStackLogo() {
             stroke-width="13"
             d="M195 183.9s-12.6-22.1-36.5-29.9c-15.9-5.2-34.4-1.5-55.5 11.1 15.9 14.3 29.5 22.6 40.7 24.9 16.8 3.6 51.3-6.1 51.3-6.1z"
             clip-rule="evenodd"
-          ></path>
+          />
           <linearGradient
             id={`u-${id}`}
             x1="-636.573"
@@ -445,8 +445,8 @@ export function TanStackLogo() {
             gradientTransform="matrix(109.9945 5.7646 6.3597 -121.3507 64719.133 107659.336)"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stop-color="#2f8a00"></stop>
-            <stop offset="1" stop-color="#90ff57"></stop>
+            <stop offset="0" stop-color="#2f8a00" />
+            <stop offset="1" stop-color="#90ff57" />
           </linearGradient>
           <path
             fill={`url(#u-${id})`}
@@ -455,7 +455,7 @@ export function TanStackLogo() {
             stroke-width="13"
             d="M194.9 184.5s-47.5-8.5-83.2 15.7c-23.8 16.2-34.3 49.3-31.6 99.3 30.3-27.8 52.1-48.5 65.2-61.9 19.8-20 49.6-53.1 49.6-53.1z"
             clip-rule="evenodd"
-          ></path>
+          />
           <linearGradient
             id={`v-${id}`}
             x1="-632.145"
@@ -465,8 +465,8 @@ export function TanStackLogo() {
             gradientTransform="matrix(62.9558 3.2994 3.5021 -66.8246 37035.367 59284.227)"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stop-color="#2f8a00"></stop>
-            <stop offset="1" stop-color="#90ff57"></stop>
+            <stop offset="0" stop-color="#2f8a00" />
+            <stop offset="1" stop-color="#90ff57" />
           </linearGradient>
           <path
             fill={`url(#v-${id})`}
@@ -475,7 +475,7 @@ export function TanStackLogo() {
             stroke-width="13"
             d="M195 183.9c-.8-21.9 6-38 20.6-48.2 14.6-10.2 29.8-15.3 45.5-15.3-6.1 21.4-14.5 35.8-25.2 43.4-10.7 7.5-24.4 14.2-40.9 20.1z"
             clip-rule="evenodd"
-          ></path>
+          />
           <linearGradient
             id={`w-${id}`}
             x1="-638.224"
@@ -485,8 +485,8 @@ export function TanStackLogo() {
             gradientTransform="matrix(152.4666 7.9904 3.0934 -59.0251 94939.86 55646.855)"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stop-color="#2f8a00"></stop>
-            <stop offset="1" stop-color="#90ff57"></stop>
+            <stop offset="0" stop-color="#2f8a00" />
+            <stop offset="1" stop-color="#90ff57" />
           </linearGradient>
           <path
             fill={`url(#w-${id})`}
@@ -495,7 +495,7 @@ export function TanStackLogo() {
             stroke-width="13"
             d="M194.9 184.5c31.9-30 64.1-39.7 96.7-29 32.6 10.7 50.8 30.4 54.6 59.1-35.2-5.5-60.4-9.6-75.8-12.1-15.3-2.6-40.5-8.6-75.5-18z"
             clip-rule="evenodd"
-          ></path>
+          />
           <linearGradient
             id={`x-${id}`}
             x1="-637.723"
@@ -505,8 +505,8 @@ export function TanStackLogo() {
             gradientTransform="matrix(136.467 7.1519 5.2165 -99.5377 82830.875 89859.578)"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stop-color="#2f8a00"></stop>
-            <stop offset="1" stop-color="#90ff57"></stop>
+            <stop offset="0" stop-color="#2f8a00" />
+            <stop offset="1" stop-color="#90ff57" />
           </linearGradient>
           <path
             fill={`url(#x-${id})`}
@@ -515,7 +515,7 @@ export function TanStackLogo() {
             stroke-width="13"
             d="M194.9 184.5c35.8-7.6 65.6-.2 89.2 22 23.6 22.2 37.7 49 42.3 80.3-39.8-9.7-68.3-23.8-85.5-42.4-17.2-18.5-32.5-38.5-46-59.9z"
             clip-rule="evenodd"
-          ></path>
+          />
           <linearGradient
             id={`y-${id}`}
             x1="-631.79"
@@ -525,8 +525,8 @@ export function TanStackLogo() {
             gradientTransform="matrix(60.8683 3.19 8.7771 -167.4773 31110.818 145537.61)"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0" stop-color="#2f8a00"></stop>
-            <stop offset="1" stop-color="#90ff57"></stop>
+            <stop offset="0" stop-color="#2f8a00" />
+            <stop offset="1" stop-color="#90ff57" />
           </linearGradient>
           <path
             fill={`url(#y-${id})`}
@@ -535,21 +535,21 @@ export function TanStackLogo() {
             stroke-width="13"
             d="M194.9 184.5c-33.6 13.8-53.6 35.7-60.1 65.6-6.5 29.9-3.6 63.1 8.7 99.6 27.4-40.3 43.2-69.6 47.4-88 4.2-18.3 5.5-44.1 4-77.2z"
             clip-rule="evenodd"
-          ></path>
+          />
           <path
             fill="none"
             stroke="#2F8A00"
             stroke-linecap="round"
             stroke-width="8"
             d="M196.5 182.3c-14.8 21.6-25.1 41.4-30.8 59.4-5.7 18-9.4 33-11.1 45.1"
-          ></path>
+          />
           <path
             fill="none"
             stroke="#2F8A00"
             stroke-linecap="round"
             stroke-width="8"
             d="M194.8 185.7c-24.4 1.7-43.8 9-58.1 21.8-14.3 12.8-24.7 25.4-31.3 37.8m99.1-68.9c29.7-6.7 52-8.4 67-5 15 3.4 26.9 8.7 35.8 15.9m-110.8-5.9c20.3 9.9 38.2 20.5 53.9 31.9 15.7 11.4 27.4 22.1 35.1 32"
-          ></path>
+          />
         </g>
         <defs>
           <filter
@@ -560,7 +560,7 @@ export function TanStackLogo() {
             y="399"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -579,7 +579,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <linearGradient
@@ -591,8 +591,8 @@ export function TanStackLogo() {
           gradientTransform="matrix(532 0 0 -633 341484.5 542657)"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0" stop-color="#fff400"></stop>
-          <stop offset="1" stop-color="#3c8700"></stop>
+          <stop offset="0" stop-color="#fff400" />
+          <stop offset="1" stop-color="#3c8700" />
         </linearGradient>
         <ellipse
           cx="316.5"
@@ -603,7 +603,7 @@ export function TanStackLogo() {
           mask={`url(#A-${id})`}
           rx="266"
           ry="316.5"
-        ></ellipse>
+        />
         <defs>
           <filter
             id={`C-${id}`}
@@ -613,7 +613,7 @@ export function TanStackLogo() {
             y="-24"
             filterUnits="userSpaceOnUse"
           >
-            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
           </filter>
         </defs>
         <mask
@@ -632,7 +632,7 @@ export function TanStackLogo() {
               fill="#FFF"
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
           </g>
         </mask>
         <g mask={`url(#D-${id})`}>
@@ -646,8 +646,8 @@ export function TanStackLogo() {
               gradientTransform="matrix(227 0 0 -227 235493 199764)"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stop-color="#ffdf00"></stop>
-              <stop offset="1" stop-color="#ff9d00"></stop>
+              <stop offset="0" stop-color="#ffdf00" />
+              <stop offset="1" stop-color="#ff9d00" />
             </linearGradient>
             <circle
               cx="168.5"
@@ -656,7 +656,7 @@ export function TanStackLogo() {
               fill={`url(#E-${id})`}
               fill-rule="evenodd"
               clip-rule="evenodd"
-            ></circle>
+            />
             <linearGradient
               id={`F-${id}`}
               x1="-1017.329"
@@ -666,8 +666,8 @@ export function TanStackLogo() {
               gradientTransform="matrix(30 0 0 -1 30558 771)"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stop-color="#ffa400"></stop>
-              <stop offset="1" stop-color="#ff5e00"></stop>
+              <stop offset="0" stop-color="#ffa400" />
+              <stop offset="1" stop-color="#ff5e00" />
             </linearGradient>
             <path
               fill="none"
@@ -676,7 +676,7 @@ export function TanStackLogo() {
               stroke-linejoin="bevel"
               stroke-width="12"
               d="M30 113H0"
-            ></path>
+            />
             <linearGradient
               id={`G-${id}`}
               x1="-1014.501"
@@ -686,8 +686,8 @@ export function TanStackLogo() {
               gradientTransform="matrix(26.5 0 0 -5.5 26925 4696.5)"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stop-color="#ffa400"></stop>
-              <stop offset="1" stop-color="#ff5e00"></stop>
+              <stop offset="0" stop-color="#ffa400" />
+              <stop offset="1" stop-color="#ff5e00" />
             </linearGradient>
             <path
               fill="none"
@@ -696,7 +696,7 @@ export function TanStackLogo() {
               stroke-linejoin="bevel"
               stroke-width="12"
               d="M33.5 79.5L7 74"
-            ></path>
+            />
             <linearGradient
               id={`H-${id}`}
               x1="-1016.59"
@@ -706,8 +706,8 @@ export function TanStackLogo() {
               gradientTransform="matrix(29 0 0 -8 29523 6971)"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stop-color="#ffa400"></stop>
-              <stop offset="1" stop-color="#ff5e00"></stop>
+              <stop offset="0" stop-color="#ffa400" />
+              <stop offset="1" stop-color="#ff5e00" />
             </linearGradient>
             <path
               fill="none"
@@ -716,7 +716,7 @@ export function TanStackLogo() {
               stroke-linejoin="bevel"
               stroke-width="12"
               d="M34 146l-29 8"
-            ></path>
+            />
             <linearGradient
               id={`I-${id}`}
               x1="-1011.984"
@@ -726,8 +726,8 @@ export function TanStackLogo() {
               gradientTransform="matrix(24 0 0 -13 24339 11407)"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stop-color="#ffa400"></stop>
-              <stop offset="1" stop-color="#ff5e00"></stop>
+              <stop offset="0" stop-color="#ffa400" />
+              <stop offset="1" stop-color="#ff5e00" />
             </linearGradient>
             <path
               fill="none"
@@ -736,7 +736,7 @@ export function TanStackLogo() {
               stroke-linejoin="bevel"
               stroke-width="12"
               d="M45 177l-24 13"
-            ></path>
+            />
             <linearGradient
               id={`J-${id}`}
               x1="-1006.673"
@@ -746,8 +746,8 @@ export function TanStackLogo() {
               gradientTransform="matrix(20 0 0 -19 20205 16720)"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stop-color="#ffa400"></stop>
-              <stop offset="1" stop-color="#ff5e00"></stop>
+              <stop offset="0" stop-color="#ffa400" />
+              <stop offset="1" stop-color="#ff5e00" />
             </linearGradient>
             <path
               fill="none"
@@ -756,7 +756,7 @@ export function TanStackLogo() {
               stroke-linejoin="bevel"
               stroke-width="12"
               d="M67 204l-20 19"
-            ></path>
+            />
             <linearGradient
               id={`K-${id}`}
               x1="-992.85"
@@ -766,8 +766,8 @@ export function TanStackLogo() {
               gradientTransform="matrix(13.8339 0 0 -22.8467 13825.796 20131.938)"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stop-color="#ffa400"></stop>
-              <stop offset="1" stop-color="#ff5e00"></stop>
+              <stop offset="0" stop-color="#ffa400" />
+              <stop offset="1" stop-color="#ff5e00" />
             </linearGradient>
             <path
               fill="none"
@@ -776,7 +776,7 @@ export function TanStackLogo() {
               stroke-linejoin="bevel"
               stroke-width="12"
               d="M94.4 227l-13.8 22.8"
-            ></path>
+            />
             <linearGradient
               id={`L-${id}`}
               x1="-953.835"
@@ -786,8 +786,8 @@ export function TanStackLogo() {
               gradientTransform="matrix(7.5 0 0 -24.5 7278 21605)"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stop-color="#ffa400"></stop>
-              <stop offset="1" stop-color="#ff5e00"></stop>
+              <stop offset="0" stop-color="#ffa400" />
+              <stop offset="1" stop-color="#ff5e00" />
             </linearGradient>
             <path
               fill="none"
@@ -796,7 +796,7 @@ export function TanStackLogo() {
               stroke-linejoin="bevel"
               stroke-width="12"
               d="M127.5 243.5L120 268"
-            ></path>
+            />
             <linearGradient
               id={`M-${id}`}
               x1="244.504"
@@ -806,8 +806,8 @@ export function TanStackLogo() {
               gradientTransform="matrix(.5 0 0 -24.5 45.5 21614)"
               gradientUnits="userSpaceOnUse"
             >
-              <stop offset="0" stop-color="#ffa400"></stop>
-              <stop offset="1" stop-color="#ff5e00"></stop>
+              <stop offset="0" stop-color="#ffa400" />
+              <stop offset="1" stop-color="#ff5e00" />
             </linearGradient>
             <path
               fill="none"
@@ -816,7 +816,7 @@ export function TanStackLogo() {
               stroke-linejoin="bevel"
               stroke-width="12"
               d="M167.5 252.5l.5 24.5"
-            ></path>
+            />
           </g>
         </g>
       </g>

@@ -190,6 +190,7 @@ export default function DevTools() {
   }
   // A memo owns what it creates, so changing the hotkey disposes the old
   // shortcuts before registering the new ones.
+  // oxlint-disable-next-line solid/reactivity
   createMemo(() => {
     for (const permutation of getHotkeyPermutations(settings().openHotkey)) {
       createShortcut(permutation, () => {

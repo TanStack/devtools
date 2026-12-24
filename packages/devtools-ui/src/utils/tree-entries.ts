@@ -578,5 +578,5 @@ export function createReader() {
             Object.getPrototypeOf(value) === null)),
     }
   }
-  return Object.assign(read, { trackSearch })
+  return { read, trackSearch }
 }
