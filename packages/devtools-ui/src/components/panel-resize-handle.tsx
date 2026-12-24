@@ -21,16 +21,20 @@ export const handleSize = 8
  * import { PanelResizeHandle } from '@tanstack/devtools-ui'
  * import { createSignal } from 'solid-js'
  *
- * const [width, setWidth] = createSignal(240)
+ * function Sidebar() {
+ *   const [width, setWidth] = createSignal(240)
  *
- * <PanelResizeHandle
- *   label="Resize list"
- *   orientation="vertical"
- *   value={width()}
- *   min={160}
- *   max={480}
- *   onChange={setWidth}
- * />
+ *   return (
+ *     <PanelResizeHandle
+ *       label="Resize list"
+ *       orientation="vertical"
+ *       value={width()}
+ *       min={160}
+ *       max={480}
+ *       onChange={setWidth}
+ *     />
+ *   )
+ * }
  * ```
  */
 export function PanelResizeHandle(props: {

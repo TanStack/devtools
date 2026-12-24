@@ -175,15 +175,19 @@ interface RowProps<T> {
  * import { PanelRow, StatusIndicator } from '@tanstack/devtools-ui'
  * import { createSignal } from 'solid-js'
  *
- * const [selected, setSelected] = createSignal<string>()
+ * function Todos() {
+ *   const [selected, setSelected] = createSignal<string>()
  *
- * <PanelRow
- *   id="todos"
- *   label="todos"
- *   selected={selected() === 'todos'}
- *   onSelect={setSelected}
- *   status={<StatusIndicator label="Fresh" tone="success" />}
- * />
+ *   return (
+ *     <PanelRow
+ *       id="todos"
+ *       label="todos"
+ *       selected={selected() === 'todos'}
+ *       onSelect={setSelected}
+ *       status={<StatusIndicator label="Fresh" tone="success" />}
+ *     />
+ *   )
+ * }
  * ```
  */
 export function PanelRow<T extends string | number>(props: RowProps<T>) {

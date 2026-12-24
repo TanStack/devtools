@@ -58,17 +58,21 @@ interface SelectProps<T extends string | number> {
  * import { Select } from '@tanstack/devtools-ui'
  * import { createSignal } from 'solid-js'
  *
- * const [position, setPosition] = createSignal<'left' | 'right'>('left')
+ * function PositionSetting() {
+ *   const [position, setPosition] = createSignal<'left' | 'right'>('left')
  *
- * <Select
- *   label="Position"
- *   value={position()}
- *   options={[
- *     { value: 'left', label: 'Left' },
- *     { value: 'right', label: 'Right' },
- *   ]}
- *   onChange={setPosition}
- * />
+ *   return (
+ *     <Select
+ *       label="Position"
+ *       value={position()}
+ *       options={[
+ *         { value: 'left', label: 'Left' },
+ *         { value: 'right', label: 'Right' },
+ *       ]}
+ *       onChange={setPosition}
+ *     />
+ *   )
+ * }
  * ```
  */
 export function Select<T extends string | number>(props: SelectProps<T>) {

@@ -715,9 +715,10 @@ export const PluginWorkspace = (props: {
   /**
    * Handles the keyboard equivalent of the pointer drag: Enter or Space picks a tab up, the arrows
    * choose a destination, Enter or Space drops it and Escape puts it back. An arrow stacks the tab
-   * into the group in that direction, or splits its own group if there is none. This matters while
-   * detached into a PiP window, where the pointer gestures do not work because they listen on the
-   * main document.
+   * into the group in that direction. If there is none, it splits the tab's own group, except that
+   * the up arrow, and any arrow in a group too small to split, keep the tab in that group. This
+   * matters while detached into a PiP window, where the pointer gestures do not work because they
+   * listen on the main document.
    * @param tabId - The plugin ID of the focused tab.
    * @param event - The `keydown` event of that tab.
    */

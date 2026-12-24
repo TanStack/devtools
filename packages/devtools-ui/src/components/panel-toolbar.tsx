@@ -23,17 +23,21 @@ const group = () => css`
  * import { PanelAction, PanelFilter, PanelToolbar } from '@tanstack/devtools-ui'
  * import { createSignal } from 'solid-js'
  *
- * const [filter, setFilter] = createSignal('')
+ * function FilterToolbar() {
+ *   const [filter, setFilter] = createSignal('')
  *
- * <PanelToolbar
- *   actions={
- *     <PanelAction label="Reset filter" onClick={() => setFilter('')}>
- *       Reset
- *     </PanelAction>
- *   }
- * >
- *   <PanelFilter label="Filter" value={filter()} onChange={setFilter} />
- * </PanelToolbar>
+ *   return (
+ *     <PanelToolbar
+ *       actions={
+ *         <PanelAction label="Reset filter" onClick={() => setFilter('')}>
+ *           Reset
+ *         </PanelAction>
+ *       }
+ *     >
+ *       <PanelFilter label="Filter" value={filter()} onChange={setFilter} />
+ *     </PanelToolbar>
+ *   )
+ * }
  * ```
  */
 export function PanelToolbar(props: {
@@ -142,17 +146,21 @@ interface Option<T> {
  * import { PanelSort } from '@tanstack/devtools-ui'
  * import { createSignal } from 'solid-js'
  *
- * const [sort, setSort] = createSignal<'name' | 'time'>('name')
+ * function SortControls() {
+ *   const [sort, setSort] = createSignal<'name' | 'time'>('name')
  *
- * <PanelSort
- *   label="Sort by"
- *   value={sort()}
- *   options={[
- *     { value: 'name', label: 'Name' },
- *     { value: 'time', label: 'Time' },
- *   ]}
- *   onChange={setSort}
- * />
+ *   return (
+ *     <PanelSort
+ *       label="Sort by"
+ *       value={sort()}
+ *       options={[
+ *         { value: 'name', label: 'Name' },
+ *         { value: 'time', label: 'Time' },
+ *       ]}
+ *       onChange={setSort}
+ *     />
+ *   )
+ * }
  * ```
  */
 export function PanelSort<
@@ -226,17 +234,21 @@ type Tab<T> = Option<T> & {
  * import { PanelTabs } from '@tanstack/devtools-ui'
  * import { createSignal } from 'solid-js'
  *
- * const [tab, setTab] = createSignal<'data' | 'events'>('data')
+ * function DetailTabs() {
+ *   const [tab, setTab] = createSignal<'data' | 'events'>('data')
  *
- * <PanelTabs
- *   label="Query details"
- *   value={tab()}
- *   options={[
- *     { value: 'data', label: 'Data', panelId: 'data-panel' },
- *     { value: 'events', label: 'Events', panelId: 'events-panel' },
- *   ]}
- *   onChange={setTab}
- * />
+ *   return (
+ *     <PanelTabs
+ *       label="Query details"
+ *       value={tab()}
+ *       options={[
+ *         { value: 'data', label: 'Data', panelId: 'data-panel' },
+ *         { value: 'events', label: 'Events', panelId: 'events-panel' },
+ *       ]}
+ *       onChange={setTab}
+ *     />
+ *   )
+ * }
  * ```
  */
 export function PanelTabs<

@@ -24,7 +24,8 @@ type UseHeadChangesOptions = {
   childList?: boolean
   /**
    * Set this to `false` to observe only `<head>` itself: its own attributes and the nodes added to
-   * or removed from it, not changes inside those nodes.
+   * or removed from it, not changes inside those nodes. The separate `<title>` observer is not
+   * affected, so also set `observeTitle` to `false` to ignore changes inside `<title>`.
    * @defaultValue true
    */
   subtree?: boolean

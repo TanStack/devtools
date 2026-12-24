@@ -39,9 +39,11 @@ interface CheckboxProps {
  * import { Checkbox } from '@tanstack/devtools-ui'
  * import { createSignal } from 'solid-js'
  *
- * const [paused, setPaused] = createSignal(false)
+ * function UpdateSettings() {
+ *   const [paused, setPaused] = createSignal(false)
  *
- * <Checkbox label="Pause updates" checked={paused()} onChange={setPaused} />
+ *   return <Checkbox label="Pause updates" checked={paused()} onChange={setPaused} />
+ * }
  * ```
  */
 export function Checkbox(props: CheckboxProps) {

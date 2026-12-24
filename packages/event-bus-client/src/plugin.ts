@@ -11,7 +11,8 @@ declare global {
  *
  * The first `emit` starts connecting to the event bus: it tries up to five times, waiting
  * `reconnectEveryMs` between attempts. Events emitted meanwhile are queued and sent once connected. If
- * no bus answers, they are dropped, and so is everything emitted afterwards.
+ * no bus answers, neither they nor any later events reach it. Listeners added with `withEventTarget`
+ * still receive the events this client emits.
  * @example
  * ```ts
  * type CounterEvents = {
@@ -246,7 +247,8 @@ export class EventClient<TEventMap extends Record<string, any>> {
   }
   /**
    * Sends an event to the event bus, connecting to it first if needed. The event is queued while
-   * connecting, and dropped if the client is disabled or an earlier attempt to connect has failed.
+   * connecting, and does not reach the bus if an earlier attempt to connect has failed. Listeners added
+   * with `withEventTarget` receive it either way. A disabled client drops it entirely.
    * @param eventSuffix - The event name without the plugin ID.
    * @param payload - The data to send with the event.
    * @returns Nothing, so a queued or dropped event cannot be told apart from a sent one.

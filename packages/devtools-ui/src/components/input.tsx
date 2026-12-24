@@ -48,9 +48,11 @@ interface InputProps {
  * import { Input } from '@tanstack/devtools-ui'
  * import { createSignal } from 'solid-js'
  *
- * const [name, setName] = createSignal('')
+ * function NameField() {
+ *   const [name, setName] = createSignal('')
  *
- * <Input label="Name" value={name()} onChange={setName} />
+ *   return <Input label="Name" value={name()} onChange={setName} />
+ * }
  * ```
  */
 export function Input(props: InputProps) {

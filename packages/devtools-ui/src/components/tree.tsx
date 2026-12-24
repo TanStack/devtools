@@ -79,8 +79,9 @@ type Options = {
    */
   renderLabel?: (node: TreeNode) => JSX.Element
   /**
-   * Renders the value of a row. For objects and arrays, the result is shown in front of the default
-   * content instead of replacing it. Return `undefined` to keep the default.
+   * Renders the value of a row. For values that can be expanded, the result is shown in front of the
+   * default content instead of replacing it. Dates and circular objects cannot be expanded. Return
+   * `undefined` to keep the default.
    */
   renderValue?: (node: TreeNode) => JSX.Element
   /**
@@ -143,7 +144,9 @@ type Options = {
  *
  * const state = { user: { name: 'Ada', tags: ['admin'] } }
  *
- * <JsonTree value={state} copyable expandPaths={['user.tags']} />
+ * function UserState() {
+ *   return <JsonTree value={state} copyable expandPaths={['user.tags']} />
+ * }
  * ```
  */
 export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(

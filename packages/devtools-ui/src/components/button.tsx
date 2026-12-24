@@ -50,8 +50,8 @@ type ButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
   className?: string
 }
 /**
- * Renders a button in the devtools style. Inside a form it submits, unless `type` is set to
- * `button`.
+ * Renders a button in the devtools style. Inside a form it submits by default, so set `type` to
+ * `button` or `reset` for anything else.
  * @param props - The props accepted by `Button`.
  * @returns The `button` element.
  * @example
