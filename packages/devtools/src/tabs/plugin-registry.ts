@@ -1,3 +1,4 @@
+// cspell:ignore Anoudis bevor dimano dimitrianoudi Dimitris santosvilanculos Vilanculos
 /**
  * Plugin Registry - Metadata for TanStack and third-party devtools plugins
  *

@@ -186,7 +186,7 @@ const stylesFactory = (theme: TanStackDevtoolsTheme) => {
         outline-offset: 2px;
       }
       /* The custom chevron is decorative; let the platform draw its own when
-         the user forces system colours. */
+         the user forces system colors. */
       @media (forced-colors: active) {
         appearance: auto;
         background-image: none;

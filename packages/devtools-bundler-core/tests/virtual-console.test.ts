@@ -1,3 +1,4 @@
+// cspell:ignore cstarted
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateConsolePipeCode } from '../src/virtual-console'
 import type { Mock } from 'vitest'

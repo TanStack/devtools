@@ -1,3 +1,4 @@
+// cspell:ignore postsproducts productsposts
 import { render } from '@solidjs/web'
 import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it } from 'vitest'

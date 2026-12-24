@@ -103,7 +103,7 @@ export const singleGroup = (
   tabs.length === 0 ? null : { kind: 'group', id, tabs: [...tabs], active: 0 }
 
 /** Scale a list of weights so it sums to 1. Falls back to equal shares. */
-const normalise = (sizes: Array<number>, count: number): Array<number> => {
+const normalize = (sizes: Array<number>, count: number): Array<number> => {
   const usable =
     sizes.length === count && sizes.every((n) => Number.isFinite(n) && n > 0)
       ? sizes
@@ -121,7 +121,7 @@ const split = (
 ): SplitNode => ({
   kind: 'split',
   dir,
-  sizes: normalise(sizes ?? [], children.length),
+  sizes: normalize(sizes ?? [], children.length),
   children,
 })
 
@@ -173,7 +173,7 @@ export const closeTab = (
       const index = node.tabs.indexOf(tabId)
       if (index === -1) return node
       const tabs = node.tabs.filter((id) => id !== tabId)
-      // Keep the neighbour that took its place selected, as an editor would.
+      // Keep the neighbor that took its place selected, as an editor would.
       const active = node.active > index ? node.active - 1 : node.active
       return { ...node, tabs, active }
     }
@@ -373,7 +373,7 @@ export const appendPane = (
     isSplit(lifted) && lifted.dir === dir
       ? [...lifted.children, newGroup]
       : [lifted, newGroup]
-  // No sizes argument, so `normalise` gives every child an equal share.
+  // No sizes argument, so `normalize` gives every child an equal share.
   return prune(split(dir, children))
 }
 

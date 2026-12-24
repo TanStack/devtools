@@ -76,6 +76,7 @@
     "@babel/preset-typescript": "^7.27.1",
     "@changesets/changelog-github": "^0.7.0",
     "@changesets/cli": "^2.30.0",
+    "@cspell/eslint-plugin": "^10.7.0",
     "@faker-js/faker": "^10.0.0",
     "@size-limit/preset-small-lib": "^11.2.0",
     "@solidjs/babel-plugin": "^2.0.0",

@@ -58,7 +58,7 @@ export const createPlugins = () => {
     if (flattenTabs(current).length >= MAX_ACTIVE_PLUGINS) return
 
     // Opening from the strip adds a pane alongside the others at an equal share,
-    // which is the side-by-side behaviour the strip has always had. Dragging
+    // which is the side-by-side behavior the strip has always had. Dragging
     // decides placement for itself.
     setLayout(appendPane(current, pluginId))
   }

@@ -790,7 +790,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     )!
 
     // The palm emblem is inline SVG so it stays sharp and inherits the mark
-    // colour from the theme instead of being a filtered raster.
+    // color from the theme instead of being a filtered raster.
     expect(logo.querySelector('svg')).not.toBeNull()
     expect(logo.querySelector('img')).toBeNull()
     expect(settings).toHaveAttribute('title', 'Settings')
@@ -922,7 +922,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     }
     // The active destination is a pressed chip sitting on the brand band — a
     // translucent overlay, so it reads as raised rather than painting the
-    // strip's own colour.
+    // strip's own color.
     expect(getComputedStyle(plugins).backgroundColor).not.toBe(
       'rgba(0, 0, 0, 0)',
     )

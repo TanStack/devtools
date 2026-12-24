@@ -178,7 +178,7 @@ const stylesFactory = (theme: DevtoolsStore['settings']['theme']) => {
       color: ${semantic.color.text.secondary};
     `,
     /**
-     * The network's own brand colour survives as a small dot so the card can
+     * The network's own brand color survives as a small dot so the card can
      * still be identified at a glance, without giving every card a different
      * coloured outline.
      */
@@ -1936,7 +1936,7 @@ const stylesFactory = (theme: DevtoolsStore['settings']['theme']) => {
     `,
     /* Featured and active cards keep the neutral outline — their section
        heading and their badge already say which they are, so a second and a
-       third accent colour would only add noise. */
+       third accent color would only add noise. */
     pluginMarketplaceCardFeatured: css`
       border-color: ${semantic.color.border.control};
     `,
