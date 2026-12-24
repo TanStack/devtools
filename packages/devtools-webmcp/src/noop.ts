@@ -1,9 +1,10 @@
 import type { RegisterDevtoolsToolsOptions } from './types'
 
 /**
- * This function returns a cleanup function. This function does not register tools.
- * This function does not keep the argument. The cleanup function does nothing.
- *
+ * Does not register tools. This is the root export of the package outside development, so the real
+ * helper can be removed from the bundle.
+ * @param _options - Unused.
+ * @returns A cleanup function that does nothing.
  * @example
  * ```ts
  * const stop = registerDevtoolsTools({
