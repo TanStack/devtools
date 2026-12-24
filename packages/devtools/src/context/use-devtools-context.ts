@@ -14,8 +14,8 @@ export function createTheme() {
   const theme = createMemo(() => settings().theme)
   return {
     theme,
-    setTheme: (theme: DevtoolsStore['settings']['theme']) =>
-      setSettings({ theme }),
+    setTheme: (nextTheme: DevtoolsStore['settings']['theme']) =>
+      setSettings({ theme: nextTheme }),
   }
 }
 

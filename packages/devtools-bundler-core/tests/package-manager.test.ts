@@ -5,10 +5,10 @@ import { installPackage } from '../src/package-manager'
 // Never run a real command: both exec and execFile are fakes.
 vi.mock(import('node:child_process'), async (importOriginal) => {
   const actual = await importOriginal()
-  const exec = vi.fn<
+  const execMock = vi.fn<
     (command: string, callback: (error: Error | null) => void) => void
   >((_command, callback) => callback(null)) as unknown as typeof actual.exec
-  const execFile = vi.fn<
+  const execFileMock = vi.fn<
     (
       file: string,
       args: Array<string>,
@@ -19,9 +19,9 @@ vi.mock(import('node:child_process'), async (importOriginal) => {
   ) as unknown as typeof actual.execFile
   return {
     ...actual,
-    default: { ...actual.default, exec, execFile },
-    exec,
-    execFile,
+    default: { ...actual.default, exec: execMock, execFile: execFileMock },
+    exec: execMock,
+    execFile: execFileMock,
   }
 })
 

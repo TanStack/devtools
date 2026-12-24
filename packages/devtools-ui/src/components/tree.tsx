@@ -9,6 +9,7 @@ import {
   getOwner,
   onCleanup,
   runWithOwner,
+  untrack,
 } from 'solid-js'
 import { createStyles } from '../styles/use-styles'
 import {
@@ -31,7 +32,7 @@ export type { TreeNode, TreePath }
 
 type SearchRows = WeakMap<
   Entry,
-  () => { rows: Array<Entry>; data: TreeEntries }
+  { rows: () => Array<Entry>; data: () => TreeEntries }
 >
 
 type Action = 'edit' | 'delete' | 'clear' | 'bulk'
@@ -61,7 +62,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
     expandPaths?: Array<TName>
   },
 ) {
-  const read = createReader()
+  const { read, trackSearch } = createReader()
   const expansion = new Map<string, boolean>()
   const root = createMemo<Entry>(() => ({
     value: props.value,
@@ -80,7 +81,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
     revision()
     const owner = getOwner()
     const size = normalizedSize()
-    const updatePause = read.trackSearch()
+    const updatePause = trackSearch()
     const format = props.config?.dateFormat
     const matches: SearchRows = new WeakMap()
     const changed = new Set<() => void>()
@@ -113,13 +114,13 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
         resume()
       }
       if (data)
-        matches.set(node, () => ({
-          rows: entries(),
-          data: {
+        matches.set(node, {
+          rows: entries,
+          data: () => ({
             ...data,
             more: !result.remaining && data.more ? showMore : undefined,
-          },
-        }))
+          }),
+        })
       return result
     }
     type Frame = ReturnType<typeof frame>
@@ -188,7 +189,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
           (!filter || filter(node)) &&
           (!term ||
             node.label.toLowerCase().includes(term) ||
-            text(node, format)?.toLowerCase().includes(term))
+            entryText(node, format)?.toLowerCase().includes(term))
         if (
           !hit &&
           node.value &&
@@ -238,7 +239,7 @@ function pageSize(opts: Options) {
     ? Math.floor(opts.pageSize)
     : Infinity
 }
-function text(node: Entry, format?: string) {
+function entryText(node: Entry, format?: string) {
   return node.ancestors.some((a) => a === node.value)
     ? '[Circular]'
     : scalar(node.value, format)
@@ -287,12 +288,14 @@ function Row(props: {
   expansion: Map<string, boolean>
   node: Entry
   options: Options & { value: unknown }
-  read: ReturnType<typeof createReader>
+  read: ReturnType<typeof createReader>['read']
 }) {
   // Break long paths into separate Solid updates before the call stack fills.
-  const depth = props.node.path.length
-  const [ready, setReady] = createSignal(depth === 0 || depth % 24 !== 0)
-  if (!ready()) {
+  // A mounted row keeps its path, so its depth never changes.
+  const depth = untrack(() => props.node.path.length)
+  const startsReady = depth === 0 || depth % 24 !== 0
+  const [ready, setReady] = createSignal(startsReady)
+  if (!startsReady) {
     let disposed = false
     onCleanup(() => {
       disposed = true
@@ -301,13 +304,18 @@ function Row(props: {
       if (!disposed) setReady(true)
     })
   }
-  const expansion = props.expansion
-  const opts = props.options
+  // The same map and props object for the whole tree.
+  const expansion = untrack(() => props.expansion)
+  const opts = untrack(() => props.options)
   const styles = createStyles()
   const tree = () => styles().tree
   const root = () => !props.node.path.length
   const size = createMemo(() => pageSize(opts))
-  const result = createMemo(() => props.matches?.get(props.node)?.())
+  const result = createMemo(() => {
+    const match = props.matches?.get(props.node)
+    // `data` is not reactive. Reading `rows` here updates both after each batch.
+    return match && { rows: match.rows(), data: match.data() }
+  })
   const data = createMemo(() =>
     props.matches ? result()?.data : props.read(props.node, size()),
   )
@@ -474,7 +482,7 @@ function Row(props: {
             >
               {custom() === undefined
                 ? highlight(
-                    text(props.node, opts.config?.dateFormat) ?? '',
+                    entryText(props.node, opts.config?.dateFormat) ?? '',
                     query(),
                   )
                 : custom()}
@@ -596,7 +604,8 @@ function Actions(props: {
   collection: boolean
   invalidBulk: boolean
 }) {
-  const opts = props.options
+  // The same props object for the whole tree.
+  const opts = untrack(() => props.options)
   const allowed = (action: Action) => opts.canEdit?.(props.node, action) ?? true
   const target = createMemo(() => props.node.value)
   const ancestors = createMemo(() => props.node.ancestors)
@@ -654,7 +663,10 @@ function Actions(props: {
     setDraft(undefined)
     if (button?.isConnected) button.focus()
   }
-  function isCurrent({ node, initial }: Draft, active: () => boolean) {
+  function isCurrent(
+    { node, initial: initialText }: Draft,
+    active: () => boolean,
+  ) {
     const root = opts.value
     let value = root
     if (!active()) return false
@@ -670,7 +682,7 @@ function Actions(props: {
     }
     return (
       Object.is(value, node.value) &&
-      editText(value) === initial &&
+      editText(value) === initialText &&
       Object.is(root, opts.value) &&
       active()
     )

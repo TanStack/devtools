@@ -142,7 +142,7 @@ export function SocialPreviewsSection() {
 
   function analyzeHead(): Array<SocialReport> {
     const metaTags = Array.from(document.head.querySelectorAll('meta'))
-    const reports: Array<SocialReport> = []
+    const nextReports: Array<SocialReport> = []
 
     for (const social of SOCIALS) {
       const found: Partial<SocialMeta> = {}
@@ -163,9 +163,9 @@ export function SocialPreviewsSection() {
           missing.push(tag.key)
         }
       }
-      reports.push({ network: social.network, found, missing })
+      nextReports.push({ network: social.network, found, missing })
     }
-    return reports
+    return nextReports
   }
 
   createHeadChanges(() => {
@@ -182,18 +182,18 @@ export function SocialPreviewsSection() {
       <div class={styles().seoPreviewSection}>
         <For each={reports()}>
           {(report, i) => {
-            const social = SOCIALS[i()]
+            const social = () => SOCIALS[i()]
             return (
               <div>
                 <SocialPreview
                   meta={report.found}
-                  color={social!.color}
-                  network={social!.network}
+                  color={social()!.color}
+                  network={social()!.network}
                 />
                 {report.missing.length > 0 ? (
                   <>
                     <div class={styles().seoMissingTagsSection}>
-                      <strong>Missing tags for {social?.network}:</strong>
+                      <strong>Missing tags for {social()?.network}:</strong>
 
                       <ul class={styles().seoMissingTagsList}>
                         <For each={report.missing}>

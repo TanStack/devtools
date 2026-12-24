@@ -46,7 +46,7 @@ export const MarketplaceHeader = (props: MarketplaceHeaderProps) => {
             aria-label="Marketplace settings"
             data-tsd-control
             class={styles().pluginMarketplaceSettingsButton}
-            onClick={props.onSettingsClick}
+            onClick={() => props.onSettingsClick()}
           >
             <SettingsIcon />
           </button>

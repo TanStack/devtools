@@ -221,17 +221,17 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
                       logMethod(prefix, ...cleanedArgs)
                     }
                   },
-                  onConsolePipeSSE: (res, req) => {
-                    res.setHeader('Content-Type', 'text/event-stream')
-                    res.setHeader('Cache-Control', 'no-cache')
-                    res.setHeader('Connection', 'keep-alive')
-                    res.setHeader('Access-Control-Allow-Origin', '*')
-                    res.flushHeaders()
+                  onConsolePipeSSE: (sseRes, sseReq) => {
+                    sseRes.setHeader('Content-Type', 'text/event-stream')
+                    sseRes.setHeader('Cache-Control', 'no-cache')
+                    sseRes.setHeader('Connection', 'keep-alive')
+                    sseRes.setHeader('Access-Control-Allow-Origin', '*')
+                    sseRes.flushHeaders()
 
                     const clientId = ++sseClientId
-                    sseClients.push({ res, id: clientId })
+                    sseClients.push({ res: sseRes, id: clientId })
 
-                    req.on('close', () => {
+                    sseReq.on('close', () => {
                       const index = sseClients.findIndex(
                         (c) => c.id === clientId,
                       )

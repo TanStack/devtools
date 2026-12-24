@@ -268,19 +268,19 @@ export class TanStackDevtoolsRspackPlugin {
                     }
                   },
                   onConsolePipeSSE: (
-                    res: ServerResponse,
-                    req: IncomingMessage,
+                    sseRes: ServerResponse,
+                    sseReq: IncomingMessage,
                   ) => {
-                    res.setHeader('Content-Type', 'text/event-stream')
-                    res.setHeader('Cache-Control', 'no-cache')
-                    res.setHeader('Connection', 'keep-alive')
-                    res.setHeader('Access-Control-Allow-Origin', '*')
-                    ;(res as any).flushHeaders?.()
+                    sseRes.setHeader('Content-Type', 'text/event-stream')
+                    sseRes.setHeader('Cache-Control', 'no-cache')
+                    sseRes.setHeader('Connection', 'keep-alive')
+                    sseRes.setHeader('Access-Control-Allow-Origin', '*')
+                    ;(sseRes as any).flushHeaders?.()
 
                     const clientId = ++sseClientId
-                    sseClients.push({ res, id: clientId })
+                    sseClients.push({ res: sseRes, id: clientId })
 
-                    req.on('close', () => {
+                    sseReq.on('close', () => {
                       const index = sseClients.findIndex(
                         (c) => c.id === clientId,
                       )
