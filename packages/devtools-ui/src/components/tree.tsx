@@ -9,6 +9,7 @@ import {
   getOwner,
   onCleanup,
   runWithOwner,
+  untrack,
 } from 'solid-js'
 import { createStyles } from '../styles/use-styles'
 import {
@@ -293,12 +294,10 @@ function Row(props: {
 }) {
   // Break long paths into separate Solid updates before the call stack fills.
   // A mounted row keeps its path, so its depth never changes.
-  // oxlint-disable-next-line solid/reactivity
-  const depth = props.node.path.length
-  const [ready, setReady] = createSignal(depth === 0 || depth % 24 !== 0)
-  // Only the first value matters here.
-  // oxlint-disable-next-line solid/reactivity
-  if (!ready()) {
+  const depth = untrack(() => props.node.path.length)
+  const startsReady = depth === 0 || depth % 24 !== 0
+  const [ready, setReady] = createSignal(startsReady)
+  if (!startsReady) {
     let disposed = false
     onCleanup(() => {
       disposed = true
@@ -308,10 +307,8 @@ function Row(props: {
     })
   }
   // The same map and props object for the whole tree.
-  // oxlint-disable-next-line solid/reactivity
-  const expansion = props.expansion
-  // oxlint-disable-next-line solid/reactivity
-  const opts = props.options
+  const expansion = untrack(() => props.expansion)
+  const opts = untrack(() => props.options)
   const styles = createStyles()
   const tree = () => styles().tree
   const root = () => !props.node.path.length
@@ -606,8 +603,7 @@ function Actions(props: {
   invalidBulk: boolean
 }) {
   // The same props object for the whole tree.
-  // oxlint-disable-next-line solid/reactivity
-  const opts = props.options
+  const opts = untrack(() => props.options)
   const allowed = (action: Action) => opts.canEdit?.(props.node, action) ?? true
   const target = createMemo(() => props.node.value)
   const ancestors = createMemo(() => props.node.ancestors)
