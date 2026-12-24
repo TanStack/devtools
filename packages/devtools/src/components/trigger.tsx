@@ -137,7 +137,7 @@ export const directionCorner = (
  * an unpinned trigger, so an axis with no intent holds the side it is already on instead of always
  * reading as right/bottom.
  * @param coords - The position of the trigger in pixels.
- * @param size - The size of the trigger, whose center decides.
+ * @param size - The size of the trigger without its hover and press scale. Its center decides.
  * @param viewport - The size of the viewport.
  * @returns The corner of that quadrant.
  */
@@ -156,7 +156,7 @@ export const quadrantCorner = (
  * corner so the tab docks to a side edge rather than the top/bottom strip a diagonal fling happened
  * to reach last.
  * @param coords - The position of the trigger in pixels.
- * @param size - The size of the trigger.
+ * @param size - The size of the trigger without its hover and press scale.
  * @param viewport - The size of the viewport.
  * @returns The edge, or `null` if the centre is on screen.
  */

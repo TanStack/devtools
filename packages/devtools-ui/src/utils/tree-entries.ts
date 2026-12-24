@@ -203,7 +203,7 @@ export function editText(value: unknown) {
 }
 
 /**
- * The children of a value, as returned by the function from {@link createReader}.
+ * The children of a value, as returned by `read` from {@link createReader}.
  */
 export type TreeEntries = {
   /**
@@ -240,11 +240,11 @@ export type TreeEntries = {
 }
 
 /**
- * Creates the function that a tree uses to read the children of its rows. Items read from an
+ * Creates the functions that a tree uses to read the children of its rows. Items read from an
  * iterable are kept, so rows and searches that show the same iterable share them.
  *
  * Call it inside a Solid owner: cleaning up the owner closes the iterators that are still open.
- * @returns The `read` function, with `trackSearch` attached to it.
+ * @returns The `read` function, and `trackSearch`, which keeps iterators open during a search.
  */
 export function createReader() {
   const cursors = new WeakMap<object, Cursor>()

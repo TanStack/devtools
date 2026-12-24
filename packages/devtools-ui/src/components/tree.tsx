@@ -30,6 +30,10 @@ import type {
 
 export type { TreeNode, TreePath }
 
+/**
+ * The child rows that a search or filter shows for each entry, and what was read of its children.
+ * Only `rows` is reactive, so read it together with `data` to keep both up to date.
+ */
 type SearchRows = WeakMap<
   Entry,
   { rows: () => Array<Entry>; data: () => TreeEntries }
