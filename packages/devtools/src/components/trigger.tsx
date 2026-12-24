@@ -256,15 +256,21 @@ export const Trigger = (props: {
     return (Number.isFinite(fontSize) ? fontSize : 16) * PADDING_RATIO
   }
 
+  // offsetWidth/Height ignore the hover and press scale, so the size does not
+  // change during a drag. A size from getBoundingClientRect does.
+  const layoutSize = (el: HTMLElement) => ({
+    width: el.offsetWidth,
+    height: el.offsetHeight,
+  })
+
   const bounds = (el: HTMLElement): Bounds => {
     const pad = edgePadding(el)
-    // offsetWidth/Height ignore the hover scale, so bounds do not change
-    // while the pointer is over the trigger.
+    const size = layoutSize(el)
     return {
       minX: pad,
       minY: pad,
-      maxX: viewportWidth() - el.offsetWidth - pad,
-      maxY: viewportHeight() - el.offsetHeight - pad,
+      maxX: viewportWidth() - size.width - pad,
+      maxY: viewportHeight() - size.height - pad,
     }
   }
 
@@ -369,14 +375,11 @@ export const Trigger = (props: {
     persist()
   }
 
-  const edgeOffScreen = (c: TriggerCoords, el: HTMLElement) => {
-    const rect = el.getBoundingClientRect()
-    return offScreenEdge(
-      c,
-      { width: rect.width, height: rect.height },
-      { width: viewportWidth(), height: viewportHeight() },
-    )
-  }
+  const edgeOffScreen = (c: TriggerCoords, el: HTMLElement) =>
+    offScreenEdge(c, layoutSize(el), {
+      width: viewportWidth(),
+      height: viewportHeight(),
+    })
 
   const edgeTabStyle = (edge: TriggerEdge) => {
     const vertical = edge === 'left' || edge === 'right'
@@ -404,7 +407,7 @@ export const Trigger = (props: {
   // drag started pinned at, or failing that the quadrant it started in.
   const magneticFallback = (el: HTMLElement) =>
     startPinnedCorner ??
-    quadrantCorner({ x: startPosX, y: startPosY }, el.getBoundingClientRect(), {
+    quadrantCorner({ x: startPosX, y: startPosY }, layoutSize(el), {
       width: viewportWidth(),
       height: viewportHeight(),
     })
@@ -573,17 +576,17 @@ export const Trigger = (props: {
     const dx = e.clientX - startX
     const dy = e.clientY - startY
     if (Math.hypot(dx, dy) > DRAG_THRESHOLD) moved = true
-    const rect = el.getBoundingClientRect()
+    const size = layoutSize(el)
     const next = {
       x: clamp(
         startPosX + dx,
-        -rect.width / 2,
-        viewportWidth() - rect.width / 2,
+        -size.width / 2,
+        viewportWidth() - size.width / 2,
       ),
       y: clamp(
         startPosY + dy,
-        -rect.height / 2,
-        viewportHeight() - rect.height / 2,
+        -size.height / 2,
+        viewportHeight() - size.height / 2,
       ),
     }
     setCoords(next)
@@ -799,9 +802,10 @@ export const Trigger = (props: {
               styles().mainCloseBtnAnimation(props.isOpen(), false),
             )}
             style={edgeTabStyle(edge())}
-            onClick={
-              dockedEdge() ? () => props.setIsOpen(!props.isOpen()) : undefined
-            }
+            // Read on each click: the button stays mounted when a drag docks it.
+            onClick={() => {
+              if (dockedEdge()) props.setIsOpen(!props.isOpen())
+            }}
             onPointerDown={onTabPointerDown}
             // Native, not delegated, see `nativeListener`.
             ref={nativeListener('pointermove', onTabPointerMove)}

@@ -1,5 +1,5 @@
 import { Button, Input } from '@tanstack/devtools-ui'
-import { Show } from 'solid-js'
+import { For } from 'solid-js'
 import { createStyles } from '../styles/use-styles'
 import { uppercaseFirstLetter } from '../utils/sanitize'
 import type { KeyboardKey } from '../context/devtools-store'
@@ -75,21 +75,21 @@ export const HotkeyConfig = (props: HotkeyConfigProps) => {
       <h4 class={styles().hotkeyTitle}>{props.title}</h4>
       <p class={styles().hotkeyDescription}>{props.description}</p>
       <div class={styles().settingsModifiers}>
-        <Show keyed when={props.hotkey}>
-          {props.modifiers.map((modifier) => {
-            const enabled = props.hotkey.includes(modifier)
+        <For each={props.modifiers}>
+          {(modifier) => {
+            const enabled = () => props.hotkey.includes(modifier)
             return (
               <Button
                 variant="secondary"
-                aria-pressed={enabled ? 'true' : 'false'}
+                aria-pressed={enabled() ? 'true' : 'false'}
                 onClick={() => toggleModifier(modifier)}
-                outline={!enabled}
+                outline={!enabled()}
               >
                 {MODIFIER_DISPLAY_NAMES[modifier] || modifier}
               </Button>
             )
-          })}
-        </Show>
+          }}
+        </For>
       </div>
       <Input
         label="Key"
