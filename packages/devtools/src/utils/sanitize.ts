@@ -13,18 +13,18 @@ export const uppercaseFirstLetter = (value: string) =>
 export const getAllPermutations = <T extends any>(arr: Array<T>) => {
   const res: Array<Array<T>> = []
 
-  function permutate(arr: Array<T>, start: number) {
+  function permutate(start: number) {
     if (start === arr.length - 1) {
       res.push([...arr])
       return
     }
     for (let i = start; i < arr.length; i++) {
       ;[arr[start], arr[i]] = [arr[i]!, arr[start]!]
-      permutate(arr, start + 1)
+      permutate(start + 1)
       ;[arr[start], arr[i]] = [arr[i]!, arr[start]]
     }
   }
-  permutate(arr, 0)
+  permutate(0)
 
   return res
 }

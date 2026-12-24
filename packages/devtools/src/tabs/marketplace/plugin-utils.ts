@@ -24,7 +24,7 @@ export const detectFramework = (
   // Check for actual framework packages
   for (const framework of frameworks) {
     const frameworkPackages = frameworkPackageMap[framework]
-    if (frameworkPackages && frameworkPackages.some((pkg) => allDeps[pkg])) {
+    if (frameworkPackages && frameworkPackages.some((name) => allDeps[name])) {
       return framework
     }
   }

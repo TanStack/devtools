@@ -114,33 +114,33 @@ export function PanelTabs<
     props.options.find((o) => !o.disabled && o.value === props.value) ??
     props.options.find((o) => !o.disabled)
   function move(event: KeyboardEvent & { currentTarget: HTMLButtonElement }) {
-    const tabs = Array.from(
+    const enabledTabs = Array.from(
       event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
         'button:enabled',
       ),
     )
-    const index = tabs.indexOf(event.currentTarget)
+    const index = enabledTabs.indexOf(event.currentTarget)
     let next: number
     switch (event.key) {
       case 'ArrowRight':
       case 'ArrowDown':
-        next = (index + 1) % tabs.length
+        next = (index + 1) % enabledTabs.length
         break
       case 'ArrowLeft':
       case 'ArrowUp':
-        next = (index + tabs.length - 1) % tabs.length
+        next = (index + enabledTabs.length - 1) % enabledTabs.length
         break
       case 'Home':
         next = 0
         break
       case 'End':
-        next = tabs.length - 1
+        next = enabledTabs.length - 1
         break
       default:
         return
     }
     event.preventDefault()
-    const tab = tabs[next]
+    const tab = enabledTabs[next]
     if (tab && tab !== event.currentTarget) {
       tab.focus()
       tab.click()

@@ -21,8 +21,6 @@ export default defineConfig({
     ...(tanstackConfig.ignorePatterns ?? []),
   ],
   rules: {
-    'no-case-declarations': 'off',
-    'no-shadow': 'off',
     // Any `export *` counts as at least one module, so `0` disallows all of them
     'oxc/no-barrel-file': ['error', { threshold: 0 }],
     'unused-imports/no-unused-imports': 'warn',

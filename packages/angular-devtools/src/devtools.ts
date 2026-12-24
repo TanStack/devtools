@@ -347,11 +347,11 @@ export class TanStackDevtools {
     // instead of keeping the value of the previous one.
     let setKeys = new Set<string>()
     const setInputs = (latestInputs: Record<string, unknown>) => {
-      for (const input of mirror.inputs) {
-        if (input.propName in latestInputs) {
-          componentRef.setInput(input.propName, latestInputs[input.propName])
-        } else if (setKeys.has(input.propName)) {
-          componentRef.setInput(input.propName, undefined)
+      for (const { propName } of mirror.inputs) {
+        if (propName in latestInputs) {
+          componentRef.setInput(propName, latestInputs[propName])
+        } else if (setKeys.has(propName)) {
+          componentRef.setInput(propName, undefined)
         }
       }
       setKeys = new Set(Object.keys(latestInputs))

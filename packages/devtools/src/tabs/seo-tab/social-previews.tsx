@@ -142,7 +142,7 @@ export function SocialPreviewsSection() {
 
   function analyzeHead(): Array<SocialReport> {
     const metaTags = Array.from(document.head.querySelectorAll('meta'))
-    const reports: Array<SocialReport> = []
+    const nextReports: Array<SocialReport> = []
 
     for (const social of SOCIALS) {
       const found: Partial<SocialMeta> = {}
@@ -163,9 +163,9 @@ export function SocialPreviewsSection() {
           missing.push(tag.key)
         }
       }
-      reports.push({ network: social.network, found, missing })
+      nextReports.push({ network: social.network, found, missing })
     }
-    return reports
+    return nextReports
   }
 
   createHeadChanges(() => {
