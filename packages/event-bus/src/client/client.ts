@@ -6,18 +6,33 @@ declare const __TANSTACK_DEVTOOLS_PORT__: number | undefined
 declare const __TANSTACK_DEVTOOLS_HOST__: string | undefined
 declare const __TANSTACK_DEVTOOLS_PROTOCOL__: 'http' | 'https' | undefined
 
+/**
+ * Picks the port to use when none is passed to the {@link ClientEventBus}.
+ * @param configPort - The port to fall back to.
+ * @returns The port injected by the bundler plugin, or `configPort` if there is none.
+ */
 function getDefaultPort(configPort: number): number {
   if (typeof __TANSTACK_DEVTOOLS_PORT__ !== 'undefined')
     return __TANSTACK_DEVTOOLS_PORT__
   return configPort
 }
 
+/**
+ * Picks the host to use when none is passed to the {@link ClientEventBus}.
+ * @param configHost - The host to fall back to.
+ * @returns The host injected by the bundler plugin, or `configHost` if there is none.
+ */
 function getDefaultHost(configHost: string): string {
   if (typeof __TANSTACK_DEVTOOLS_HOST__ !== 'undefined')
     return __TANSTACK_DEVTOOLS_HOST__
   return configHost
 }
 
+/**
+ * Picks the protocol to use when none is passed to the {@link ClientEventBus}.
+ * @param configProtocol - The protocol to fall back to.
+ * @returns The protocol injected by the bundler plugin, or `configProtocol` if there is none.
+ */
 function getDefaultProtocol(
   configProtocol: 'http' | 'https',
 ): 'http' | 'https' {
@@ -32,6 +47,9 @@ interface TanStackDevtoolsEvent<TEventName extends string, TPayload = any> {
   pluginId?: string // Optional pluginId to filter events by plugin
 }
 
+/**
+ * Options of the {@link ClientEventBus}.
+ */
 export interface ClientEventBusConfig {
   /**
    * Optional flag to indicate if the devtools server event bus is available to connect to.
@@ -63,6 +81,15 @@ export interface ClientEventBusConfig {
   protocol?: 'http' | 'https'
 }
 
+/**
+ * Delivers the events emitted by each `EventClient` in the page to the listeners in the same page, to
+ * other tabs through a `BroadcastChannel`, and, with `connectToServerBus`, to the dev server.
+ * @example
+ * ```ts
+ * const bus = new ClientEventBus({ connectToServerBus: true })
+ * bus.start()
+ * ```
+ */
 export class ClientEventBus {
   #port: number
   #host: string
@@ -169,6 +196,11 @@ export class ClientEventBus {
       }).catch(() => {})
     }
   }
+  /**
+   * Starts relaying events dispatched on `window` and answering the connection requests of event
+   * clients. Also connects to the dev server if `connectToServerBus` is set, using a WebSocket, or
+   * server-sent events if creating the WebSocket throws. Does nothing when there is no `window`.
+   */
   start() {
     this.debugLog('Starting client event bus')
     if (typeof window === 'undefined') {
@@ -187,6 +219,10 @@ export class ClientEventBus {
       this.#connectFunction,
     )
   }
+  /**
+   * Stops relaying events dispatched on `window` and closes the connection to the dev server. Events
+   * still waiting for that connection to open are dropped.
+   */
   stop() {
     this.debugLog('Stopping client event bus')
     if (typeof window === 'undefined') {
