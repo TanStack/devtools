@@ -2,6 +2,7 @@ import { render } from '@solidjs/web'
 import { createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Checkbox } from '../src/components/checkbox'
+import { HeaderLogo } from '../src/components/header'
 import { Input } from '../src/components/input'
 import {
   DetailRow,
@@ -430,5 +431,22 @@ describe('Panel controls', () => {
     flush()
     expect(host.querySelector('dd')).toHaveTextContent('2')
     expect(host).toHaveTextContent('No data')
+  })
+
+  it('calls the latest `onClick` of the header logo', () => {
+    const first = vi.fn<() => void>()
+    const second = vi.fn<() => void>()
+    const [onClick, setOnClick] = createSignal<() => void>(() => first)
+    mount('dark', () => (
+      <HeaderLogo flavor={{ light: '#000', dark: '#fff' }} onClick={onClick()}>
+        Query
+      </HeaderLogo>
+    ))
+    setOnClick(() => second)
+    flush()
+    host.querySelector('button')!.click()
+
+    expect(first).not.toHaveBeenCalled()
+    expect(second).toHaveBeenCalledTimes(1)
   })
 })

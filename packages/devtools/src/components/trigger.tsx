@@ -799,9 +799,10 @@ export const Trigger = (props: {
               styles().mainCloseBtnAnimation(props.isOpen(), false),
             )}
             style={edgeTabStyle(edge())}
-            onClick={
-              dockedEdge() ? () => props.setIsOpen(!props.isOpen()) : undefined
-            }
+            // Read on each click: the button stays mounted when a drag docks it.
+            onClick={() => {
+              if (dockedEdge()) props.setIsOpen(!props.isOpen())
+            }}
             onPointerDown={onTabPointerDown}
             // Native, not delegated, see `nativeListener`.
             ref={nativeListener('pointermove', onTabPointerMove)}
