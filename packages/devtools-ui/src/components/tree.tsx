@@ -188,7 +188,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
           (!filter || filter(node)) &&
           (!term ||
             node.label.toLowerCase().includes(term) ||
-            text(node, format)?.toLowerCase().includes(term))
+            entryText(node, format)?.toLowerCase().includes(term))
         if (
           !hit &&
           node.value &&
@@ -238,7 +238,7 @@ function pageSize(opts: Options) {
     ? Math.floor(opts.pageSize)
     : Infinity
 }
-function text(node: Entry, format?: string) {
+function entryText(node: Entry, format?: string) {
   return node.ancestors.some((a) => a === node.value)
     ? '[Circular]'
     : scalar(node.value, format)
@@ -474,7 +474,7 @@ function Row(props: {
             >
               {custom() === undefined
                 ? highlight(
-                    text(props.node, opts.config?.dateFormat) ?? '',
+                    entryText(props.node, opts.config?.dateFormat) ?? '',
                     query(),
                   )
                 : custom()}
@@ -654,7 +654,10 @@ function Actions(props: {
     setDraft(undefined)
     if (button?.isConnected) button.focus()
   }
-  function isCurrent({ node, initial }: Draft, active: () => boolean) {
+  function isCurrent(
+    { node, initial: initialText }: Draft,
+    active: () => boolean,
+  ) {
     const root = opts.value
     let value = root
     if (!active()) return false
@@ -670,7 +673,7 @@ function Actions(props: {
     }
     return (
       Object.is(value, node.value) &&
-      editText(value) === initial &&
+      editText(value) === initialText &&
       Object.is(root, opts.value) &&
       active()
     )

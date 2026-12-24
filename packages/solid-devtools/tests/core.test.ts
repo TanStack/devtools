@@ -52,13 +52,13 @@ describe('SolidDevtoolsCore', () => {
       customTrigger: () => {},
       openSourceUrl: (source) => source,
     })
-    const dispose = createRoot((dispose) => {
+    const dispose = createRoot((disposeRoot) => {
       SolidDevtoolsCore({
         get config() {
           return config()
         },
       })
-      return dispose
+      return disposeRoot
     })
     flush()
 
@@ -79,7 +79,7 @@ describe('SolidDevtoolsCore', () => {
   it('should dispose the title and call the plugin `destroyTitle` when the heading is removed', () => {
     const cleanup = vi.fn<() => void>()
     const destroyTitle = vi.fn<(heading: HTMLHeadingElement) => void>()
-    const dispose = createRoot((dispose) => {
+    const dispose = createRoot((disposeRoot) => {
       SolidDevtoolsCore({
         plugins: [
           {
@@ -95,7 +95,7 @@ describe('SolidDevtoolsCore', () => {
           },
         ],
       })
-      return dispose
+      return disposeRoot
     })
     flush()
 
@@ -125,7 +125,7 @@ describe('SolidDevtoolsCore', () => {
   it('should call the plugin `destroyTitle` even if disposing the title throws', () => {
     const error = new Error('cleanup failed')
     const destroyTitle = vi.fn<(heading: HTMLHeadingElement) => void>()
-    const dispose = createRoot((dispose) => {
+    const dispose = createRoot((disposeRoot) => {
       SolidDevtoolsCore({
         plugins: [
           {
@@ -141,7 +141,7 @@ describe('SolidDevtoolsCore', () => {
           },
         ],
       })
-      return dispose
+      return disposeRoot
     })
     flush()
 
@@ -163,13 +163,13 @@ describe('SolidDevtoolsCore', () => {
 
   /** Mounts the devtools with `plugins` and returns the plugin the core got. */
   function mountPlugins(plugins: () => Array<TanStackDevtoolsSolidPlugin>) {
-    const dispose = createRoot((dispose) => {
+    const dispose = createRoot((disposeRoot) => {
       SolidDevtoolsCore({
         get plugins() {
           return plugins()
         },
       })
-      return dispose
+      return disposeRoot
     })
     flush()
     const plugin = () =>

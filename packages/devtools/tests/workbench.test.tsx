@@ -508,14 +508,6 @@ describe('workbench', { timeout: 30_000 }, () => {
     mountWorkbench([plugin('one')])
     const toggle = () =>
       document.querySelector('[data-testid="workbench-collapse-toggle"]')
-    const click = (label: string) =>
-      [...document.querySelectorAll<HTMLButtonElement>('button')]
-        .find(
-          (button) =>
-            button.textContent.trim() === label ||
-            button.getAttribute('aria-label') === label,
-        )!
-        .click()
 
     expect(toggle()).not.toBeNull()
     click('Marketplace')
