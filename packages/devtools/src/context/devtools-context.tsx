@@ -256,6 +256,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const DevtoolsProvider = (props: ContextProps) => {
   // `config` and `plugins` are plain values here (initial settings; plugins
   // update through `onSetPlugins`, live config keys through `onSetLiveConfig`).
+  // oxlint-disable-next-line solid/reactivity
   const initial = getExistingStateFromStorage(props.config, props.plugins)
   const [store, setStore] = createStore(initial)
 

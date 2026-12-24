@@ -418,5 +418,7 @@ export function createReader() {
             Object.getPrototypeOf(value) === null)),
     }
   }
+  // Callers run `read` in their own tracked scopes.
+  // oxlint-disable-next-line solid/reactivity
   return Object.assign(read, { trackSearch })
 }

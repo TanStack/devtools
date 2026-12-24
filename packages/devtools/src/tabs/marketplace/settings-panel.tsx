@@ -30,7 +30,7 @@ export const SettingsPanel = (props: SettingsPanelProps) => {
             aria-label="Close marketplace settings"
             data-tsd-control
             class={styles().pluginMarketplaceSettingsPanelClose}
-            onClick={props.onClose}
+            onClick={() => props.onClose()}
           >
             <CloseIcon />
           </button>

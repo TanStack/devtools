@@ -22,6 +22,8 @@ interface PluginCardComponentProps {
 
 export const PluginCardComponent = (props: PluginCardComponentProps) => {
   const styles = createStyles()
+  // `<For>` creates a new component for each new card object
+  // oxlint-disable-next-line solid/reactivity
   const { card } = props
 
   return (

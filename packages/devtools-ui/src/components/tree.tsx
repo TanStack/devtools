@@ -113,6 +113,8 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
         resume()
       }
       if (data)
+        // `Row` calls this in its `result` memo
+        // oxlint-disable-next-line solid/reactivity
         matches.set(node, () => ({
           rows: entries(),
           data: {
@@ -290,8 +292,12 @@ function Row(props: {
   read: ReturnType<typeof createReader>
 }) {
   // Break long paths into separate Solid updates before the call stack fills.
+  // A mounted row keeps its path, so its depth never changes.
+  // oxlint-disable-next-line solid/reactivity
   const depth = props.node.path.length
   const [ready, setReady] = createSignal(depth === 0 || depth % 24 !== 0)
+  // Only the first value matters here.
+  // oxlint-disable-next-line solid/reactivity
   if (!ready()) {
     let disposed = false
     onCleanup(() => {
@@ -301,7 +307,10 @@ function Row(props: {
       if (!disposed) setReady(true)
     })
   }
+  // The same map and props object for the whole tree.
+  // oxlint-disable-next-line solid/reactivity
   const expansion = props.expansion
+  // oxlint-disable-next-line solid/reactivity
   const opts = props.options
   const styles = createStyles()
   const tree = () => styles().tree
@@ -596,6 +605,8 @@ function Actions(props: {
   collection: boolean
   invalidBulk: boolean
 }) {
+  // The same props object for the whole tree.
+  // oxlint-disable-next-line solid/reactivity
   const opts = props.options
   const allowed = (action: Action) => opts.canEdit?.(props.node, action) ?? true
   const target = createMemo(() => props.node.value)
