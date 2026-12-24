@@ -24,12 +24,14 @@ const { catchError } = Solid as typeof Solid & {
   catchError?: <T>(fn: () => T, handler: (error: unknown) => void) => T
 }
 
+const isSolid2: boolean = 'onSettled' in Solid
 /**
  * Runs `apply` with the value of `compute` now and each time it changes.
  * Solid 2 splits an effect into these two functions; Solid 1 runs one
  * function, so the tracked read and the untracked write go in it in order.
+ * @param compute - Reads the value. The signals it reads are tracked.
+ * @param apply - Receives the value. The signals it reads are not tracked.
  */
-const isSolid2: boolean = 'onSettled' in Solid
 function watch<T>(compute: () => T, apply: (value: T) => void) {
   if (isSolid2) {
     ;(Solid.createEffect as any)(compute, apply)
@@ -45,6 +47,10 @@ function watch<T>(compute: () => T, apply: (value: T) => void) {
  * Puts `values` into `el` in order. Nodes that are already in place stay
  * attached, so an input that is not replaced keeps its focus. Only nodes that
  * this function put in `el` are removed.
+ * @param el - The element to fill.
+ * @param current - The nodes the previous call returned, or an empty array for the first call.
+ * @param values - The nodes, strings and numbers to show. Other values are skipped.
+ * @returns The nodes that are now in `el`, to pass as `current` to the next call.
  */
 function place(el: Element, current: Array<Node>, values: Array<unknown>) {
   const next = values.flatMap((value) =>
@@ -80,46 +86,53 @@ type SolidPluginRender =
       el: HTMLDivElement | HTMLHeadingElement,
       props: TanStackDevtoolsPluginProps,
     ) => SolidElement)
+/**
+ * A plugin for `TanStackDevtools`, with its pane and title rendered by Solid.
+ */
 export type TanStackDevtoolsSolidPlugin = Omit<
   TanStackDevtoolsPlugin,
   'render' | 'name'
 > & {
   /**
    * The render function can be a SolidJS element or a function that returns a SolidJS element.
-   * If it's a function, it will be called to render the plugin, otherwise it will be rendered directly.
-   *
-   * Example:
-   * ```ts
-   *   {
-   *     render: () => <CustomPluginComponent />,
-   *   }
+   * A function is called with the mount element and the plugin props. The props are reactive, so
+   * read them where they are used instead of destructuring them. An element is rendered directly,
+   * without the props.
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: 'Your Plugin',
+   *   render: (el, props) => <CustomPluginComponent theme={props.theme} />,
+   * }
    * ```
-   * or
-   * ```ts
-   *   {
-   *     render: <CustomPluginComponent />,
-   *   }
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: 'Your Plugin',
+   *   render: <CustomPluginComponent />,
+   * }
    * ```
    */
   render: SolidPluginRender
   /**
    * Name to be displayed in the devtools UI.
    * If a string, it will be used as the plugin name.
-   * If a function, it will be called with the mount element.
-   *
-   * Example:
-   * ```ts
-   *   {
-   *     name: "Your Plugin",
-   *     render: () => <CustomPluginComponent />,
-   *   }
+   * If a Solid element, it will be rendered as the title.
+   * If a function, it will be called with the mount element and the plugin props, without
+   * `visible`, and the element it returns will be rendered as the title.
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: 'Your Plugin',
+   *   render: () => <CustomPluginComponent />,
+   * }
    * ```
-   * or
-   * ```ts
-   *   {
-   *     name: <h1>Your Plugin title</h1>,
-   *     render: () => <CustomPluginComponent />,
-   *   }
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: <h1>Your Plugin title</h1>,
+   *   render: () => <CustomPluginComponent />,
+   * }
    * ```
    */
   name: string | SolidPluginRender
@@ -130,17 +143,16 @@ interface TriggerProps {
 interface TanStackDevtoolsInit {
   /**
    * Array of plugins to be used in the devtools.
-   * Each plugin should have a `render` function that returns a Solid element or a function
-   *
-   * Example:
-   * ```jsx
+   * Each plugin should have a `render` that is a Solid element or a function that returns one.
+   * @example
+   * ```tsx
    * <TanStackDevtools
    *   plugins={[
    *     {
-   *       id: "your-plugin-id",
-   *       name: "Your Plugin",
+   *       id: 'your-plugin-id',
+   *       name: 'Your Plugin',
    *       render: <CustomPluginComponent />,
-   *     }
+   *     },
    *   ]}
    * />
    * ```
@@ -150,6 +162,9 @@ interface TanStackDevtoolsInit {
    * Configuration for the devtools shell. These configuration options are used to set the
    * initial state of the devtools when it is started for the first time. Afterwards,
    * the settings are persisted in local storage and changed through the settings panel.
+   *
+   * The function-valued options, `customTrigger` and `openSourceUrl`, are never
+   * persisted, so they keep following the config after mount.
    */
   config?: Omit<Partial<TanStackDevtoolsConfig>, 'customTrigger'> & {
     /**
@@ -160,7 +175,8 @@ interface TanStackDevtoolsInit {
       | SolidElement
   }
   /**
-   * Configuration for the TanStack Devtools client event bus.
+   * Configuration for the TanStack Devtools client event bus. It is read once, when the devtools
+   * are created, so later changes have no effect.
    */
   eventBusConfig?: ClientEventBusConfig
 }
@@ -168,6 +184,8 @@ interface TanStackDevtoolsInit {
 /**
  * Renders nothing. After the first render it mounts the devtools shell into an
  * element at the end of `<body>`, so server and client output always match.
+ * @param props - The plugins to show, and the initial configuration of the devtools.
+ * @returns Always `null`.
  */
 export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
   // The shell calls `render`, `name` and `customTrigger` from its own
@@ -382,6 +400,12 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
   return null
 }
 
+/**
+ * Checks whether two objects have the same keys with identical values, compared with `Object.is`.
+ * @param a - The previous props.
+ * @param b - The next props.
+ * @returns `true` if no value changed.
+ */
 function haveSameValues(a: object, b: object) {
   const prev = a as Record<string, unknown>
   const next = b as Record<string, unknown>
@@ -400,6 +424,8 @@ function haveSameValues(a: object, b: object) {
  * reactive when Solid spreads or merges them. Listing the keys is untracked:
  * Solid lists them when it merges props, and the keys never change, so only
  * reading a value subscribes to it.
+ * @param source - Returns the latest props.
+ * @returns A read-only view of the latest props.
  */
 function reactiveProps<T extends object>(source: () => T): T {
   const read = (key: PropertyKey) =>

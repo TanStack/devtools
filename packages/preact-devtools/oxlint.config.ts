@@ -1,5 +1,5 @@
 import { defineConfig } from 'oxlint'
-import rootConfig from '../../oxlint.config.ts'
+import rootConfig, { jsdocConfig } from '../../oxlint.config.ts'
 
 /**
  * Native Oxlint equivalent of 'eslint-config-preact'.
@@ -13,7 +13,7 @@ import rootConfig from '../../oxlint.config.ts'
  * config, which is stricter.
  */
 export default defineConfig({
-  extends: [rootConfig],
+  extends: [rootConfig, jsdocConfig],
   env: rootConfig.env,
   settings: rootConfig.settings,
   plugins: ['react'],

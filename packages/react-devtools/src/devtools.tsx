@@ -22,46 +22,52 @@ type TriggerRender =
   | JSX.Element
   | ((el: HTMLElement, props: TriggerProps) => JSX.Element)
 
+/**
+ * A plugin for {@link TanStackDevtools}, with its pane and title rendered by React.
+ */
 export type TanStackDevtoolsReactPlugin = Omit<
   TanStackDevtoolsPlugin,
   'render' | 'name'
 > & {
   /**
    * The render function can be a React element or a function that returns a React element.
-   * If it's a function, it will be called to render the plugin, otherwise it will be rendered directly.
-   *
-   * Example:
-   * ```jsx
-   *   {
-   *     render: () => <CustomPluginComponent />,
-   *   }
+   * A function is called with the mount element and the plugin props, again whenever those props
+   * change. An element is rendered directly, without the props.
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: 'Your Plugin',
+   *   render: (el, props) => <CustomPluginComponent theme={props.theme} />,
+   * }
    * ```
-   * or
-   * ```jsx
-   *   {
-   *     render: <CustomPluginComponent />,
-   *   }
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: 'Your Plugin',
+   *   render: <CustomPluginComponent />,
+   * }
    * ```
    */
   render: PluginRender
   /**
    * Name to be displayed in the devtools UI.
    * If a string, it will be used as the plugin name.
-   * If a function, it will be called with the mount element.
-   *
-   * Example:
-   * ```jsx
-   *   {
-   *     name: "Your Plugin",
-   *     render: () => <CustomPluginComponent />,
-   *   }
+   * If a React element, it will be rendered as the title.
+   * If a function, it will be called with the mount element and the plugin props, without
+   * `visible`, and the element it returns will be rendered as the title.
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: 'Your Plugin',
+   *   render: () => <CustomPluginComponent />,
+   * }
    * ```
-   * or
-   * ```jsx
-   *   {
-   *     name:  <h1>Your Plugin title</h1>,
-   *     render: () => <CustomPluginComponent />,
-   *   }
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: <h1>Your Plugin title</h1>,
+   *   render: () => <CustomPluginComponent />,
+   * }
    * ```
    */
   name: string | PluginRender
@@ -74,31 +80,32 @@ type TanStackDevtoolsReactConfig = Omit<
   /**
    * Optional custom trigger component for the devtools.
    * It can be a React element or a function that renders one.
-   *
-   * Example:
-   * ```jsx
-   *   {
-   *     customTrigger: <CustomTriggerComponent />,
-   *   }
+   * @example
+   * ```tsx
+   * const config = {
+   *   customTrigger: <CustomTriggerComponent />,
+   * }
    * ```
    */
   customTrigger?: TriggerRender
 }
 
+/**
+ * The props accepted by {@link TanStackDevtools}.
+ */
 export interface TanStackDevtoolsReactInit {
   /**
    * Array of plugins to be used in the devtools.
-   * Each plugin should have a `render` function that returns a React element or a function
-   *
-   * Example:
-   * ```jsx
+   * Each plugin should have a `render` that is a React element or a function that returns one.
+   * @example
+   * ```tsx
    * <TanStackDevtools
    *   plugins={[
    *     {
-   *       id: "your-plugin-id",
-   *       name: "Your Plugin",
+   *       id: 'your-plugin-id',
+   *       name: 'Your Plugin',
    *       render: <CustomPluginComponent />,
-   *     }
+   *     },
    *   ]}
    * />
    * ```
@@ -114,7 +121,8 @@ export interface TanStackDevtoolsReactInit {
    */
   config?: TanStackDevtoolsReactConfig
   /**
-   * Configuration for the TanStack Devtools client event bus.
+   * Configuration for the TanStack Devtools client event bus. It is read once, when the devtools
+   * are created, so later changes have no effect.
    */
   eventBusConfig?: ClientEventBusConfig
 }
@@ -150,6 +158,25 @@ const omitKey = <T,>(record: Record<string, T>, key: string) => {
   return rest
 }
 
+/**
+ * Mounts the devtools and renders the `plugins` into them as part of the React tree of the app, so
+ * plugins can read its context. The devtools mount in an effect, so the server only renders an
+ * empty `<div>`.
+ * @param props - The plugins to show, and the initial configuration of the devtools.
+ * @returns The element that hosts the devtools, and the portals of the plugins.
+ * @example
+ * ```tsx
+ * import { TanStackDevtools } from '@tanstack/react-devtools'
+ *
+ * function App() {
+ *   return (
+ *     <TanStackDevtools
+ *       plugins={[{ name: 'Your Plugin', render: <CustomPluginComponent /> }]}
+ *     />
+ *   )
+ * }
+ * ```
+ */
 export const TanStackDevtools = ({
   plugins,
   config,

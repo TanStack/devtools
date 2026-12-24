@@ -1,5 +1,5 @@
 import { defineConfig } from 'oxlint'
-import rootConfig from '../../oxlint.config.ts'
+import rootConfig, { jsdocConfig } from '../../oxlint.config.ts'
 
 /**
  * Native Oxlint equivalent of 'eslint-plugin-vue' 'flat/recommended'.
@@ -8,7 +8,7 @@ import rootConfig from '../../oxlint.config.ts'
  * Oxlint only lints the `<script>` blocks of `.vue` files.
  */
 export default defineConfig({
-  extends: [rootConfig],
+  extends: [rootConfig, jsdocConfig],
   env: rootConfig.env,
   settings: rootConfig.settings,
   plugins: ['vue'],

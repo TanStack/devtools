@@ -4,19 +4,39 @@ import type {
 } from '@tanstack/devtools'
 import type { Component } from 'vue'
 
+/**
+ * A plugin for `TanStackDevtools`, with its pane and title rendered by Vue.
+ */
 export type TanStackDevtoolsVuePlugin = {
+  /**
+   * The unique ID of the plugin. If omitted, one is made from the position of the plugin in the
+   * list, and from `name` if it is a string.
+   */
   id?: string
+  /**
+   * The component rendered in the pane. It receives the plugin props (`theme`, `devtoolsOpen` and
+   * `visible`) merged with `props`, both as separate props and as one `devtoolsProps` object.
+   */
   component: Component
+  /**
+   * The title of the plugin: a string, or a component that receives `theme` and `devtoolsOpen`, but
+   * not `props`.
+   */
   name: string | Component
+  /**
+   * Extra props for `component`. They override the plugin props of the same name.
+   */
   props?: Record<string, any>
 }
 
+/**
+ * The props accepted by `TanStackDevtools`.
+ */
 export interface TanStackDevtoolsVueInit {
   /**
    * Array of plugins to be used in the devtools.
-   * Each plugin should have a `render` prop that returns a Vue component
-   *
-   * Example:
+   * Each plugin should have a `component` that is a Vue component.
+   * @example
    * ```vue
    * <script setup lang="ts">
    * import { TanStackDevtools } from '@tanstack/vue-devtools'
@@ -26,10 +46,10 @@ export interface TanStackDevtoolsVueInit {
    * </script>
    *
    * <template>
-   *  <TanStackDevtools
-   *   :eventBusConfig="{ connectToServerBus: true }"
-   *   :plugins="plugins"
-   *  />
+   *   <TanStackDevtools
+   *     :eventBusConfig="{ connectToServerBus: true }"
+   *     :plugins="plugins"
+   *   />
    * </template>
    * ```
    */
@@ -38,10 +58,14 @@ export interface TanStackDevtoolsVueInit {
    * Configuration for the devtools shell. These configuration options are used to set the
    * initial state of the devtools when it is started for the first time. Afterwards,
    * the settings are persisted in local storage and changed through the settings panel.
+   *
+   * The function-valued options, `customTrigger` and `openSourceUrl`, are never
+   * persisted, so they keep following the config after mount.
    */
   config?: Partial<TanStackDevtoolsConfig>
   /**
-   * Configuration for the TanStack Devtools client event bus.
+   * Configuration for the TanStack Devtools client event bus. It is read once, when the devtools
+   * are created, so later changes have no effect.
    */
   eventBusConfig?: ClientEventBusConfig
 }
