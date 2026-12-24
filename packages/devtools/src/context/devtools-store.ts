@@ -9,7 +9,13 @@ import type { TanStackDevtoolsPlugin } from './devtools-context'
  */
 export type TanStackDevtoolsTheme = 'light' | 'dark'
 
+/**
+ * The modifier keys a hotkey can use. `CtrlOrMeta` matches both `Control` and `Meta`.
+ */
 type ModifierKey = 'Alt' | 'Control' | 'Meta' | 'Shift' | 'CtrlOrMeta'
+/**
+ * A key of a hotkey: a modifier, or any other key by its `KeyboardEvent.key` name.
+ */
 type KeyboardKey = ModifierKey | (string & {})
 export type { ModifierKey, KeyboardKey }
 export const keyboardModifiers: Array<ModifierKey> = [
@@ -20,6 +26,9 @@ export const keyboardModifiers: Array<ModifierKey> = [
   'CtrlOrMeta',
 ]
 
+/**
+ * The places on screen the trigger can be anchored to.
+ */
 type TriggerPosition =
   | 'top-left'
   | 'top-right'
@@ -28,9 +37,21 @@ type TriggerPosition =
   | 'middle-left'
   | 'middle-right'
 
+/**
+ * Whether the trigger stays at its `position` or can be dragged.
+ */
 type TriggerMode = 'fixed' | 'floating'
+/**
+ * A position of the trigger. It is saved in percent, and in pixels while the trigger is on screen.
+ */
 type TriggerCoords = { x: number; y: number }
+/**
+ * The corners the floating trigger can be pinned to.
+ */
 type TriggerCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+/**
+ * The screen edges the floating trigger can be docked to.
+ */
 type TriggerEdge = 'top' | 'bottom' | 'left' | 'right'
 export type {
   TriggerPosition,

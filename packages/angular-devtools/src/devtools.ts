@@ -77,8 +77,20 @@ class TanStackPluginView {}
 export class TanStackDevtools {
   readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef)
 
+  /**
+   * The plugins to render inside the devtools, none by default. Changes are applied to the running
+   * devtools.
+   */
   readonly plugins = input<TanStackDevtoolsAngularInit['plugins']>([])
+  /**
+   * Configuration for the devtools shell, used for the initial state of the devtools. Afterwards, the
+   * settings are persisted in local storage and changed through the settings panel.
+   */
   readonly config = input<TanStackDevtoolsAngularInit['config']>()
+  /**
+   * Configuration for the TanStack Devtools client event bus. It is read once, when the devtools are
+   * created, so later changes have no effect.
+   */
   readonly eventBusConfig =
     input<TanStackDevtoolsAngularInit['eventBusConfig']>()
 

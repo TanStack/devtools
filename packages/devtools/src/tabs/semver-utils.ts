@@ -1,6 +1,6 @@
 /**
- * Simple semver utilities for version comparison
- * Handles basic semver format: major.minor.patch
+ * Simple semver utilities for version comparison.
+ * Handles the basic semver format `major.minor.patch`.
  */
 
 interface ParsedVersion {

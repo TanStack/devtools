@@ -1,3 +1,6 @@
+/**
+ * The packages whose imports are recognized as the devtools.
+ */
 export const TANSTACK_DEVTOOLS_PACKAGES = [
   '@tanstack/react-devtools',
   '@tanstack/preact-devtools',

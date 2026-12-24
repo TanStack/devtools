@@ -1,5 +1,5 @@
 /**
- * Worker-side bridge for isolated server runtimes (Nitro v3 worker, Cloudflare workerd).
+ * Generates the worker-side bridge for isolated server runtimes (Nitro v3 worker, Cloudflare workerd).
  *
  * Injected into the `@tanstack/devtools-event-client` module ONLY in non-client
  * (server) environments during dev. At module-eval time it gives the isolated

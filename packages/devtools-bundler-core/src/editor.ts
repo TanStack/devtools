@@ -1,13 +1,21 @@
 type OpenSourceData = {
   type: 'open-source'
   data: {
-    /** The source file to open */
+    /**
+     * The source file to open.
+     */
     source?: string
-    /** The react router route ID, usually discovered via the hook useMatches */
+    /**
+     * The React Router route ID, usually discovered via the `useMatches` hook.
+     */
     routeID?: string
-    /** The line number in the source file */
+    /**
+     * The line number in the source file.
+     */
     line?: number
-    /** The column number in the source file */
+    /**
+     * The column number in the source file.
+     */
     column?: number
   }
 }
@@ -31,6 +39,9 @@ export type EditorConfig = {
   ) => Promise<void>
 }
 
+/**
+ * The editor used when none is configured. It opens files with `launch-editor`.
+ */
 export const DEFAULT_EDITOR_CONFIG: EditorConfig = {
   name: 'VSCode',
   open: async (path, lineNumber, columnNumber) => {

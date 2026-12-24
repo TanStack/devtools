@@ -1,5 +1,5 @@
 /**
- * Custom accessibility rules for issues not covered by axe-core
+ * Custom accessibility rules for issues not covered by axe-core.
  *
  * These rules detect common accessibility anti-patterns like:
  * - Click handlers on non-interactive elements

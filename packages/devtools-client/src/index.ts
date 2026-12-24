@@ -199,6 +199,9 @@ export class DevtoolsEventClient extends EventClient<EventMap> {
   }
 }
 
+/**
+ * The shared {@link DevtoolsEventClient}, used by the devtools and the bundler plugins.
+ */
 const devtoolsEventClient = new DevtoolsEventClient()
 
 export { devtoolsEventClient }
