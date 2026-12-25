@@ -39,6 +39,9 @@ export function Shell() {
     )
   }
 
+  // An empty message is still a failure
+  const auditFailed = () => allyResult.audit?.error !== undefined
+
   const showOverlayState = createMemo(() => config.showOverlays)
 
   return (
@@ -47,7 +50,13 @@ export function Shell() {
         <div class={styles().headerTitleRow}>
           <h2 class={styles().headerTitle}>Accessibility Audit</h2>
 
-          <Show when={allyResult.state === 'done' && filteredIssues()}>
+          <Show
+            when={
+              allyResult.state === 'done' &&
+              !auditFailed() &&
+              !allyResult.audit?.noRulesRun
+            }
+          >
             <span class={styles().headerSub}>
               {`${filteredIssues().length} issue${filteredIssues().length !== 1 ? 's' : ''}`}
             </span>
@@ -129,6 +138,28 @@ export function Shell() {
 
               <p class={styles().emptySecondary}>
                 Click "Run Audit" to scan for accessibility issues
+              </p>
+            </div>
+          </Match>
+
+          <Match when={allyResult.state === 'done' && auditFailed()}>
+            <div class={styles().errorState} role="alert" data-tsd-surface>
+              <p class={styles().errorTitle}>Audit failed</p>
+
+              <p class={styles().errorSub}>{allyResult.audit!.error}</p>
+
+              <p class={styles().errorSub}>Click "Run Audit" to try again</p>
+            </div>
+          </Match>
+
+          <Match
+            when={allyResult.state === 'done' && allyResult.audit?.noRulesRun}
+          >
+            <div class={styles().emptyState} data-tsd-surface>
+              <p class={styles().emptyPrimary}>No rules were checked</p>
+
+              <p class={styles().emptySecondary}>
+                Enable rules in Settings, then click "Run Audit"
               </p>
             </div>
           </Match>

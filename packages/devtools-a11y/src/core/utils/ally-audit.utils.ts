@@ -200,7 +200,7 @@ const DEFAULT_EXCLUDE_SELECTORS = [
 
 /**
  * Audits the page with axe-core and the custom rules. If the audit fails, the error is logged and
- * the result has no issues.
+ * the result has its message in `error` and no issues.
  * @param options - What to audit, and with which rules.
  * @returns The issues of both, including those below the threshold, with their counts.
  */
@@ -296,6 +296,14 @@ export async function runAudit(
       threshold,
     )
 
+    // axe-core lists every rule it ran in one of these groups
+    const noRulesRun =
+      !results.violations.length &&
+      !results.passes.length &&
+      !results.incomplete.length &&
+      !results.inapplicable.length &&
+      !Object.values(customRulesConfig).includes(true)
+
     // Merge all issues
     const allIssues = [...axeIssues, ...customIssues]
 
@@ -311,6 +319,7 @@ export async function runAudit(
       url: typeof window !== 'undefined' ? window.location.href : '',
       context: contextDescription,
       duration,
+      ...(noRulesRun && { noRulesRun }),
     }
   } catch (error) {
     const duration = performance.now() - startTime
@@ -331,6 +340,7 @@ export async function runAudit(
       url: typeof window !== 'undefined' ? window.location.href : '',
       context: contextDescription,
       duration,
+      error: (error instanceof Error && error.message) || String(error),
     }
   }
 }
