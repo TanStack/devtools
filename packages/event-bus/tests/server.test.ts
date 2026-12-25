@@ -4,6 +4,7 @@ import { connect } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { ServerEventBus } from '../src/server/server'
+import type { ServerEventBusConfig } from '../src/server/server'
 
 // Clear globalThis between tests to avoid cross-test contamination
 function clearGlobals() {
@@ -704,6 +705,92 @@ describe('ServerEventBus', () => {
       expect(String(response)).toMatch(/^HTTP\/1\.1 403 /)
       await vi.waitFor(() => expect(socket.destroyed).toBe(true))
       client.destroy()
+    })
+
+    it('should use the settings of the bus that started last', async () => {
+      const startWith = (config: ServerEventBusConfig) =>
+        new ServerEventBus({
+          port: 0,
+          httpServer: externalServer,
+          ...config,
+        }).start()
+
+      await expect(sendOverWebSocket(refused)).resolves.toBe(403)
+
+      await expect(startWith({ allowedOrigins: [refused] })).resolves.toBe(port)
+      await expect(sendOverWebSocket(refused)).resolves.toBe('sent')
+
+      await startWith({ allowedHosts: ['other.example'] })
+      await expect(sendOverWebSocket(refused)).resolves.toBe('sent')
+
+      await startWith({})
+      await expect(sendOverWebSocket(refused)).resolves.toBe(403)
+    })
+
+    it('should not use the settings of a bus before it starts', async () => {
+      new ServerEventBus({
+        port: 0,
+        httpServer: externalServer,
+        allowedOrigins: [refused],
+      })
+      await expect(sendOverWebSocket(refused)).resolves.toBe(403)
+    })
+
+    it('should warn again after the settings changed', async () => {
+      await sendOverWebSocket(refused)
+      await new ServerEventBus({
+        port: 0,
+        httpServer: externalServer,
+        allowedOrigins: ['https://typo.example'],
+      }).start()
+      await sendOverWebSocket(refused)
+      expect(warn).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('access policy - shared startup', () => {
+    const origin = 'https://other.example'
+    const preflight = async (port: number) => {
+      const response = await fetch(`http://localhost:${port}/__devtools/send`, {
+        method: 'OPTIONS',
+        headers: { origin },
+      })
+      return response.status
+    }
+
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+      vi.mocked(console.warn).mockRestore()
+    })
+
+    it('should use the settings of a bus that shares a server that is still starting', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const started = bus.start()
+      const other = new ServerEventBus({ port: 0, allowedOrigins: [origin] })
+      const port = await other.start()
+
+      expect(port).toBe(await started)
+      await expect(preflight(port)).resolves.toBe(204)
+    })
+
+    it('should use its own settings if the server it waits for fails', async () => {
+      const failed = new ServerEventBus(unavailable)
+      const failure = failed.start().catch(() => 'failed')
+      bus = new ServerEventBus({ port: 0, allowedOrigins: [origin] })
+      const port = await bus.start()
+
+      await expect(failure).resolves.toBe('failed')
+      await expect(preflight(port)).resolves.toBe(204)
+    })
+
+    it('should keep its settings when it starts again after stop()', async () => {
+      bus = new ServerEventBus({ port: 0, allowedOrigins: [origin] })
+      await bus.start()
+      bus.stop()
+      await expect(bus.start().then(preflight)).resolves.toBe(204)
     })
   })
 

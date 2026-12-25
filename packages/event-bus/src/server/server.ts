@@ -39,7 +39,18 @@ declare global {
   // The external servers an event bus is attached to
   var __TANSTACK_DEVTOOLS_ATTACHED_SERVERS__: WeakSet<object> | undefined
 
+  // The settings each server checks requests with, of the event bus that started last on it
+  var __TANSTACK_DEVTOOLS_SERVER_ACCESS__:
+    | WeakMap<object, ServerAccess>
+    | undefined
+
   var __TANSTACK_EVENT_TARGET__: EventTarget | null
+}
+
+interface ServerAccess {
+  policy: AccessPolicy
+  // The refused hosts and origins that were already warned about
+  refusals: Set<string>
 }
 
 // Several event buses can share the event target, for example while Vite restarts, but the listeners
@@ -154,8 +165,7 @@ export class ServerEventBus {
   #port: number
   #host: string
   #debug: boolean
-  #accessPolicy: AccessPolicy
-  #refusals = new Set<string>()
+  #access: ServerAccess
   #externalServer: HttpServerLike | null = null
   #externalRequestHandler:
     | ((req: http.IncomingMessage, res: http.ServerResponse) => void)
@@ -189,7 +199,10 @@ export class ServerEventBus {
   }: ServerEventBusConfig = {}) {
     this.#port = port
     this.#host = host
-    this.#accessPolicy = { host, allowedHosts, allowedOrigins }
+    this.#access = {
+      policy: { host, allowedHosts, allowedOrigins },
+      refusals: new Set(),
+    }
     this.#eventTarget =
       globalThis.__TANSTACK_EVENT_TARGET__ ?? new EventTarget()
     // we want to set the global event target only once so that we can emit/listen to events on the server
@@ -243,14 +256,28 @@ export class ServerEventBus {
   }
 
   /**
+   * Makes a server check requests with the settings of this bus. The handlers of a server can belong
+   * to an earlier bus, as a restart of the dev server reuses the server but may change the settings.
+   * @param server - The standalone or external server.
+   */
+  private applyAccess(server: object) {
+    globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__ ??= new WeakMap()
+    globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__.set(server, this.#access)
+  }
+
+  /**
    * Checks a request against the access policy, and warns once about each refused host or origin.
+   * @param server - The server that got the request.
    * @param req - The request, also one for an upgrade to a WebSocket.
    * @returns Whether to handle the request.
    */
-  private isAllowed(req: http.IncomingMessage) {
-    const refused = checkAccess(req, this.#accessPolicy)
-    if (refused !== null && !this.#refusals.has(refused)) {
-      this.#refusals.add(refused)
+  private isAllowed(server: object, req: http.IncomingMessage) {
+    const { policy, refusals } =
+      globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__?.get(server) ??
+      this.#access
+    const refused = checkAccess(req, policy)
+    if (refused !== null && !refusals.has(refused)) {
+      refusals.add(refused)
       console.warn(
         `[@tanstack/devtools-event-bus] Refused a request with ${JSON.stringify(refused)}. If you trust it, add it to 'allowedHosts' or 'allowedOrigins' in 'eventBusConfig'.`,
       )
@@ -260,11 +287,16 @@ export class ServerEventBus {
 
   /**
    * Answers a request for server-sent events or to send an event.
+   * @param server - The server that got the request.
    * @param req - The incoming request. Its body is read if it sends an event.
    * @param res - Where the answer goes. An event stream keeps it open.
    * @returns `false` if the request is not for the event bus. It is left unanswered then.
    */
-  private handleRequest(req: http.IncomingMessage, res: http.ServerResponse) {
+  private handleRequest(
+    server: object,
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+  ) {
     const isSSE = req.url === '/__devtools/sse'
     const isSend =
       req.url === '/__devtools/send' &&
@@ -273,7 +305,7 @@ export class ServerEventBus {
       return false
     }
 
-    if (!this.isAllowed(req)) {
+    if (!this.isAllowed(server, req)) {
       res.writeHead(403).end()
       return true
     }
@@ -324,6 +356,7 @@ export class ServerEventBus {
 
   /**
    * Opens a WebSocket for an upgrade request, or refuses it.
+   * @param server - The server that got the request.
    * @param wss - The server that gets the connection.
    * @param req - The upgrade request.
    * @param socket - The connection of the request.
@@ -331,6 +364,7 @@ export class ServerEventBus {
    * @returns `false` if the request is not for the event bus. It is left unanswered then.
    */
   private handleUpgrade(
+    server: object,
     wss: WebSocketServer,
     req: http.IncomingMessage,
     socket: Duplex,
@@ -339,7 +373,7 @@ export class ServerEventBus {
     if (req.url !== '/__devtools/ws') {
       return false
     }
-    if (!this.isAllowed(req)) {
+    if (!this.isAllowed(server, req)) {
       refuseUpgrade(socket, 403)
       return true
     }
@@ -355,11 +389,12 @@ export class ServerEventBus {
       return this.#server
     }
     const server = http.createServer((req, res) => {
-      if (!this.handleRequest(req, res)) {
+      if (!this.handleRequest(server, req, res)) {
         res.statusCode = 404
         res.end()
       }
     })
+    this.applyAccess(server)
     globalThis.__TANSTACK_DEVTOOLS_SERVER__ = server
     this.#server = server
     return server
@@ -406,7 +441,8 @@ export class ServerEventBus {
    * Does nothing unless `NODE_ENV` is `development`. It also starts nothing if an earlier event bus
    * left a server of its own on `globalThis` or is attached to the same `httpServer`, so that hot
    * reloads do not start another. If a server on `globalThis` is still starting, this waits for it and
-   * starts another one only if it fails.
+   * starts another one only if it fails. A server that is reused checks requests with the `host`,
+   * `allowedHosts` and `allowedOrigins` of the bus that started last.
    * @returns The port in use, including that of a server started earlier, or the configured port if
    * no server is listening. The two differ if the configured port was taken, for example.
    * @throws {Error} If the server cannot listen for a reason other than a port in use, such as an unknown
@@ -420,6 +456,11 @@ export class ServerEventBus {
    * ```
    */
   start(): Promise<number> {
+    const existing = this.#server ?? this.#externalServer
+    if (existing && process.env.NODE_ENV === 'development') {
+      this.applyAccess(existing)
+    }
+
     const pending = this.#server
     const startup = pending && startups.get(pending)
     if (startup) {
@@ -469,7 +510,8 @@ export class ServerEventBus {
 
       // When an external server is provided (e.g. Vite's HTTPS server),
       // piggyback on it instead of creating a standalone server.
-      if (this.#externalServer) {
+      const externalServer = this.#externalServer
+      if (externalServer) {
         this.debugLog('Piggybacking on external HTTP server')
         const wss = this.createWebSocketServer()
         this.handleNewConnection(wss)
@@ -482,7 +524,7 @@ export class ServerEventBus {
           // Another listener of the server already answered, for example to
           // refuse the request. Answering again would throw and end the process.
           if (!res.headersSent) {
-            this.handleRequest(req, res)
+            this.handleRequest(externalServer, req, res)
           }
         }
 
@@ -491,14 +533,14 @@ export class ServerEventBus {
           req: http.IncomingMessage,
           socket: Duplex,
           head: Buffer,
-        ) => this.handleUpgrade(wss, req, socket, head)
+        ) => this.handleUpgrade(externalServer, wss, req, socket, head)
 
-        this.#externalServer.on('request', this.#externalRequestHandler)
-        this.#externalServer.on('upgrade', this.#externalUpgradeHandler)
-        this.#externalServer.on('close', this.#externalCloseHandler)
-        attachedServers.add(this.#externalServer)
+        externalServer.on('request', this.#externalRequestHandler)
+        externalServer.on('upgrade', this.#externalUpgradeHandler)
+        externalServer.on('close', this.#externalCloseHandler)
+        attachedServers.add(externalServer)
 
-        this.readPort(this.#externalServer)
+        this.readPort(externalServer)
         this.debugLog(`Attached to external server on port ${this.#port}`)
         this.announce()
         resolve(this.#port)
@@ -514,7 +556,7 @@ export class ServerEventBus {
 
       // Handle connection upgrade for WebSocket
       server.on('upgrade', (req, socket, head) => {
-        if (!this.handleUpgrade(wss, req, socket, head)) {
+        if (!this.handleUpgrade(server, wss, req, socket, head)) {
           refuseUpgrade(socket, 404)
         }
       })
