@@ -41,7 +41,10 @@ declare global {
 
   // The settings each server checks requests with, of the event bus that started last on it
   var __TANSTACK_DEVTOOLS_SERVER_ACCESS__:
-    | WeakMap<object, ServerAccess & { connections: Set<Connection> }>
+    | WeakMap<
+        object,
+        ServerAccess & { connections: Set<Connection>; startOrder: number }
+      >
     | undefined
 
   var __TANSTACK_EVENT_TARGET__: EventTarget | null
@@ -68,6 +71,9 @@ const deliveredEvents = new WeakSet<Event>()
 
 // How the start of each standalone server went, for the buses that take the server over
 const startups = new WeakMap<http.Server, Promise<number>>()
+
+// Counts the calls of `start`, to tell which bus started last when one has to try again
+let startCount = 0
 
 /**
  * A minimal server interface that both `http.Server` and `http2.Http2SecureServer` satisfy.
@@ -176,6 +182,7 @@ export class ServerEventBus {
   #host: string
   #debug: boolean
   #access: ServerAccess
+  #startOrder = 0
   #externalServer: HttpServerLike | null = null
   #externalRequestHandler:
     | ((req: http.IncomingMessage, res: http.ServerResponse) => void)
@@ -275,7 +282,11 @@ export class ServerEventBus {
     const access = (globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__ ??=
       new WeakMap())
     const connections = access.get(server)?.connections ?? new Set()
-    access.set(server, { ...this.#access, connections })
+    access.set(server, {
+      ...this.#access,
+      connections,
+      startOrder: this.#startOrder,
+    })
     for (const { req, close } of connections) {
       if (!this.isAllowed(server, req)) {
         close()
@@ -509,11 +520,19 @@ export class ServerEventBus {
    * ```
    */
   start(): Promise<number> {
+    this.#startOrder = ++startCount
     const existing = this.#server ?? this.#externalServer
     if (existing && process.env.NODE_ENV === 'development') {
       this.applyAccess(existing)
     }
+    return this.startServer()
+  }
 
+  /**
+   * Does the work of {@link start} once the settings of this bus apply to a server that is reused.
+   * @returns The port in use, as {@link start} does.
+   */
+  private startServer(): Promise<number> {
     const pending = this.#server
     const startup = pending && startups.get(pending)
     if (startup) {
@@ -527,7 +546,14 @@ export class ServerEventBus {
           // The server never came up, so take over a newer one or start one
           this.#server = globalThis.__TANSTACK_DEVTOOLS_SERVER__ ?? null
           this.#wssServer = globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ ?? null
-          return this.start()
+          const newer = this.#server
+          const access =
+            newer && globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__?.get(newer)
+          // The bus that started the newer server may have been started after this one
+          if (newer && (!access || access.startOrder < this.#startOrder)) {
+            this.applyAccess(newer)
+          }
+          return this.startServer()
         },
       )
     }

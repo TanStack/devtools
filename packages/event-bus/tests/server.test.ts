@@ -921,6 +921,39 @@ describe('ServerEventBus', () => {
       await expect(preflight(port)).resolves.toBe(204)
     })
 
+    it('should keep the settings of a newer bus when an earlier one retries', async () => {
+      const failure = new ServerEventBus(unavailable).start()
+      const newer = failure.catch(() => {
+        bus = new ServerEventBus({ port: 0 })
+        return bus.start()
+      })
+      const earlier = new ServerEventBus({
+        port: 0,
+        allowedOrigins: [origin],
+      }).start()
+
+      const port = await newer
+      await expect(earlier).resolves.toBe(port)
+      await expect(preflight(port)).resolves.toBe(403)
+    })
+
+    it('should use the settings of the last bus that retries', async () => {
+      const failure = new ServerEventBus(unavailable)
+        .start()
+        .catch(() => 'failed')
+      bus = new ServerEventBus({ port: 0 })
+      const first = bus.start()
+      const last = new ServerEventBus({
+        port: 0,
+        allowedOrigins: [origin],
+      }).start()
+
+      await expect(failure).resolves.toBe('failed')
+      const port = await last
+      await expect(first).resolves.toBe(port)
+      await expect(preflight(port)).resolves.toBe(204)
+    })
+
     it('should keep its settings when it starts again after stop()', async () => {
       bus = new ServerEventBus({ port: 0, allowedOrigins: [origin] })
       await bus.start()
