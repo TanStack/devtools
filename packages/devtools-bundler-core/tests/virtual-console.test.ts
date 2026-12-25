@@ -106,6 +106,17 @@ function dispatchServerEntries(
   )
 }
 
+// Only workerd has the `cloudflare:workers` module.
+function mockWaitUntil() {
+  const waitUntil = vi.fn<(promise: Promise<unknown>) => void>()
+  vi.stubGlobal('process', {
+    ...process,
+    getBuiltinModule: (id: string) =>
+      id === 'cloudflare:workers' ? { waitUntil } : undefined,
+  })
+  return waitUntil
+}
+
 describe('virtual-console', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -575,6 +586,105 @@ describe('virtual-console', () => {
       expect(body.entries[0].args[1]).toContain('SecurityError')
       expect(body.entries[0].args[2][0]).toBe('ok')
       expect(body.entries[0].args[2][1]).toContain('SecurityError')
+    } finally {
+      restore()
+    }
+  })
+
+  it('sends server logs in one batch after a delay', async () => {
+    vi.useFakeTimers()
+
+    const { fetchMock, restore } = setupServerErrorConsolePipe()
+
+    try {
+      console.error('first')
+      console.error('second')
+      await vi.advanceTimersByTimeAsync(49)
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(getFirstFetchBody(fetchMock).entries).toMatchObject([
+        { args: ['first'] },
+        { args: ['second'] },
+      ])
+    } finally {
+      restore()
+    }
+  })
+
+  it('keeps a Cloudflare Worker alive until a batch of logs is sent', async () => {
+    vi.useFakeTimers()
+
+    const waitUntil = mockWaitUntil()
+    const { fetchMock, restore } = setupServerErrorConsolePipe()
+
+    try {
+      let respond!: () => void
+      fetchMock.mockReturnValue(
+        new Promise((resolve) => {
+          respond = resolve
+        }),
+      )
+      const settled = vi.fn<() => void>()
+
+      console.error('first')
+      console.error('second')
+
+      // One promise covers the whole batch.
+      expect(waitUntil).toHaveBeenCalledTimes(1)
+      void waitUntil.mock.calls[0]![0].then(settled)
+
+      await vi.advanceTimersByTimeAsync(50)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(getFirstFetchBody(fetchMock).entries).toHaveLength(2)
+      expect(settled).not.toHaveBeenCalled()
+
+      respond()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(settled).toHaveBeenCalledTimes(1)
+    } finally {
+      restore()
+    }
+  })
+
+  it('settles every promise a Cloudflare Worker waits for when a full batch is sent early', async () => {
+    vi.useFakeTimers()
+
+    const waitUntil = mockWaitUntil()
+    const { fetchMock, restore } = setupServerErrorConsolePipe()
+
+    try {
+      for (let index = 0; index < 20; index++) {
+        console.error(index)
+      }
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(getFirstFetchBody(fetchMock).entries).toHaveLength(20)
+      // The timer of the batch, and the request that was sent before it ran.
+      expect(waitUntil).toHaveBeenCalledTimes(2)
+
+      await vi.advanceTimersByTimeAsync(50)
+      await Promise.all(waitUntil.mock.calls.map(([promise]) => promise))
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    } finally {
+      restore()
+    }
+  })
+
+  it('does not throw when a Cloudflare Worker logs outside of a request', async () => {
+    vi.useFakeTimers()
+
+    mockWaitUntil().mockImplementation(() => {
+      throw new Error('Disallowed operation called within global scope')
+    })
+    const { fetchMock, restore } = setupServerErrorConsolePipe()
+
+    try {
+      expect(() => console.error('outside')).not.toThrow()
+
+      await vi.advanceTimersByTimeAsync(50)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
     } finally {
       restore()
     }

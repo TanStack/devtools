@@ -14,7 +14,7 @@ import type { ConsoleLevel } from './types'
  * 3. Override global console with the wrapped methods
  * 4. Listen for server console logs via SSE
  *
- * SERVER (Nitro/Vinxi runtime):
+ * SERVER (Nitro/Vinxi/Cloudflare Workers runtime):
  * 1. Store original console methods
  * 2. Create batched wrappers that POST to Vite dev server
  * 3. Override global console - original logging still happens, just also pipes to Vite.
@@ -56,6 +56,27 @@ export function generateConsolePipeCode(
   var BATCH_WAIT = isServer ? 50 : 100;
   var BATCH_MAX_SIZE = isServer ? 20 : 50;
 
+  // Cloudflare Workers cancels timers and requests that are still pending when
+  // the response ends, unless they are passed to \`waitUntil\`. No other runtime
+  // has this module.
+  var waitUntil;
+  if (isServer) {
+    try {
+      waitUntil = process.getBuiltinModule('cloudflare:workers').waitUntil;
+    } catch (e) {
+      // Not a Cloudflare Worker, or one without \`nodejs_compat\`
+    }
+  }
+
+  function keepAlive(promise) {
+    if (!waitUntil) return;
+    try {
+      waitUntil(promise);
+    } catch (e) {
+      // Swallow errors: called outside of a request
+    }
+  }
+
   function flushBatch() {
     if (batchedEntries.length === 0) return;
     
@@ -69,7 +90,7 @@ export function generateConsolePipeCode(
       : '/__tsd/console-pipe';
     
     // Send to Vite server via fetch
-    fetch(endpoint, {
+    return fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ entries: entries }),
@@ -83,10 +104,17 @@ export function generateConsolePipeCode(
     
     if (batchedEntries.length >= BATCH_MAX_SIZE) {
       if (batchTimeout) {
-        clearTimeout(batchTimeout);
+        // A timer passed to \`waitUntil\` has to run, or its promise never settles.
+        if (!waitUntil) clearTimeout(batchTimeout);
         batchTimeout = null;
       }
-      flushBatch();
+      keepAlive(flushBatch());
+    } else if (!batchTimeout && waitUntil) {
+      keepAlive(new Promise(function(resolve) {
+        batchTimeout = setTimeout(function() {
+          resolve(flushBatch());
+        }, BATCH_WAIT);
+      }));
     } else if (!batchTimeout) {
       batchTimeout = setTimeout(flushBatch, BATCH_WAIT);
     }
