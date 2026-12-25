@@ -51,6 +51,8 @@ skills:
       - 'TanStack/devtools:docs/plugin-lifecycle.md'
       - 'TanStack/devtools:docs/plugin-configuration.md'
       - 'TanStack/devtools:packages/devtools/src/context/devtools-context.tsx'
+    references:
+      - 'references/panel-api.md'
 
   - name: 'Devtools production setup'
     slug: 'devtools-production'

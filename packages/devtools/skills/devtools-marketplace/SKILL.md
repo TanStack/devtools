@@ -5,9 +5,6 @@ description: >
   PluginMetadata registry format, plugin-registry.ts, pluginImport (importName, type),
   requires (packageName, minVersion), framework tagging, multi-framework submissions,
   featured plugins.
-type: lifecycle
-library: '@tanstack/devtools'
-library_version: '0.10.12'
 requires:
   - devtools-plugin-panel
 sources:
@@ -17,6 +14,10 @@ sources:
   - packages/devtools/src/tabs/marketplace/plugin-utils.ts
   - packages/devtools-vite/src/inject-plugin.ts
   - packages/devtools-client/src/index.ts
+metadata:
+  type: lifecycle
+  library: '@tanstack/devtools'
+  library_version: '0.10.12'
 ---
 
 # TanStack Devtools Marketplace
@@ -108,26 +109,28 @@ A function-based plugin exports a factory function that returns a plugin object.
 ```ts
 // In packages/devtools/src/tabs/plugin-registry.ts
 
-'@acme/react-analytics-devtools': {
-  packageName: '@acme/react-analytics-devtools',
-  title: 'Acme Analytics Devtools',
-  description: 'Inspect analytics events, funnels, and session data',
-  requires: {
-    packageName: '@acme/react-analytics',
-    minVersion: '2.0.0',
+const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
+  '@acme/react-analytics-devtools': {
+    packageName: '@acme/react-analytics-devtools',
+    title: 'Acme Analytics Devtools',
+    description: 'Inspect analytics events, funnels, and session data',
+    requires: {
+      packageName: '@acme/react-analytics',
+      minVersion: '2.0.0',
+    },
+    pluginImport: {
+      importName: 'AnalyticsDevtoolsPlugin',
+      type: 'function',
+    },
+    pluginId: 'acme-analytics',
+    docsUrl: 'https://acme.dev/analytics/devtools',
+    repoUrl: 'https://github.com/acme/analytics',
+    author: 'Acme Corp',
+    framework: 'react',
+    isNew: true,
+    tags: ['Analytics', 'Tracking'],
   },
-  pluginImport: {
-    importName: 'AnalyticsDevtoolsPlugin',
-    type: 'function',
-  },
-  pluginId: 'acme-analytics',
-  docsUrl: 'https://acme.dev/analytics/devtools',
-  repoUrl: 'https://github.com/acme/analytics',
-  author: 'Acme Corp',
-  framework: 'react',
-  isNew: true,
-  tags: ['Analytics', 'Tracking'],
-},
+}
 ```
 
 When a user clicks "Install" in the marketplace, the Vite plugin:
@@ -142,22 +145,24 @@ When a user clicks "Install" in the marketplace, the Vite plugin:
 A JSX-based plugin exports a React component. The auto-injector wraps it in `{ name, render: <Component /> }`:
 
 ```ts
-'@acme/react-state-devtools': {
-  packageName: '@acme/react-state-devtools',
-  title: 'Acme State Inspector',
-  description: 'Real-time state tree visualization',
-  requires: {
-    packageName: '@acme/react-state',
-    minVersion: '1.5.0',
+const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
+  '@acme/react-state-devtools': {
+    packageName: '@acme/react-state-devtools',
+    title: 'Acme State Inspector',
+    description: 'Real-time state tree visualization',
+    requires: {
+      packageName: '@acme/react-state',
+      minVersion: '1.5.0',
+    },
+    pluginImport: {
+      importName: 'AcmeStateDevtoolsPanel',
+      type: 'jsx',
+    },
+    author: 'Acme Corp',
+    framework: 'react',
+    tags: ['State Management'],
   },
-  pluginImport: {
-    importName: 'AcmeStateDevtoolsPanel',
-    type: 'jsx',
-  },
-  author: 'Acme Corp',
-  framework: 'react',
-  tags: ['State Management'],
-},
+}
 ```
 
 The injected code looks like:
@@ -176,42 +181,44 @@ import { AcmeStateDevtoolsPanel } from '@acme/react-state-devtools'
 When your devtools package supports multiple frameworks, add one entry per framework. Each entry is keyed by its own npm package name:
 
 ```ts
-'@acme/react-analytics-devtools': {
-  packageName: '@acme/react-analytics-devtools',
-  title: 'Acme Analytics Devtools',
-  description: 'Inspect analytics events, funnels, and session data',
-  requires: {
-    packageName: '@acme/react-analytics',
-    minVersion: '2.0.0',
+const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
+  '@acme/react-analytics-devtools': {
+    packageName: '@acme/react-analytics-devtools',
+    title: 'Acme Analytics Devtools',
+    description: 'Inspect analytics events, funnels, and session data',
+    requires: {
+      packageName: '@acme/react-analytics',
+      minVersion: '2.0.0',
+    },
+    pluginImport: {
+      importName: 'AnalyticsDevtoolsPlugin',
+      type: 'function',
+    },
+    pluginId: 'acme-analytics',
+    author: 'Acme Corp',
+    framework: 'react',
+    isNew: true,
+    tags: ['Analytics', 'Tracking'],
   },
-  pluginImport: {
-    importName: 'AnalyticsDevtoolsPlugin',
-    type: 'function',
+  '@acme/solid-analytics-devtools': {
+    packageName: '@acme/solid-analytics-devtools',
+    title: 'Acme Analytics Devtools',
+    description: 'Inspect analytics events, funnels, and session data',
+    requires: {
+      packageName: '@acme/solid-analytics',
+      minVersion: '2.0.0',
+    },
+    pluginImport: {
+      importName: 'AnalyticsDevtoolsPlugin',
+      type: 'function',
+    },
+    pluginId: 'acme-analytics',
+    author: 'Acme Corp',
+    framework: 'solid',
+    isNew: true,
+    tags: ['Analytics', 'Tracking'],
   },
-  pluginId: 'acme-analytics',
-  author: 'Acme Corp',
-  framework: 'react',
-  isNew: true,
-  tags: ['Analytics', 'Tracking'],
-},
-'@acme/solid-analytics-devtools': {
-  packageName: '@acme/solid-analytics-devtools',
-  title: 'Acme Analytics Devtools',
-  description: 'Inspect analytics events, funnels, and session data',
-  requires: {
-    packageName: '@acme/solid-analytics',
-    minVersion: '2.0.0',
-  },
-  pluginImport: {
-    importName: 'AnalyticsDevtoolsPlugin',
-    type: 'function',
-  },
-  pluginId: 'acme-analytics',
-  author: 'Acme Corp',
-  framework: 'solid',
-  isNew: true,
-  tags: ['Analytics', 'Tracking'],
-},
+}
 ```
 
 The marketplace auto-detects the user's framework from their `package.json` dependencies and shows only matching entries. Users can still browse other frameworks via the filter controls.
@@ -293,35 +300,39 @@ Without `pluginImport.importName` and `pluginImport.type`, the marketplace auto-
 Wrong -- no pluginImport:
 
 ```ts
-'@acme/react-analytics-devtools': {
-  packageName: '@acme/react-analytics-devtools',
-  title: 'Acme Analytics Devtools',
-  requires: {
-    packageName: '@acme/react-analytics',
-    minVersion: '2.0.0',
+const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
+  '@acme/react-analytics-devtools': {
+    packageName: '@acme/react-analytics-devtools',
+    title: 'Acme Analytics Devtools',
+    requires: {
+      packageName: '@acme/react-analytics',
+      minVersion: '2.0.0',
+    },
+    author: 'Acme Corp',
+    framework: 'react',
   },
-  author: 'Acme Corp',
-  framework: 'react',
-},
+}
 ```
 
 Correct -- pluginImport provided:
 
 ```ts
-'@acme/react-analytics-devtools': {
-  packageName: '@acme/react-analytics-devtools',
-  title: 'Acme Analytics Devtools',
-  requires: {
-    packageName: '@acme/react-analytics',
-    minVersion: '2.0.0',
+const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
+  '@acme/react-analytics-devtools': {
+    packageName: '@acme/react-analytics-devtools',
+    title: 'Acme Analytics Devtools',
+    requires: {
+      packageName: '@acme/react-analytics',
+      minVersion: '2.0.0',
+    },
+    pluginImport: {
+      importName: 'AnalyticsDevtoolsPlugin',
+      type: 'function',
+    },
+    author: 'Acme Corp',
+    framework: 'react',
   },
-  pluginImport: {
-    importName: 'AnalyticsDevtoolsPlugin',
-    type: 'function',
-  },
-  author: 'Acme Corp',
-  framework: 'react',
-},
+}
 ```
 
 The `importName` must be the exact named export from your package. The `type` must match how the export is consumed:
@@ -336,9 +347,12 @@ When `requires` is present but `minVersion` is omitted or set too low, users run
 Wrong -- missing minVersion:
 
 ```ts
-requires: {
-  packageName: '@acme/react-analytics',
-},
+const entry = {
+  // ...other registry entry fields
+  requires: {
+    packageName: '@acme/react-analytics',
+  },
+}
 ```
 
 This does not type-check -- `minVersion` is a required field inside `requires`. But setting it to `'0.0.0'` or an arbitrarily low version has the same practical effect: the marketplace shows the plugin as installable even when the user's version lacks the APIs your devtools plugin depends on.
@@ -346,20 +360,26 @@ This does not type-check -- `minVersion` is a required field inside `requires`. 
 Correct -- specify the actual minimum version your plugin is tested against:
 
 ```ts
-requires: {
-  packageName: '@acme/react-analytics',
-  minVersion: '2.0.0',
-},
+const entry = {
+  // ...other registry entry fields
+  requires: {
+    packageName: '@acme/react-analytics',
+    minVersion: '2.0.0',
+  },
+}
 ```
 
 If there is a known breaking change in a later version, also set `maxVersion`:
 
 ```ts
-requires: {
-  packageName: '@acme/react-analytics',
-  minVersion: '2.0.0',
-  maxVersion: '3.0.0',
-},
+const entry = {
+  // ...other registry entry fields
+  requires: {
+    packageName: '@acme/react-analytics',
+    minVersion: '2.0.0',
+    maxVersion: '3.0.0',
+  },
+}
 ```
 
 The marketplace uses semver comparison (`packages/devtools/src/tabs/semver-utils.ts`) to determine if the user's installed version satisfies the range. When it does not, the card shows a "Bump Version" action instead of "Install".
@@ -373,13 +393,19 @@ The framework is required by the TypeScript interface, so omitting it is a compi
 Wrong:
 
 ```ts
-framework: 'other', // but the plugin only works with React
+const entry = {
+  // ...other registry entry fields
+  framework: 'other', // but the plugin only works with React
+}
 ```
 
 Correct:
 
 ```ts
-framework: 'react',
+const entry = {
+  // ...other registry entry fields
+  framework: 'react',
+}
 ```
 
 Use `'other'` only for truly framework-agnostic plugins that work in any environment.
