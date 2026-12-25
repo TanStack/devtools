@@ -197,6 +197,20 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           }
           next()
         })
+        // An event bus attached to Vite's server answers its requests from its own
+        // `request` listener, which runs after this one. Wait for it, so that the
+        // rest of Vite's middlewares do not answer the same request.
+        server.middlewares.use((req, res, next) => {
+          if (!req.url?.startsWith('/__devtools/')) {
+            next()
+            return
+          }
+          process.nextTick(() => {
+            if (!res.headersSent) {
+              next()
+            }
+          })
+        })
         if (server.config.server.port) {
           port = server.config.server.port
         }
