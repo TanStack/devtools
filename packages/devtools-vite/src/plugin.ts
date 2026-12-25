@@ -13,6 +13,7 @@ import {
   injectPluginIntoFile,
   injectRuntimeBridge,
   installPackage,
+  mergeAllowedHosts,
   normalizePath,
   readPackageJson,
   removeDevtools,
@@ -191,11 +192,29 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           devtoolsProtocol = isHttps && busHttpServer ? 'https' : 'http'
           devtoolsHost = serverHost
 
+          const { allowedHosts = [], cors } = server.config.server
+          const corsOrigin = typeof cors === 'object' ? cors.origin : undefined
+
           const bus = new ServerEventBus({
             ...args?.eventBusConfig,
             port: preferredPort,
             host: serverHost,
             httpServer: busHttpServer,
+            allowedHosts: mergeAllowedHosts(
+              args?.eventBusConfig?.allowedHosts,
+              allowedHosts,
+            ),
+            // Only origins that are listed. `cors: true` lets every website read
+            // modules, which must not let it install packages over the event bus.
+            allowedOrigins: [
+              ...(args?.eventBusConfig?.allowedOrigins ?? []),
+              ...[corsOrigin]
+                .flat()
+                .filter(
+                  (origin) =>
+                    typeof origin === 'string' || origin instanceof RegExp,
+                ),
+            ],
           })
           const countUpgradeListeners = () =>
             busHttpServer instanceof EventEmitter

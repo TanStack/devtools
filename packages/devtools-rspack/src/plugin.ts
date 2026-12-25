@@ -11,6 +11,7 @@ import {
   handleOpenSource,
   injectPluginIntoFile,
   installPackage,
+  mergeAllowedHosts,
   readPackageJson,
   setDevServerOrigin,
   setDevtoolsConnection,
@@ -244,10 +245,18 @@ export class TanStackDevtoolsRspackPlugin {
       // refine it to the actual bound port and surface any start failure.
       if (serverBusEnabled && !busStarted) {
         busStarted = true
+        const { allowedHosts, host: devServerHost } =
+          server?.options ?? compiler.options.devServer ?? {}
         const bus = new ServerEventBus({
           ...args.eventBusConfig,
           port: preferredPort,
           host: busHost,
+          allowedHosts: mergeAllowedHosts(
+            args.eventBusConfig?.allowedHosts,
+            // 'auto', the default, only allows what the event bus allows anyway
+            allowedHosts === 'all' || (allowedHosts !== 'auto' && allowedHosts),
+            devServerHost,
+          ),
         })
         // start() handles EADDRINUSE and returns the actual bound port.
         const started = bus

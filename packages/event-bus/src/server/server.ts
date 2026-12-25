@@ -1,7 +1,9 @@
 import http from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
 import { parseWithBigInt, stringifyWithBigInt } from '../utils/json'
+import { checkAccess } from './access-policy'
 import type { Duplex } from 'node:stream'
+import type { AccessPolicy } from './access-policy'
 
 // Shared types
 
@@ -98,6 +100,22 @@ export interface ServerEventBusConfig {
    * Useful for piggybacking on Vite's HTTPS-enabled server.
    */
   httpServer?: HttpServerLike | undefined
+  /**
+   * The host names that may use the event bus in addition to localhost, IP addresses of this machine
+   * and `host`. None by default. Applies to the `Host` and `Origin` headers of a request. A name that
+   * starts with `.` also allows its subdomains. `true` allows every `Host`, which lets any website
+   * read events through DNS rebinding, but it does not allow more origins.
+   * The bundler plugins add the `allowedHosts` of the dev server.
+   */
+  allowedHosts?: Array<string> | true | undefined
+  /**
+   * The origins of other pages that may use the event bus, such as `https://my-app.test`. None by
+   * default. Pages on an allowed host need no entry. An allowed page can install packages and change
+   * source files through the bundler plugins, so only add origins you trust. Requests without an
+   * `Origin` header, such as those of Node.js clients, are not affected.
+   * The Vite plugin adds the origins listed in `server.cors.origin`.
+   */
+  allowedOrigins?: Array<string | RegExp> | undefined
 }
 
 /**
@@ -122,6 +140,8 @@ export class ServerEventBus {
   #port: number
   #host: string
   #debug: boolean
+  #accessPolicy: AccessPolicy
+  #refusals = new Set<string>()
   #externalServer: HttpServerLike | null = null
   #externalRequestHandler:
     | ((req: http.IncomingMessage, res: http.ServerResponse) => void)
@@ -150,9 +170,12 @@ export class ServerEventBus {
     host = 'localhost',
     debug = false,
     httpServer,
+    allowedHosts = [],
+    allowedOrigins = [],
   }: ServerEventBusConfig = {}) {
     this.#port = port
     this.#host = host
+    this.#accessPolicy = { host, allowedHosts, allowedOrigins }
     this.#eventTarget =
       globalThis.__TANSTACK_EVENT_TARGET__ ?? new EventTarget()
     // we want to set the global event target only once so that we can emit/listen to events on the server
@@ -205,41 +228,123 @@ export class ServerEventBus {
     this.#eventTarget.dispatchEvent(new CustomEvent('tanstack-connect-success'))
   }
 
+  /**
+   * Checks a request against the access policy, and warns once about each refused host or origin.
+   * @param req - The request, also one for an upgrade to a WebSocket.
+   * @returns Whether to handle the request.
+   */
+  private isAllowed(req: http.IncomingMessage) {
+    const refused = checkAccess(req, this.#accessPolicy)
+    if (refused !== null && !this.#refusals.has(refused)) {
+      this.#refusals.add(refused)
+      console.warn(
+        `[@tanstack/devtools-event-bus] Refused a request with ${JSON.stringify(refused)}. If you trust it, add it to 'allowedHosts' or 'allowedOrigins' in 'eventBusConfig'.`,
+      )
+    }
+    return refused === null
+  }
+
+  /**
+   * Answers a request for server-sent events or to send an event.
+   * @param req - The incoming request. Its body is read if it sends an event.
+   * @param res - Where the answer goes. An event stream keeps it open.
+   * @returns `false` if the request is not for the event bus. It is left unanswered then.
+   */
+  private handleRequest(req: http.IncomingMessage, res: http.ServerResponse) {
+    const isSSE = req.url === '/__devtools/sse'
+    const isSend =
+      req.url === '/__devtools/send' &&
+      (req.method === 'POST' || req.method === 'OPTIONS')
+    if (!isSSE && !isSend) {
+      return false
+    }
+
+    if (!this.isAllowed(req)) {
+      res.writeHead(403).end()
+      return true
+    }
+
+    const corsHeaders: http.OutgoingHttpHeaders = { Vary: 'Origin' }
+    if (req.headers.origin) {
+      corsHeaders['Access-Control-Allow-Origin'] = req.headers.origin
+    }
+
+    if (isSSE) {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        ...corsHeaders,
+      })
+      res.write('\n')
+      this.debugLog('New SSE client connected')
+      this.#sseClients.add(res)
+      req.on('close', () => this.#sseClients.delete(res))
+      return true
+    }
+
+    // Browsers ask before they send JSON to another origin, and the port makes it another one
+    if (req.method === 'OPTIONS') {
+      res
+        .writeHead(204, {
+          ...corsHeaders,
+          'Access-Control-Allow-Methods': 'POST',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        })
+        .end()
+      return true
+    }
+
+    let body = ''
+    req.on('data', (chunk) => (body += chunk))
+    req.on('end', () => {
+      try {
+        const msg = parseWithBigInt(body)
+        this.debugLog('Received event from client', msg)
+        this.emitToServer(msg)
+      } catch {}
+    })
+    res.writeHead(200, corsHeaders).end()
+    return true
+  }
+
+  /**
+   * Opens a WebSocket for an upgrade request. Requests for other paths are left alone.
+   * @param wss - The server that gets the connection.
+   * @param req - The upgrade request.
+   * @param socket - The connection of the request.
+   * @param head - The first bytes sent after the request.
+   */
+  private handleUpgrade(
+    wss: WebSocketServer,
+    req: http.IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+  ) {
+    if (req.url !== '/__devtools/ws') {
+      return
+    }
+    if (!this.isAllowed(req)) {
+      socket.end(
+        'HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n',
+      )
+      return
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      this.debugLog('WebSocket connection established')
+      wss.emit('connection', ws, req)
+    })
+  }
+
   private createSSEServer() {
     if (this.#server) {
       return this.#server
     }
     const server = http.createServer((req, res) => {
-      if (req.url === '/__devtools/sse') {
-        res.writeHead(200, {
-          'Content-Type': 'text/event-stream',
-          'Cache-Control': 'no-cache',
-          Connection: 'keep-alive',
-          'Access-Control-Allow-Origin': '*',
-        })
-        res.write('\n')
-        this.debugLog('New SSE client connected')
-        this.#sseClients.add(res)
-        req.on('close', () => this.#sseClients.delete(res))
-        return
+      if (!this.handleRequest(req, res)) {
+        res.statusCode = 404
+        res.end()
       }
-
-      if (req.url === '/__devtools/send' && req.method === 'POST') {
-        let body = ''
-        req.on('data', (chunk) => (body += chunk))
-        req.on('end', () => {
-          try {
-            const msg = parseWithBigInt(body)
-            this.debugLog('Received event from client', msg)
-            this.emitToServer(msg)
-          } catch {}
-        })
-        res.writeHead(200).end()
-        return
-      }
-
-      res.statusCode = 404
-      res.end()
     })
     globalThis.__TANSTACK_DEVTOOLS_SERVER__ = server
     this.#server = server
@@ -362,39 +467,8 @@ export class ServerEventBus {
         ) => {
           // Another listener of the server already answered, for example to
           // refuse the request. Answering again would throw and end the process.
-          if (res.headersSent) {
-            return
-          }
-
-          if (req.url === '/__devtools/sse') {
-            res.writeHead(200, {
-              'Content-Type': 'text/event-stream',
-              'Cache-Control': 'no-cache',
-              Connection: 'keep-alive',
-              'Access-Control-Allow-Origin': '*',
-            })
-            res.write('\n')
-            this.debugLog('New SSE client connected (external server)')
-            this.#sseClients.add(res)
-            req.on('close', () => this.#sseClients.delete(res))
-            return
-          }
-
-          if (req.url === '/__devtools/send' && req.method === 'POST') {
-            let body = ''
-            req.on('data', (chunk) => (body += chunk))
-            req.on('end', () => {
-              try {
-                const msg = parseWithBigInt(body)
-                this.debugLog(
-                  'Received event from client (external server)',
-                  msg,
-                )
-                this.emitToServer(msg)
-              } catch {}
-            })
-            res.writeHead(200).end()
-            return
+          if (!res.headersSent) {
+            this.handleRequest(req, res)
           }
         }
 
@@ -403,16 +477,7 @@ export class ServerEventBus {
           req: http.IncomingMessage,
           socket: Duplex,
           head: Buffer,
-        ) => {
-          if (req.url === '/__devtools/ws') {
-            wss.handleUpgrade(req, socket, head, (ws) => {
-              this.debugLog(
-                'WebSocket connection established (external server)',
-              )
-              wss.emit('connection', ws, req)
-            })
-          }
-        }
+        ) => this.handleUpgrade(wss, req, socket, head)
 
         this.#externalServer.on('request', this.#externalRequestHandler)
         this.#externalServer.on('upgrade', this.#externalUpgradeHandler)
@@ -434,14 +499,9 @@ export class ServerEventBus {
       this.handleNewConnection(wss)
 
       // Handle connection upgrade for WebSocket
-      server.on('upgrade', (req, socket, head) => {
-        if (req.url === '/__devtools/ws') {
-          wss.handleUpgrade(req, socket, head, (ws) => {
-            this.debugLog('WebSocket connection established')
-            wss.emit('connection', ws, req)
-          })
-        }
-      })
+      server.on('upgrade', (req, socket, head) =>
+        this.handleUpgrade(wss, req, socket, head),
+      )
 
       // Leaves no global server behind, as later buses would take it for a running one
       const clearGlobals = () => {

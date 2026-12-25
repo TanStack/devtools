@@ -536,6 +536,142 @@ describe('ServerEventBus', () => {
     })
   })
 
+  describe.each(['standalone', 'external'])('access policy - %s', (mode) => {
+    const allowed = 'http://localhost:5173'
+    const refused = 'https://other.example'
+    const event = JSON.stringify({ type: 'test-event', payload: 1 })
+    let externalServer: http.Server | undefined
+    let port: number
+    let listener: ReturnType<typeof vi.fn<(event: Event) => void>>
+    let warn: ReturnType<typeof vi.spyOn>
+
+    const request = (
+      path: string,
+      method: string,
+      headers: http.OutgoingHttpHeaders,
+      body?: string,
+    ) =>
+      new Promise<http.IncomingMessage>((resolve, reject) => {
+        http
+          .request(
+            { host: 'localhost', port, path, method, headers },
+            (res) => {
+              resolve(res)
+              res.destroy()
+            },
+          )
+          .on('error', reject)
+          .end(body)
+      })
+
+    // Resolves with the status of the refusal, or after the event was sent
+    const sendOverWebSocket = (origin?: string) =>
+      new Promise<number | 'sent'>((resolve) => {
+        const ws = new WebSocket(`ws://localhost:${port}/__devtools/ws`, {
+          origin,
+        })
+        ws.on('unexpected-response', (_, res) => resolve(res.statusCode!))
+        ws.on('open', () => {
+          ws.send(event)
+          ws.close()
+        })
+        ws.on('close', () => resolve('sent'))
+        ws.on('error', () => {})
+      })
+
+    beforeEach(async () => {
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      externalServer = undefined
+      if (mode === 'external') {
+        externalServer = http.createServer()
+        await new Promise<void>((resolve) => {
+          externalServer!.listen(0, 'localhost', resolve)
+        })
+      }
+      bus = new ServerEventBus({ port: 0, httpServer: externalServer })
+      port = await bus.start()
+      listener = vi.fn<(event: Event) => void>()
+      globalThis.__TANSTACK_EVENT_TARGET__!.addEventListener(
+        'test-event',
+        listener,
+      )
+    })
+
+    afterEach(() => {
+      externalServer?.close()
+      warn.mockRestore()
+    })
+
+    it('should accept events over a WebSocket only from allowed origins', async () => {
+      await expect(sendOverWebSocket(refused)).resolves.toBe(403)
+      expect(listener).not.toHaveBeenCalled()
+
+      await expect(sendOverWebSocket(allowed)).resolves.toBe('sent')
+      await expect(sendOverWebSocket()).resolves.toBe('sent')
+      expect(listener).toHaveBeenCalledTimes(2)
+    })
+
+    it('should stream events only to allowed origins', async () => {
+      const path = '/__devtools/sse'
+      expect((await request(path, 'GET', { origin: refused })).statusCode).toBe(
+        403,
+      )
+
+      const response = await request(path, 'GET', { origin: allowed })
+      expect(response.statusCode).toBe(200)
+      expect(response.headers['access-control-allow-origin']).toBe(allowed)
+      expect(response.headers.vary).toBe('Origin')
+
+      const withoutOrigin = await request(path, 'GET', {})
+      expect(withoutOrigin.statusCode).toBe(200)
+      expect(withoutOrigin.headers).not.toHaveProperty(
+        'access-control-allow-origin',
+      )
+    })
+
+    it('should accept posted events only from allowed origins', async () => {
+      const path = '/__devtools/send'
+      // Browsers send `text/plain` to another origin without asking first
+      const headers = { origin: refused, 'content-type': 'text/plain' }
+      expect((await request(path, 'POST', headers, event)).statusCode).toBe(403)
+      expect(listener).not.toHaveBeenCalled()
+
+      const response = await request(path, 'POST', { origin: allowed }, event)
+      expect(response.statusCode).toBe(200)
+      expect(response.headers['access-control-allow-origin']).toBe(allowed)
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+    })
+
+    it('should answer the preflight request only for allowed origins', async () => {
+      const path = '/__devtools/send'
+      const response = await request(path, 'OPTIONS', { origin: allowed })
+      expect(response.statusCode).toBe(204)
+      expect(response.headers).toMatchObject({
+        'access-control-allow-origin': allowed,
+        'access-control-allow-methods': 'POST',
+        'access-control-allow-headers': 'Content-Type',
+      })
+
+      const other = await request(path, 'OPTIONS', { origin: refused })
+      expect(other.statusCode).toBe(403)
+      expect(other.headers).not.toHaveProperty('access-control-allow-origin')
+    })
+
+    it('should refuse a domain that points to this machine', async () => {
+      const response = await request('/__devtools/sse', 'GET', {
+        host: `other.example:${port}`,
+      })
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('should warn once about a refused origin', async () => {
+      await sendOverWebSocket(refused)
+      await sendOverWebSocket(refused)
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(refused))
+    })
+  })
+
   describe('stop()', () => {
     it('should close standalone server on stop', async () => {
       bus = new ServerEventBus({ port: 0 })
