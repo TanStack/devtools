@@ -795,6 +795,16 @@ describe('ServerEventBus', () => {
       expect(listener).not.toHaveBeenCalled()
     })
 
+    it('should stop warning after many refused origins', async () => {
+      for (let i = 0; i < 120; i++) {
+        const { statusCode } = await request('/__devtools/send', 'OPTIONS', {
+          origin: `https://${i}.example`,
+        })
+        expect(statusCode).toBe(403)
+      }
+      expect(warn).toHaveBeenCalledTimes(100)
+    })
+
     it('should not use the settings of a bus before it starts', async () => {
       new ServerEventBus({
         port: 0,

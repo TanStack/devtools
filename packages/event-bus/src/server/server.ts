@@ -59,6 +59,9 @@ interface Connection {
   close: () => void
 }
 
+// A client can send any number of different names, so only this many are remembered and warned about
+const MAX_REFUSALS = 100
+
 // Several event buses can share the event target, for example while Vite restarts, but the listeners
 // on it must receive each event only once.
 const deliveredEvents = new WeakSet<Event>()
@@ -301,7 +304,8 @@ export class ServerEventBus {
   }
 
   /**
-   * Checks a request against the access policy, and warns once about each refused host or origin.
+   * Checks a request against the access policy, and warns once about each refused host or origin, up
+   * to a limit.
    * @param server - The server that got the request.
    * @param req - The request, also one for an upgrade to a WebSocket.
    * @returns Whether to handle the request.
@@ -311,7 +315,11 @@ export class ServerEventBus {
       globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__?.get(server) ??
       this.#access
     const refused = checkAccess(req, policy)
-    if (refused !== null && !refusals.has(refused)) {
+    if (
+      refused !== null &&
+      refusals.size < MAX_REFUSALS &&
+      !refusals.has(refused)
+    ) {
       refusals.add(refused)
       console.warn(
         `[@tanstack/devtools-event-bus] Refused a request with ${JSON.stringify(refused)}. If you trust it, add it to 'allowedHosts' or 'allowedOrigins' in 'eventBusConfig'.`,
