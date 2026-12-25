@@ -219,12 +219,12 @@ export interface A11yAuditOptions {
   ruleSet?: RuleSetPreset
   /**
    * The IDs of the only axe-core rules to run. If not empty, they replace `ruleSet`, and
-   * `disabledRules` does not turn any of them off.
+   * `disabledRules` does not turn any of them off. The IDs of custom rules are ignored, because
+   * those run unless they are turned off. An ID that no rule has makes the audit fail.
    */
   enabledRules?: Array<string>
   /**
-   * The IDs of the axe-core rules to skip. An ID that axe-core does not know, such as the one of a
-   * custom rule, makes the audit fail. Use `customRules` to skip those.
+   * The IDs of the axe-core and custom rules to skip. An ID that no rule has is ignored.
    */
   disabledRules?: Array<string>
   /**
@@ -269,8 +269,8 @@ export interface A11yPluginOptions {
   persistSettings?: boolean
 
   /**
-   * The IDs of the axe-core rules to skip in audits. Their issues in the current result are hidden
-   * too. The ID of a custom rule makes the next audit fail. None by default.
+   * The IDs of the axe-core and custom rules to skip in audits. Their issues in the current result
+   * are hidden too. An ID that no rule has is ignored. None by default.
    */
   disabledRules?: Array<string>
 }

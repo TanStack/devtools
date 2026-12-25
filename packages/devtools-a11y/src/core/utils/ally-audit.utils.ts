@@ -230,22 +230,30 @@ export async function runAudit(
       ...RULE_SET_CONFIGS[ruleSet],
     }
 
+    // axe-core throws on rule IDs it does not know, such as those of the custom rules
+    const customRuleIds = new Set(getCustomRulesInternal().map(({ id }) => id))
+    const enabledAxeRules = enabledRules?.filter((id) => !customRuleIds.has(id))
+
     // Handle specific rule configurations
-    if (enabledRules && enabledRules.length > 0) {
+    if (enabledAxeRules && enabledAxeRules.length > 0) {
       axeOptions.runOnly = {
         type: 'rule',
-        values: enabledRules,
+        values: enabledAxeRules,
       }
     }
 
+    // axe-core also throws on an empty `runOnly`, so if only custom rules are enabled, every
+    // axe-core rule is disabled instead
+    const onlyCustomRules = !!enabledRules?.length && !enabledAxeRules?.length
+
     // Build rules configuration for disabled rules
-    if (disabledRules && disabledRules.length > 0) {
-      const rules: RuleObject = {}
-      for (const ruleId of disabledRules) {
+    const rules: RuleObject = {}
+    for (const { ruleId } of axe.getRules()) {
+      if (onlyCustomRules || disabledRules?.includes(ruleId)) {
         rules[ruleId] = { enabled: false }
       }
-      axeOptions.rules = rules
     }
+    axeOptions.rules = rules
 
     // Determine the context to audit
     let auditContext: axe.ElementContext = context
