@@ -44,6 +44,7 @@ describe('package info sent to a mounted client', () => {
       options: { mode: 'development' },
       modifiedFiles: undefined as Set<string> | undefined,
       hooks: {
+        beforeCompile: { tapPromise: () => {} },
         watchRun: {
           tapPromise: (_name: string, fn: typeof watchRun) => (watchRun = fn),
         },
