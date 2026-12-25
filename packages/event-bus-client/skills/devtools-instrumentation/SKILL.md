@@ -147,6 +147,11 @@ class Query {
   fetcher: () => Promise<unknown>
   #state: QueryState = 'idle'
 
+  constructor(key: string, fetcher: () => Promise<unknown>) {
+    this.key = key
+    this.fetcher = fetcher
+  }
+
   private transition(
     to: QueryState,
     extra?: Partial<QueryEvents['query-lifecycle']>,
@@ -192,6 +197,16 @@ class Store {
   #version = 0
   #sessionId: string
   #state: Record<string, unknown>
+
+  constructor(
+    name: string,
+    sessionId: string,
+    initialState: Record<string, unknown>,
+  ) {
+    this.#name = name
+    this.#sessionId = sessionId
+    this.#state = initialState
+  }
 
   private basePayload() {
     return {
