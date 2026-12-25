@@ -189,7 +189,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
       }
     }
 
-    this.debugLog('Using new EventTarget as fallback')
+    this.debugLog('Using fallback EventTarget')
     return eventTarget
   }
 
