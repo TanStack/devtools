@@ -196,6 +196,60 @@ describe('ServerEventBus', () => {
       expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__?.listening).toBe(true)
     })
 
+    it('should reject if it is stopped before it listens', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const started = bus.start()
+      bus.stop()
+
+      await expect(started).rejects.toThrow('stopped before')
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBeNull()
+      expect(globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__).toBeNull()
+    })
+
+    it('should start its own server if the bus it waits for is stopped', async () => {
+      const stopped = new ServerEventBus({ port: 0 })
+      const first = stopped.start()
+      bus = new ServerEventBus({ port: 0 })
+      const second = bus.start()
+      stopped.stop()
+
+      await expect(Promise.allSettled([first, second])).resolves.toMatchObject([
+        { status: 'rejected' },
+        { status: 'fulfilled' },
+      ])
+      expect(bus.port).toBeGreaterThan(0)
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__?.listening).toBe(true)
+    })
+
+    it('should not start again after it is stopped while waiting', async () => {
+      const first = new ServerEventBus({ port: 0 })
+      const started = first.start()
+      bus = new ServerEventBus({ port: 0 })
+      const waiting = bus.start()
+      // Both buses use the same server, so this stops it for the first one too
+      bus.stop()
+
+      await expect(
+        Promise.allSettled([started, waiting]),
+      ).resolves.toMatchObject([{ status: 'rejected' }, { status: 'rejected' }])
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBeNull()
+    })
+
+    it('should start again right after it is stopped before it listens', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const stopped = bus.start()
+      bus.stop()
+      const started = bus.start()
+
+      await expect(
+        Promise.allSettled([stopped, started]),
+      ).resolves.toMatchObject([
+        { status: 'rejected' },
+        { status: 'fulfilled' },
+      ])
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__?.listening).toBe(true)
+    })
+
     it('should share the server of a bus that is still starting', async () => {
       const first = new ServerEventBus({ port: 0 })
       const started = first.start()
