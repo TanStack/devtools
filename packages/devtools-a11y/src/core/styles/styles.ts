@@ -207,6 +207,30 @@ function createA11yPanelStyles(themeName: 'light' | 'dark') {
       color: ${color.status.success.text};
       margin: ${space[2]} 0 0;
     `,
+    errorState: css`
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      text-align: center;
+      background: ${color.status.error.subtleFill};
+      border-radius: ${radius.group};
+    `,
+    errorTitle: css`
+      font-family: ${font.display};
+      font-size: ${type.headingPane.size};
+      line-height: ${type.headingPane.lineHeight};
+      color: ${color.status.error.text};
+      font-weight: 700;
+      margin: 0;
+    `,
+    errorSub: css`
+      font-size: ${type.bodyXs.size};
+      color: ${color.status.error.text};
+      margin: ${space[2]} 0 0;
+      overflow-wrap: anywhere;
+    `,
     summaryGrid: css`
       display: grid;
       grid-template-columns: repeat(4, 1fr);

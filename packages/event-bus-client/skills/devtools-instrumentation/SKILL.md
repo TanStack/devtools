@@ -1,9 +1,6 @@
 ---
 name: devtools-instrumentation
 description: Analyze library codebase for critical architecture and debugging points, add strategic event emissions. Identify middleware boundaries, state transitions, lifecycle hooks. Consolidate events (1 not 15), debounce high-frequency updates, DRY shared payload fields, guard emit() for production. Transparent server/client event bridging.
-type: core
-library: '@tanstack/devtools-event-client'
-library_version: '0.10.12'
 requires: devtools-event-client
 sources:
   - packages/event-bus-client/src/plugin.ts
@@ -12,6 +9,10 @@ sources:
   - packages/devtools-client/src/index.ts
   - docs/building-custom-plugins.md
   - docs/bidirectional-communication.md
+metadata:
+  type: core
+  library: '@tanstack/devtools-event-client'
+  library_version: '0.10.12'
 ---
 
 # devtools-instrumentation
@@ -142,7 +143,14 @@ export const queryDevtools = new QueryDevtoolsClient()
 
 ```ts
 class Query {
+  key: string
+  fetcher: () => Promise<unknown>
   #state: QueryState = 'idle'
+
+  constructor(key: string, fetcher: () => Promise<unknown>) {
+    this.key = key
+    this.fetcher = fetcher
+  }
 
   private transition(
     to: QueryState,
@@ -185,6 +193,21 @@ When multiple events share fields, build a shared base and spread it.
 
 ```ts
 class Store {
+  #name: string
+  #version = 0
+  #sessionId: string
+  #state: Record<string, unknown>
+
+  constructor(
+    name: string,
+    sessionId: string,
+    initialState: Record<string, unknown>,
+  ) {
+    this.#name = name
+    this.#sessionId = sessionId
+    this.#state = initialState
+  }
+
   private basePayload() {
     return {
       storeName: this.#name,
@@ -369,7 +392,7 @@ Wrong -- instrumented inside a helper:
 ```ts
 function parseQueryString(url: string) {
   const params = new URLSearchParams(url)
-  devtools.emit('query-parsed', { params: Object.fromEntries(params) })
+  devtools.emit('query-parsed', { params: params.toString() })
   return params
 }
 ```
@@ -382,7 +405,7 @@ function handleRequest(req: Request) {
   const result = processRequest(params)
   devtools.emit('request-processed', {
     path: req.url,
-    params: Object.fromEntries(params),
+    params: params.toString(),
     result: result.summary,
     duration: performance.now() - start,
   })
@@ -397,16 +420,16 @@ Wrong:
 
 ```ts
 devtools.emit('action-a', {
-  storeName: this.name,
-  version: this.version,
-  sessionId: this.sessionId,
+  storeName: store.name,
+  version: store.version,
+  sessionId: store.sessionId,
   timestamp: Date.now(),
   data,
 })
 devtools.emit('action-b', {
-  storeName: this.name,
-  version: this.version,
-  sessionId: this.sessionId,
+  storeName: store.name,
+  version: store.version,
+  sessionId: store.sessionId,
   timestamp: Date.now(),
   other,
 })
@@ -415,7 +438,7 @@ devtools.emit('action-b', {
 Correct:
 
 ```ts
-const base = this.basePayload()
+const base = store.basePayload()
 devtools.emit('action-a', { ...base, data })
 devtools.emit('action-b', { ...base, other })
 ```

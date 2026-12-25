@@ -25,7 +25,7 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a React component and plugin metadat
 ### Signature
 
 ```ts
-function createReactPlugin(options: {
+declare function createReactPlugin(options: {
   name: string
   id?: string
   defaultOpen?: boolean
@@ -131,7 +131,7 @@ Wraps a class-based devtools core (with `mount` and `unmount` methods) in a Reac
 ### Signature
 
 ```ts
-function createReactPanel<
+declare function createReactPanel<
   TComponentProps extends DevtoolsPanelProps | undefined,
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, theme: 'light' | 'dark') => void

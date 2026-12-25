@@ -6,9 +6,6 @@ description: >
   createReactPanel/createSolidPanel/createVuePanel/createPreactPanel.
   [Plugin, NoOpPlugin] tuple for tree-shaking. DevtoolsPanelProps (theme).
   Vue uses (name, component) not options object. Solid render must be function.
-type: framework
-library: tanstack-devtools
-library_version: '0.10.12'
 requires:
   - tanstack-devtools/plugin-panel
 sources:
@@ -17,6 +14,10 @@ sources:
   - 'TanStack/devtools:packages/devtools-utils/src/vue/plugin.ts'
   - 'TanStack/devtools:packages/devtools-utils/src/solid/plugin.tsx'
   - 'TanStack/devtools:packages/devtools-utils/src/preact/plugin.tsx'
+metadata:
+  type: framework
+  library: tanstack-devtools
+  library_version: '0.10.12'
 ---
 
 Use `@tanstack/devtools-utils` factory functions to create per-framework devtools plugin adapters. Each framework has a subpath export (`/react`, `/vue`, `/solid`, `/preact`) with two factories:
@@ -61,20 +62,22 @@ Every `createXPanel` returns `readonly [Panel, NoOpPanel]`:
 interface DevtoolsPanelProps {
   theme?: 'light' | 'dark'
 }
+```
 
+```ts
 // Vue (note: includes 'system')
 interface DevtoolsPanelProps {
   theme?: 'dark' | 'light' | 'system'
 }
 ```
 
-Import from the framework subpath:
+Import from the framework subpath that matches your adapter:
 
 ```ts
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/preact'
 import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/react'
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/solid'
-import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/vue'
+// or '@tanstack/devtools-utils/preact'
+// or '@tanstack/devtools-utils/solid'
+// or '@tanstack/devtools-utils/vue'
 ```
 
 ## Primary Example (React)
@@ -128,9 +131,15 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({
 ### React & Preact -- Options Object
 
 ```ts
-createReactPlugin({ name, id?, defaultOpen?, Component })  // => [Plugin, NoOpPlugin]
-createPreactPlugin({ name, id?, defaultOpen?, Component }) // => [Plugin, NoOpPlugin]
+declare function createReactPlugin(options: {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  Component: (props: DevtoolsPanelProps) => JSX.Element
+}): readonly [Plugin, NoOpPlugin]
 ```
+
+`createPreactPlugin` has the same signature.
 
 - `Component` receives `DevtoolsPanelProps` (with `theme`).
 - `Plugin()` returns `{ name, id?, defaultOpen?, render(el, theme) }`.
@@ -139,7 +148,10 @@ createPreactPlugin({ name, id?, defaultOpen?, Component }) // => [Plugin, NoOpPl
 ### Vue -- Positional Arguments, NOT Options Object
 
 ```ts
-createVuePlugin(name: string, component: DefineComponent) // => [Plugin, NoOpPlugin]
+declare function createVuePlugin(
+  name: string,
+  component: DefineComponent,
+): readonly [Plugin, NoOpPlugin]
 ```
 
 - Takes `(name, component)` as separate arguments, NOT an options object.
@@ -150,7 +162,12 @@ createVuePlugin(name: string, component: DefineComponent) // => [Plugin, NoOpPlu
 ### Solid -- Same API as React, Different Internals
 
 ```ts
-createSolidPlugin({ name, id?, defaultOpen?, Component }) // => [Plugin, NoOpPlugin]
+declare function createSolidPlugin(options: {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  Component: (props: DevtoolsPanelProps) => JSX.Element
+}): readonly [Plugin, NoOpPlugin]
 ```
 
 - Same options-object API as React.
@@ -170,7 +187,9 @@ const [MyPlugin, NoOpPlugin] = createVuePlugin({
   name: 'My Plugin',
   Component: MyPanel,
 })
+```
 
+```ts
 // CORRECT
 const [MyPlugin, NoOpPlugin] = createVuePlugin('My Plugin', MyPanel)
 ```
@@ -180,7 +199,9 @@ Vue plugins also work differently at call time -- you pass props:
 ```ts
 // WRONG -- calling Plugin() with no args (React pattern)
 const plugin = MyPlugin()
+```
 
+```ts
 // CORRECT -- Vue Plugin takes props
 const plugin = MyPlugin({ theme: 'dark' })
 ```
@@ -216,7 +237,9 @@ The factory returns `[Plugin, NoOpPlugin]`. Both must be destructured and used f
 ```tsx
 // WRONG -- NoOp variant discarded, devtools code ships to production
 const [MyPlugin] = createReactPlugin({ name: 'Store', Component: MyPanel })
+```
 
+```tsx
 // CORRECT -- conditionally use NoOp in production
 const [MyPlugin, NoOpPlugin] = createReactPlugin({
   name: 'Store',
@@ -233,7 +256,9 @@ const ActivePlugin =
 ```tsx
 // WRONG -- theme is ignored
 const Component = () => <div>My Panel</div>
+```
 
+```tsx
 // CORRECT -- use theme for styling
 const Component = ({ theme }: DevtoolsPanelProps) => (
   <div className={theme === 'dark' ? 'dark-mode' : 'light-mode'}>My Panel</div>
@@ -257,7 +282,7 @@ Agents trained on React patterns will get Vue wrong. Always check the import pat
 
 ## Reference Files
 
-- `references/react.md` -- Full React factory API and examples
-- `references/vue.md` -- Full Vue factory API and examples (different from React)
-- `references/solid.md` -- Full Solid factory API and examples
-- `references/preact.md` -- Full Preact factory API and examples
+- [React](references/react.md) -- Full React factory API and examples
+- [Vue](references/vue.md) -- Full Vue factory API and examples (different from React)
+- [Solid](references/solid.md) -- Full Solid factory API and examples
+- [Preact](references/preact.md) -- Full Preact factory API and examples

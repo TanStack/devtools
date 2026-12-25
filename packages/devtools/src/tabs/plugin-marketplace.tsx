@@ -158,7 +158,13 @@ export const PluginMarketplace = () => {
               card.devtoolsPackage === event.payload.packageName
                 ? {
                     ...card,
-                    status: event.payload.success ? 'success' : 'error',
+                    // A version bump also ends here, without the package of
+                    // the plugin. Show the button again to install it.
+                    status: !event.payload.success
+                      ? 'error'
+                      : card.hasDevtools
+                        ? 'success'
+                        : 'idle',
                     error: event.payload.error,
                   }
                 : card,
@@ -254,9 +260,10 @@ export const PluginMarketplace = () => {
       card.actionType === 'requires-package' ||
       card.actionType === 'wrong-framework' ||
       card.actionType === 'already-installed' ||
+      card.actionType === 'add-manually' ||
       card.actionType === 'version-mismatch'
     ) {
-      // Can't install devtools without the base package, wrong framework, already installed, or version mismatch
+      // Can't install devtools without the base package, wrong framework, already installed, no way to add it, or version mismatch
       return
     }
 

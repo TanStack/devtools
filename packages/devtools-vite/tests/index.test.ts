@@ -158,6 +158,10 @@ describe('devtools plugin', () => {
     })
 
     it('should replace placeholders in Vite pre-bundled dependency chunks', () => {
+      const configResolved = connectionPlugin.configResolved as (config: {
+        cacheDir: string
+      }) => void
+      configResolved({ cacheDir: '/app/node_modules/.vite' })
       const transform = getTransform(connectionPlugin)
       const result = transform(
         'const port = __TANSTACK_DEVTOOLS_PORT__',
@@ -314,6 +318,44 @@ describe('devtools plugin', () => {
         'node_modules/@tanstack/event-bus/dist/client.js',
       )
       expect(result).toContain('"localhost"')
+    })
+  })
+
+  describe('configureServer - event bus start failure', () => {
+    it('should report the error and still configure the server', async () => {
+      vi.stubEnv('NODE_ENV', 'development')
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const plugins = devtools({ eventBusConfig: { port: 4777 } })
+      // An address reserved for documentation, which no machine has
+      const server = createMockServer({ host: '192.0.2.1', port: 5173 })
+
+      try {
+        const configureServer = findPlugin(
+          plugins,
+          '@tanstack/devtools:custom-server',
+        )!.configureServer as (server: any) => Promise<void>
+        await configureServer(server)
+
+        expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining('event bus failed to start:'),
+          expect.objectContaining({ code: 'EADDRNOTAVAIL' }),
+        )
+        expect(server.middlewares.use).toHaveBeenCalledWith(
+          expect.any(Function),
+        )
+        const transform = getTransform(
+          findPlugin(plugins, '@tanstack/devtools:connection-injection')!,
+        )
+        expect(
+          transform(
+            'const port = __TANSTACK_DEVTOOLS_PORT__',
+            'node_modules/@tanstack/event-bus/dist/client.js',
+          ),
+        ).toContain('4777')
+      } finally {
+        errorSpy.mockRestore()
+        vi.unstubAllEnvs()
+      }
     })
   })
 
