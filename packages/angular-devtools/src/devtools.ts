@@ -38,8 +38,8 @@ interface RenderedEntry {
   // The plugin's `name` or `render` the entry was created from.
   source: unknown
   ref?: ComponentRef<any>
-  // Whether a lazy render failed or resolved to no component, so the next
-  // render of the pane calls it again.
+  // Whether a lazy render failed, while loading or mounting its component, or
+  // resolved to no component, so the next render of the pane calls it again.
   empty?: boolean
 }
 
@@ -292,39 +292,39 @@ export class TanStackDevtools {
     entry: RenderedEntry,
     signalInputs: Signal<TanStackDevtoolsAngularPluginInputProps>,
   ) {
-    let result: Awaited<ReturnType<typeof renderFn>>
     try {
-      result = await renderFn()
+      const result = await renderFn()
+      if (!result) {
+        entry.empty = true
+        return
+      }
+
+      // While an async render was pending the pane may have been destroyed or
+      // rendered into a new container: don't mount into the stale one.
+      if (this.#panes.get(containerId) !== entry) return
+
+      if (isClassConstructor(result) || 'default' in result) {
+        const instance = 'default' in result ? result.default : result
+        if (!instance) {
+          entry.empty = true
+          return
+        }
+        const componentRef = createComponent(instance, {
+          environmentInjector: this.#injector,
+        })
+        this.#attachComponentRef(componentRef, container, signalInputs)
+        entry.ref = componentRef
+      } else {
+        this.#renderFunctionalComponent(result, container, entry, signalInputs)
+      }
     } catch (error) {
       entry.empty = true
       console.error(
         `[@tanstack-devtools/angular] Failed to render the pane in "${containerId}"`,
         error,
       )
-      return
-    }
-    if (!result) {
-      entry.empty = true
-      return
-    }
-
-    // While an async render was pending the pane may have been destroyed or
-    // rendered into a new container: don't mount into the stale one.
-    if (this.#panes.get(containerId) !== entry) return
-
-    if (isClassConstructor(result) || 'default' in result) {
-      const instance = 'default' in result ? result.default : result
-      if (!instance) {
-        entry.empty = true
-        return
-      }
-      const componentRef = createComponent(instance, {
-        environmentInjector: this.#injector,
-      })
-      this.#attachComponentRef(componentRef, container, signalInputs)
-      entry.ref = componentRef
-    } else {
-      this.#renderFunctionalComponent(result, container, entry, signalInputs)
+      // A functional component throws after its host element was mounted.
+      this.#destroyEntry(entry)
     }
   }
 
@@ -340,7 +340,9 @@ export class TanStackDevtools {
     })
     this.#attachComponentRef(component, container, inputs)
     entry.ref = component
-    const unmount = runInInjectionContext(this.#injector, () =>
+    // Its own injector, so the effects `fn` creates are destroyed with it, also
+    // when `fn` throws and is called again.
+    const unmount = runInInjectionContext(component.injector, () =>
       fn(inputs, component.location.nativeElement),
     )
     component.onDestroy(() => unmount())
@@ -411,9 +413,12 @@ export class TanStackDevtools {
   }
 
   #destroyEntry(entry: RenderedEntry) {
-    if (!entry.ref) return
-    this.#appRef.detachView(entry.ref.hostView)
-    entry.ref.destroy()
+    const { ref } = entry
+    if (!ref) return
+    // A failed pane keeps its entry, so clear the component to destroy it once.
+    entry.ref = undefined
+    this.#appRef.detachView(ref.hostView)
+    ref.destroy()
   }
 
   #destroyAllComponents() {
