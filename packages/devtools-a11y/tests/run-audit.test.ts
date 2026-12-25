@@ -14,12 +14,11 @@ describe('runAudit', () => {
   let container: HTMLElement
 
   const auditRuleIds = async (options: A11yAuditOptions) => {
-    const { issues } = await runAudit({ context: container, ...options })
-    // A failed audit only logs its error and looks like a page without issues.
-    expect(consoleError).not.toHaveBeenCalledWith(
-      '[A11y Audit] Error running axe-core:',
-      expect.anything(),
-    )
+    const { issues, error } = await runAudit({
+      context: container,
+      ...options,
+    })
+    expect(error).toBeUndefined()
     return new Set(issues.map((issue) => issue.ruleId))
   }
 
@@ -108,6 +107,52 @@ describe('runAudit', () => {
       await expect(
         auditRuleIds({ enabledRules: ['static-element-interaction'] }),
       ).resolves.toStrictEqual(new Set(CUSTOM_RULES))
+    })
+
+    it('should return the error when no rule has the given ID', async () => {
+      const result = await runAudit({
+        context: container,
+        enabledRules: ['removed-rule'],
+      })
+
+      expect(result.error).toContain('removed-rule')
+      expect(result.issues).toStrictEqual([])
+      expect(consoleError).toHaveBeenCalledWith(
+        '[A11y Audit] Error running axe-core:',
+        expect.any(Error),
+      )
+    })
+  })
+
+  describe('noRulesRun', () => {
+    const allRules = getAvailableRules().map((rule) => rule.id)
+
+    it('should be set when every rule is disabled', async () => {
+      await expect(
+        runAudit({ context: container, disabledRules: allRules }),
+      ).resolves.toMatchObject({ noRulesRun: true, issues: [] })
+    })
+
+    it.each(['image-alt', 'static-element-interaction'])(
+      "should not be set when only '%s' is enabled",
+      async (ruleId) => {
+        const result = await runAudit({
+          context: container,
+          disabledRules: allRules.filter((id) => id !== ruleId),
+        })
+
+        expect(result.noRulesRun).toBeUndefined()
+      },
+    )
+
+    it('should not be set when no element matches the rules', async () => {
+      container.innerHTML = ''
+      const result = await runAudit({
+        context: container,
+        disabledRules: allRules.filter((id) => id !== 'image-alt'),
+      })
+
+      expect(result.noRulesRun).toBeUndefined()
     })
   })
 })

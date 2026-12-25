@@ -145,7 +145,8 @@ export interface A11ySummary {
 }
 
 /**
- * The result of an accessibility audit. A failed audit also gives a result, with no issues.
+ * The result of an accessibility audit. A failed audit also gives a result, with `error` set and no
+ * issues.
  */
 export interface A11yAuditResult {
   /**
@@ -173,6 +174,14 @@ export interface A11yAuditResult {
    * The time the audit took, in milliseconds.
    */
   duration: number
+  /**
+   * The reason the audit failed. Not set if it finished.
+   */
+  error?: string
+  /**
+   * Set to `true` if the options left no rule to run, so the page was not checked.
+   */
+  noRulesRun?: boolean
 }
 
 /**
