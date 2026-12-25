@@ -100,4 +100,28 @@ describe('runPipeline', () => {
     expect(out).toContain('4206')
     expect(out).not.toContain('8080')
   })
+
+  it.each(['solid-js/web', '@solidjs/web'])(
+    'injects the console pipe into an entry that renders from %s',
+    (source) => {
+      const out = runPipeline(
+        `import { render } from '${source}'\nrender(() => null, document.body)`,
+        '/proj/src/main.ts',
+        dev(),
+      )
+      expect(out).toContain('__tsdConsolePipe')
+    },
+  )
+
+  it.each(['solid-js/web', '@solidjs/web'])(
+    'leaves a module alone that imports %s without rendering',
+    (source) => {
+      const out = runPipeline(
+        `import { Portal } from '${source}'\nexport const P = Portal`,
+        '/proj/src/portal.ts',
+        dev(),
+      )
+      expect(out).not.toContain('__tsdConsolePipe')
+    },
+  )
 })
