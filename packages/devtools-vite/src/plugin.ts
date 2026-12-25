@@ -88,7 +88,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let devtoolsHost: string | null = null
   let devtoolsProtocol: 'http' | 'https' | null = null
   // The directories Vite pre-bundles dependencies into start with this path.
-  let optimizedDepsDir = '/.vite/deps'
+  let optimizedDepsDir: string | null = null
 
   // Each transform hook has a `filter`, so Vite and Rolldown skip the modules
   // its handler would ignore. The handlers keep their own checks, so Vite
@@ -675,7 +675,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             // Vite resolves workspace links to the real path in this repository.
             !id.includes('/packages/event-bus/') &&
             // Pre-bundled Vite chunks no longer include the package name.
-            !id.includes(optimizedDepsDir)
+            !(optimizedDepsDir && id.startsWith(optimizedDepsDir))
           )
             return
 
