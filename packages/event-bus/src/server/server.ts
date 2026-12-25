@@ -300,6 +300,12 @@ export class ServerEventBus {
           req: http.IncomingMessage,
           res: http.ServerResponse,
         ) => {
+          // Another listener of the server already answered, for example to
+          // refuse the request. Answering again would throw and end the process.
+          if (res.headersSent) {
+            return
+          }
+
           if (req.url === '/__devtools/sse') {
             res.writeHead(200, {
               'Content-Type': 'text/event-stream',
