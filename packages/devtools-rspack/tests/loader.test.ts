@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { runPipeline } from '../src/loader'
+import { describe, expect, it, vi } from 'vitest'
+import tanstackDevtoolsLoader, { runPipeline } from '../src/loader'
 
 const dev = (over = {}) => ({
   mode: 'development' as const,
@@ -75,6 +75,27 @@ describe('runPipeline', () => {
     expect(out).not.toContain('localhost:4206')
   })
 
+  it.each(['http', 'https'] as const)(
+    'enhanced-log URL uses the %s protocol of the dev server, not of the event bus',
+    (protocol) => {
+      const out = runPipeline(
+        'console.log("x")',
+        '/proj/src/b.ts',
+        dev({
+          devServer: { port: 8080, host: 'localhost', protocol },
+          connection: {
+            port: 4206,
+            host: 'localhost',
+            protocol: protocol === 'http' ? 'https' : 'http',
+          },
+        }),
+      )
+      expect(out).toContain(
+        `Go to Source: ${protocol}://localhost:8080/__tsd/open-source`,
+      )
+    },
+  )
+
   it('console-pipe SSR target uses the dev-server origin, not the event bus', () => {
     const out = runPipeline(
       'createRoot(document.getElementById("root"))',
@@ -99,5 +120,64 @@ describe('runPipeline', () => {
     )
     expect(out).toContain('4206')
     expect(out).not.toContain('8080')
+  })
+
+  it.each(['solid-js/web', '@solidjs/web'])(
+    'injects the console pipe into an entry that renders from %s',
+    (source) => {
+      const out = runPipeline(
+        `import { render } from '${source}'\nrender(() => null, document.body)`,
+        '/proj/src/main.ts',
+        dev(),
+      )
+      expect(out).toContain('__tsdConsolePipe')
+    },
+  )
+
+  it.each(['solid-js/web', '@solidjs/web'])(
+    'leaves a module alone that imports %s without rendering',
+    (source) => {
+      const out = runPipeline(
+        `import { Portal } from '${source}'\nexport const P = Portal`,
+        '/proj/src/portal.ts',
+        dev(),
+      )
+      expect(out).not.toContain('__tsdConsolePipe')
+    },
+  )
+})
+
+describe('tanstackDevtoolsLoader', () => {
+  const load = (source: string, resourcePath: string) => {
+    const cacheable = vi.fn<(flag?: boolean) => void>()
+    const result = tanstackDevtoolsLoader.call(
+      { resourcePath, mode: 'development', cacheable },
+      source,
+    )
+    return { cacheable, result }
+  }
+
+  it.each([
+    '__TANSTACK_DEVTOOLS_PORT__',
+    '__TANSTACK_DEVTOOLS_HOST__',
+    '__TANSTACK_DEVTOOLS_PROTOCOL__',
+  ])('does not cache a module that contains %s', (placeholder) => {
+    const { cacheable, result } = load(
+      `const value = ${placeholder}`,
+      '/proj/node_modules/@tanstack/devtools-event-bus/dist/client.js',
+    )
+    expect(result).not.toContain(placeholder)
+    expect(cacheable).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it.each([
+    [
+      'const value = 1',
+      '/proj/node_modules/@tanstack/devtools-event-bus/dist/client.js',
+    ],
+    ['const value = __TANSTACK_DEVTOOLS_PORT__', '/proj/src/a.ts'],
+  ])('keeps caching %s in %s', (source, resourcePath) => {
+    const { cacheable } = load(source, resourcePath)
+    expect(cacheable).not.toHaveBeenCalled()
   })
 })
