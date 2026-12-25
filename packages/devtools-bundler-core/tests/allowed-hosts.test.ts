@@ -52,11 +52,28 @@ describe('getNamedOrigins', () => {
     expect(isAllowed(origin, 'a.test', '.b.test')).toBe(false)
   })
 
-  it.each(['', '.', 'a b', 'x@other.example'])(
-    'should allow nothing for the invalid name %o',
+  it.each(['fd00::1', '[fd00::1]', '[FD00:0::1]'])(
+    'should allow the IPv6 address %s',
     (name) => {
-      expect(isAllowed('https://other.example', name)).toBe(false)
-      expect(isAllowed('https://', name)).toBe(false)
+      expect(isAllowed('http://[fd00::1]:3000', name)).toBe(true)
+      expect(isAllowed('http://[fd00::2]:3000', name)).toBe(false)
     },
   )
+
+  it.each([
+    '',
+    '.',
+    '..',
+    'a b',
+    'https://other.example',
+    'x@other.example',
+    'other.example/path',
+    'other.example?query',
+    'other.example#hash',
+    'other.example\\path',
+    '.other.example/path',
+  ])('should allow nothing for the invalid name %o', (name) => {
+    expect(isAllowed('https://other.example', name)).toBe(false)
+    expect(isAllowed('https://', name)).toBe(false)
+  })
 })

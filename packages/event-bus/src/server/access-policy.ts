@@ -66,7 +66,9 @@ function isConfigured(hostname: string, policy: AccessPolicy): boolean {
   return [policy.host, ...names].some((entry) => {
     const isWildcard = entry.startsWith('.')
     const configured = isWildcard ? entry.slice(1) : entry
-    // Browsers send names in ASCII. IPv6 addresses and invalid names have no ASCII form.
+    // `domainToASCII` would drop the path of an entry that is not a name
+    if (/[/?#@\\]/.test(configured)) return false
+    // Browsers send names in ASCII. Invalid names and IPv6 addresses without brackets have none.
     const name = (
       domainToASCII(configured) || configured.toLowerCase()
     ).replace(/\.$/, '')

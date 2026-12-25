@@ -147,17 +147,26 @@ describe('checkAccess', () => {
     expect(checkOrigin('https://other.example.')).not.toBeNull()
   })
 
-  it.each(['', '.', '..', 'a b', 'https://other.example', 'x@other.example'])(
-    'should allow nothing for the invalid name %o',
-    (name) => {
-      for (const policy of [{ allowedHosts: [name] }, { host: name }]) {
-        expect(checkOrigin('https://other.example', policy)).not.toBeNull()
-        expect(checkOrigin('https://other.example.', policy)).not.toBeNull()
-        expect(checkOrigin('https://other.example..', policy)).not.toBeNull()
-        expect(check({ host: 'other.example' }, policy)).not.toBeNull()
-      }
-    },
-  )
+  it.each([
+    '',
+    '.',
+    '..',
+    'a b',
+    'https://other.example',
+    'x@other.example',
+    'other.example/path',
+    'other.example?query',
+    'other.example#hash',
+    'other.example\\path',
+    '.other.example/path',
+  ])('should allow nothing for the invalid name %o', (name) => {
+    for (const policy of [{ allowedHosts: [name] }, { host: name }]) {
+      expect(checkOrigin('https://other.example', policy)).not.toBeNull()
+      expect(checkOrigin('https://other.example.', policy)).not.toBeNull()
+      expect(checkOrigin('https://other.example..', policy)).not.toBeNull()
+      expect(check({ host: 'other.example' }, policy)).not.toBeNull()
+    }
+  })
 
   it("should allow every host but no more origins with 'allowedHosts: true'", () => {
     const policy = { allowedHosts: true } as const
