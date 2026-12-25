@@ -38,6 +38,7 @@ describe('bump-package-version', () => {
     new TanStackDevtoolsRspackPlugin().apply({
       options: { mode: 'development' },
       hooks: {
+        beforeCompile: { tap: () => {}, tapPromise: () => {} },
         watchRun: { tapPromise: () => {} },
         done: { tap: () => {} },
       },
