@@ -31,6 +31,14 @@ import type {
 // context state
 //
 
+/**
+ * Creates the state shared by the panel: the saved settings, the last audit and the selected issue.
+ * It also saves the settings when they change and keeps the highlights on the page in line with the
+ * state.
+ * @param props - Whether the devtools are open and the panel is shown. The highlights are removed
+ * while either is `false`.
+ * @returns The state, with the functions that change it.
+ */
 function createAllyValue(props: AllyProviderProps) {
   const { theme } = createTheme()
   const [config, setConfig] =
@@ -152,6 +160,11 @@ type AllyProviderProps = {
   visible?: boolean
 }
 
+/**
+ * Provides the audit state to the panel, and removes the highlights from the page when it unmounts.
+ * @param props - The open and visible state of the panel, and the children that read the context.
+ * @returns The children inside the context.
+ */
 export const AllyProvider: ParentComponent<AllyProviderProps> = (props) => {
   const value = createAllyValue(props)
   onCleanup(clearHighlights)
@@ -159,6 +172,10 @@ export const AllyProvider: ParentComponent<AllyProviderProps> = (props) => {
   return <AllyContext value={value}>{props.children}</AllyContext>
 }
 
+/**
+ * Returns the audit state of the closest `AllyProvider`. Solid throws an error if there is none.
+ * @returns The settings, the audit result, the filtered issues and the functions that change them.
+ */
 export function createAllyContext() {
   return getContext(AllyContext)
 }

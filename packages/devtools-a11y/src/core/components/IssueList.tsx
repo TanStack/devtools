@@ -7,6 +7,11 @@ import { IMPACTS } from '../utils/ally-audit.utils'
 import { SEVERITY_LABELS, scrollToElement } from '../utils/ui.utils'
 import { A11yIssueCard } from './IssueCard'
 
+/**
+ * Renders the filtered issues grouped by severity, below a button for each severity that shows only
+ * its issues. Selecting an issue scrolls to its element, and selecting it again deselects it.
+ * @returns The severity buttons and the issue cards.
+ */
 export function A11yIssueList() {
   // hooks
   const styles = createStyles()

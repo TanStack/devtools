@@ -3,23 +3,33 @@
 import { useEffect, useRef } from 'preact/hooks'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 
+/**
+ * The props accepted by the panels of {@link createPreactPanel}: the theme, and whether the
+ * devtools and the pane are shown.
+ */
 export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
 
 /**
- * Creates a Preact component that dynamically imports and mounts a devtools panel. SSR friendly.
- * @param devtoolsPackageName The name of the devtools package to be imported, e.g., '@tanstack/devtools-preact'
- * @param importName The name of the export to be imported from the devtools package (e.g., 'default' or 'DevtoolsCore')
- * @returns A Preact component that mounts the devtools
- * @example
- * ```tsx
- * // if the export is default
- * const [PreactDevtoolsPanel, NoOpPreactDevtoolsPanel] = createPreactPanel('@tanstack/devtools-preact')
- * ```
+ * Creates a Preact component that mounts a class-based devtools core into a `<div>`, and unmounts
+ * it with the component. The core is only created in an effect, so the component can render on the
+ * server.
  *
+ * When a prop changes, the props go to the `update` method of the core, which keeps its state. A
+ * core without `update`, or one that returns `false` from it, is unmounted, and a new one is
+ * mounted.
+ * @param CoreClass - The class of the devtools core. It is constructed without arguments.
+ * @returns The panel component, and a no-op component that renders nothing, for production.
+ * @see {@link createPreactPlugin} to turn the panel into a plugin.
  * @example
  * ```tsx
- * // if the export is named differently
- * const [PreactDevtoolsPanel, NoOpPreactDevtoolsPanel] = createPreactPanel('@tanstack/devtools-preact', 'DevtoolsCore')
+ * import { createPreactPanel, createPreactPlugin } from '@tanstack/devtools-utils/preact'
+ *
+ * const [MyPanel, NoOpPanel] = createPreactPanel(MyDevtoolsCore)
+ *
+ * const [MyPlugin, NoOpPlugin] = createPreactPlugin({
+ *   name: 'My Store',
+ *   Component: MyPanel,
+ * })
  * ```
  */
 export function createPreactPanel<
@@ -30,6 +40,11 @@ export function createPreactPanel<
     update?: (props: TanStackDevtoolsPluginProps) => boolean | void
   },
 >(CoreClass: new () => TCoreDevtoolsClass) {
+  /**
+   * Hosts the core, and passes on its props when one of their values changes.
+   * @param props - The plugin props to hand to the core.
+   * @returns The `<div>` the core is mounted into.
+   */
   function Panel(props: TComponentProps) {
     const devToolRef = useRef<HTMLDivElement>(null)
     const devtools = useRef<TCoreDevtoolsClass | null>(null)
@@ -94,12 +109,23 @@ export function createPreactPanel<
     return <div style={{ height: '100%' }} ref={devToolRef} />
   }
 
+  /**
+   * Takes the place of `Panel` in production, so the core is never created.
+   * @param _props - Unused.
+   * @returns An empty fragment.
+   */
   function NoOpPanel(_props: TComponentProps) {
     return <></>
   }
   return [Panel, NoOpPanel] as const
 }
 
+/**
+ * Checks whether two objects have the same keys with identical values, compared with `Object.is`.
+ * @param a - The previous props.
+ * @param b - The next props.
+ * @returns `true` if no value changed.
+ */
 function haveSameValues(a: object, b: object) {
   const prev = a as Record<string, unknown>
   const next = b as Record<string, unknown>

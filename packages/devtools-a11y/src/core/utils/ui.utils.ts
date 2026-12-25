@@ -8,6 +8,12 @@ import type {
   SeverityThreshold,
 } from '../types/types'
 
+/**
+ * Scrolls the page smoothly to the first element that matches a selector. An invalid selector logs
+ * a warning.
+ * @param selector - The CSS selector of the element.
+ * @returns `true` if an element was found.
+ */
 export function scrollToElement(selector: string): boolean {
   try {
     const element = document.querySelector(selector)
@@ -37,7 +43,7 @@ let scrollHandler: (() => void) | null = null
 const TOOLTIP_HEIGHT = 28
 
 /**
- * Severity levels mapped to numeric values for comparison (higher = more severe)
+ * The rank of each severity, used to compare them. A higher number is more severe.
  */
 export const SEVERITY_ORDER: Record<SeverityThreshold, number> = {
   critical: 4,
@@ -47,7 +53,7 @@ export const SEVERITY_ORDER: Record<SeverityThreshold, number> = {
 }
 
 /**
- * Selectors for devtools elements that should never be highlighted
+ * The devtools and highlight tooltips, which are never highlighted.
  */
 const DEVTOOLS_SELECTORS = [
   '[data-testid="tanstack_devtools"]',
@@ -57,7 +63,9 @@ const DEVTOOLS_SELECTORS = [
 ]
 
 /**
- * Check if an element is inside the devtools panel
+ * Checks whether an element is part of the devtools or a highlight tooltip.
+ * @param element - The element to check.
+ * @returns `true` if the element or one of its ancestors belongs to them.
  */
 function isInsideDevtools(element: Element): boolean {
   for (const selector of DEVTOOLS_SELECTORS) {
@@ -68,6 +76,9 @@ function isInsideDevtools(element: Element): boolean {
   return false
 }
 
+/**
+ * The names of the severities shown in the panel and the tooltips.
+ */
 export const SEVERITY_LABELS: Record<SeverityThreshold, string> = {
   critical: 'Critical',
   serious: 'Serious',
@@ -75,6 +86,9 @@ export const SEVERITY_LABELS: Record<SeverityThreshold, string> = {
   minor: 'Minor',
 }
 
+/**
+ * The names of the rule sets shown in the status bar.
+ */
 export const RULE_SET_LABELS: Record<RuleSetPreset, string> = {
   wcag2a: 'WCAG 2.0 A',
   wcag2aa: 'WCAG 2.0 AA',
@@ -86,7 +100,8 @@ export const RULE_SET_LABELS: Record<RuleSetPreset, string> = {
 }
 
 /**
- * Inject overlay styles into the document
+ * Adds the highlight styles to the document, replacing those already there.
+ * @param theme - The theme whose colors are used.
  */
 function injectStyles(theme: TanStackDevtoolsTheme): void {
   document.getElementById(HIGHLIGHT_STYLE_ID)?.remove()
@@ -98,14 +113,20 @@ function injectStyles(theme: TanStackDevtoolsTheme): void {
 }
 
 /**
- * Recolor the overlays already on the page for a new theme. Only the injected
- * styles change, so the highlighted elements are not queried again.
+ * Recolors the overlays already on the page for a new theme. Only the injected styles change, so
+ * the highlighted elements are not queried again.
+ * @param theme - The new theme.
  */
 export function updateOverlayTheme(theme: TanStackDevtoolsTheme): void {
   const style = document.getElementById(HIGHLIGHT_STYLE_ID)
   if (style) style.textContent = overlayStyles(theme)
 }
 
+/**
+ * Builds the CSS of the highlights and their tooltips. Neither affects the layout of the page.
+ * @param theme - The theme whose colors are used.
+ * @returns The CSS text.
+ */
 function overlayStyles(theme: TanStackDevtoolsTheme): string {
   const semantic = resolveSemanticTheme(theme)
   const styleFor = (impact: SeverityThreshold) =>
@@ -175,7 +196,12 @@ function overlayStyles(theme: TanStackDevtoolsTheme): string {
 }
 
 /**
- * Calculate optimal tooltip position, ensuring it's always visible in viewport
+ * Calculates where to put a tooltip so that it stays visible: above the element or, if there is no
+ * room, below it, inside it or at the top of the viewport.
+ * @param targetElement - The element the tooltip describes.
+ * @param tooltip - The tooltip. Until it is in the document, its width is taken as 150 pixels.
+ * @returns The position in the viewport in pixels, and whether the tooltip is not above the
+ * element.
  */
 function calculateTooltipPosition(
   targetElement: Element,
@@ -229,7 +255,7 @@ function calculateTooltipPosition(
 }
 
 /**
- * Update all tooltip positions based on their target elements
+ * Moves every tooltip to its element again, after the page has scrolled.
  */
 function updateTooltipPositions(): void {
   activeTooltips.forEach((targetElement, tooltip) => {
@@ -240,7 +266,8 @@ function updateTooltipPositions(): void {
 }
 
 /**
- * Start listening for scroll events to update tooltip positions
+ * Starts moving the tooltips when the page or any element in it scrolls. Does nothing if already
+ * started.
  */
 function startScrollListener(): void {
   if (scrollHandler) return
@@ -253,7 +280,7 @@ function startScrollListener(): void {
 }
 
 /**
- * Stop listening for scroll events
+ * Stops moving the tooltips on scroll.
  */
 function stopScrollListener(): void {
   if (scrollHandler) {
@@ -263,7 +290,7 @@ function stopScrollListener(): void {
 }
 
 /**
- * Issue info for tooltip display
+ * The part of an issue that a tooltip shows.
  */
 interface TooltipIssue {
   ruleId: string
@@ -271,7 +298,11 @@ interface TooltipIssue {
 }
 
 /**
- * Create a tooltip element for issues and position it above the target element
+ * Creates a tooltip that lists issues from most to least severe, and tracks it so that it follows
+ * its element on scroll. The caller adds it to the document.
+ * @param issues - The issues of the element.
+ * @param targetElement - The element the tooltip describes.
+ * @returns The tooltip, or `null` if there are no issues.
  */
 function createTooltip(
   issues: Array<TooltipIssue>,
@@ -326,7 +357,12 @@ function createTooltip(
 }
 
 /**
- * Highlight a single element with the specified severity
+ * Highlights every element that matches a selector, except in the devtools. Existing highlights
+ * stay. If nothing matches, a warning is logged.
+ * @param selector - The CSS selector of the elements.
+ * @param impact - The severity that sets the color and outline.
+ * @param options - Set `ruleId` to show a tooltip on the first element, unless `showTooltip` is
+ * `false`. The `theme` is `dark` by default.
  */
 export function highlightElement(
   selector: string,
@@ -379,8 +415,10 @@ export function highlightElement(
 }
 
 /**
- * Highlight all elements with issues.
- * Shows all issues per element in the tooltip, using the most severe for highlighting.
+ * Replaces the highlights on the page with those of the given issues. Issues with the same selector
+ * share a highlight, colored by the most severe one, and a tooltip that lists them all.
+ * @param issues - The issues to highlight. Elements that are no longer on the page are skipped.
+ * @param theme - The theme whose colors are used.
  */
 export function highlightAllIssues(
   issues: Array<A11yIssue>,
@@ -456,7 +494,7 @@ export function highlightAllIssues(
 }
 
 /**
- * Clear all highlights from the page
+ * Removes all highlights and tooltips from the page. The injected styles stay.
  */
 export function clearHighlights(): void {
   // Remove highlight classes

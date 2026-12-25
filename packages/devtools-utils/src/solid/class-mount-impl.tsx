@@ -4,6 +4,16 @@ import type { JSX } from '@solidjs/web'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { Component } from 'solid-js'
 
+/**
+ * Renders the component of a devtools core into `el`. The core classes of `constructCoreClass`
+ * only import this file when they mount. If the component fails to load, the error is logged and
+ * the panel stays empty.
+ * @param el - The element to render into.
+ * @param props - The initial plugin props.
+ * @param importFn - A function that returns a dynamic import of the component.
+ * @returns A `dispose` function that removes the component, and an `update` function that passes it
+ * new props and returns `false` if it failed to load.
+ */
 export function __mountComponent(
   el: HTMLElement,
   props: TanStackDevtoolsPluginProps,
@@ -56,7 +66,12 @@ export function __mountComponent(
   }
 }
 
-/** Props that read each key from the latest object in `source`. */
+/**
+ * Creates props that read each key from the latest object in `source`, so reading one in a reactive
+ * scope subscribes to it. Listing the keys does not.
+ * @param source - Returns the latest props.
+ * @returns A read-only view of the latest props.
+ */
 function reactiveProps<T extends object>(source: () => T): T {
   const read = (key: PropertyKey) =>
     (source() as Record<PropertyKey, unknown>)[key]

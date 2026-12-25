@@ -2,9 +2,19 @@ import bricolageGrotesqueUrl from '../assets/fonts/BricolageGrotesque-Bold.ttf?u
 import interUrl from '../assets/fonts/Inter-latin.woff2?url&no-inline'
 import type { TanStackDevtoolsTheme } from '../components/theme'
 
+/**
+ * The ID of the `style` element that holds the devtools fonts.
+ */
 export const DEVTOOLS_FONT_STYLE_ID = 'tanstack-devtools-fonts'
+/**
+ * The ID of the `style` element that holds the forced colors styles.
+ */
 export const DEVTOOLS_FORCED_COLORS_STYLE_ID = 'tanstack-devtools-forced-colors'
 
+/**
+ * The styles that switch the devtools to system colors in forced colors mode. They target the
+ * `data-tsd-*` attributes that the components set.
+ */
 export const forcedColorsCss = `
 @media (forced-colors: active) {
   [data-tsd-surface] { forced-color-adjust: auto; background: Canvas; color: CanvasText; }
@@ -15,6 +25,10 @@ export const forcedColorsCss = `
   [data-tsd-control]:focus-visible { outline: 2px solid ButtonText; outline-offset: 2px; }
 }`
 
+/**
+ * The `@font-face` rules for Bricolage Grotesque and Inter, which are loaded from files of this
+ * package.
+ */
 export const devtoolsFontCss = `
 @font-face {
   font-family: 'Bricolage Grotesque';
@@ -31,6 +45,10 @@ export const devtoolsFontCss = `
   font-display: swap;
 }`
 
+/**
+ * Adds the devtools fonts to a document, unless they are already there.
+ * @param targetDocument - The document to add them to, such as that of a picture-in-picture window.
+ */
 export function ensureDevtoolsFonts(targetDocument: Document): void {
   if (targetDocument.getElementById(DEVTOOLS_FONT_STYLE_ID)) return
 
@@ -40,6 +58,11 @@ export function ensureDevtoolsFonts(targetDocument: Document): void {
   targetDocument.head.append(style)
 }
 
+/**
+ * Adds the devtools fonts and the forced colors styles to a document, unless they are already
+ * there. `ThemeContextProvider` does this for the document it is rendered in.
+ * @param targetDocument - The document to add them to, such as that of a picture-in-picture window.
+ */
 export function ensureDevtoolsStyles(targetDocument: Document): void {
   ensureDevtoolsFonts(targetDocument)
   if (targetDocument.getElementById(DEVTOOLS_FORCED_COLORS_STYLE_ID)) return
@@ -49,6 +72,9 @@ export function ensureDevtoolsStyles(targetDocument: Document): void {
   targetDocument.head.append(style)
 }
 
+/**
+ * The statuses that have their own set of colors in a {@link SemanticTheme}.
+ */
 export type StatusRole = 'success' | 'warning' | 'error' | 'info' | 'neutral'
 
 type DeepReadonly<T> = T extends (...args: Array<never>) => unknown
@@ -57,6 +83,10 @@ type DeepReadonly<T> = T extends (...args: Array<never>) => unknown
     ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
     : T
 
+/**
+ * The design values of a theme, named by what they are used for. Only the colors differ between the
+ * light and the dark theme.
+ */
 export type SemanticTheme = DeepReadonly<{
   font: {
     display: string
@@ -133,6 +163,11 @@ export type SemanticTheme = DeepReadonly<{
   }
 }>
 
+/**
+ * Freezes an object and all objects in it.
+ * @param value - The object to freeze. It is changed in place.
+ * @returns The same object.
+ */
 function deepFreeze<const TValue extends object>(value: TValue) {
   for (const nestedValue of Object.values(value)) {
     if (nestedValue !== null && typeof nestedValue === 'object') {
@@ -183,6 +218,9 @@ const commonTheme = {
   motion: { strip: '120ms', graceMs: 400 },
 } satisfies Omit<SemanticTheme, 'color'>
 
+/**
+ * The design values of the light and the dark theme. They are frozen.
+ */
 export const semanticThemes = deepFreeze({
   light: {
     ...commonTheme,
@@ -338,6 +376,11 @@ export const semanticThemes = deepFreeze({
   },
 } as const satisfies Record<TanStackDevtoolsTheme, SemanticTheme>)
 
+/**
+ * Returns the design values of a theme.
+ * @param theme - The theme to look up.
+ * @returns The frozen values, which are the same object on every call.
+ */
 export function resolveSemanticTheme(
   theme: TanStackDevtoolsTheme,
 ): SemanticTheme {

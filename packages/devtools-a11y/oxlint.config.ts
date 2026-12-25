@@ -1,8 +1,8 @@
 import { defineConfig } from 'oxlint'
-import rootConfig from '../../oxlint.config.ts'
+import rootConfig, { jsdocConfig } from '../../oxlint.config.ts'
 
 export default defineConfig({
-  extends: [rootConfig],
+  extends: [rootConfig, jsdocConfig],
   env: rootConfig.env,
   settings: rootConfig.settings,
 })

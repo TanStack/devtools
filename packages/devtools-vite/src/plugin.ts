@@ -30,11 +30,48 @@ import type {
 import type { Plugin } from 'vite'
 
 export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
+/**
+ * Options for {@link devtools}.
+ */
 export type TanStackDevtoolsViteConfig = TanStackDevtoolsConfig
 
+/**
+ * Returns the config unchanged. Use it to get type checking for options that are defined separately
+ * from the plugin.
+ * @param config - The options to pass to {@link devtools}.
+ * @returns The same object.
+ * @example
+ * ```ts
+ * import { defineDevtoolsConfig, devtools } from '@tanstack/devtools-vite'
+ *
+ * const config = defineDevtoolsConfig({
+ *   consolePiping: { levels: ['error', 'warn'] },
+ * })
+ *
+ * export default {
+ *   plugins: [devtools(config)],
+ * }
+ * ```
+ */
 export const defineDevtoolsConfig = (config: TanStackDevtoolsViteConfig) =>
   config
 
+/**
+ * Creates the Vite plugins for TanStack Devtools. In development they start the event bus, inject
+ * source locations, enhance console logs and pipe them between the browser and the terminal. In
+ * production builds they remove the devtools.
+ * @param args - The options. Every feature is enabled if they are left out.
+ * @returns The plugins, to be added to `plugins` as they are. Vite flattens the array.
+ * @example
+ * ```ts
+ * import { devtools } from '@tanstack/devtools-vite'
+ * import { defineConfig } from 'vite'
+ *
+ * export default defineConfig({
+ *   plugins: [devtools()],
+ * })
+ * ```
+ */
 export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let port = 5173
   const logging = args?.logging ?? true

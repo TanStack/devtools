@@ -143,25 +143,70 @@ type VuePlugin<TProps> = (props: TProps) => {
 
 type PluginFactories<TProps> = readonly [VuePlugin<TProps>, VuePlugin<TProps>]
 
-// `Fragment` is not a Vue `Component`. A functional component that returns
-// `null` accepts any props and renders only a comment.
+/**
+ * Renders only a comment, and accepts any props. `Fragment` cannot be used for this, since it is
+ * not a Vue `Component`.
+ * @returns Always `null`.
+ */
 function NoOp() {
   return null
 }
 
+/**
+ * Creates a devtools plugin from a Vue component, and a no-op version of it for production. The
+ * props that the returned functions take are inferred from the component, without the ones the
+ * devtools already pass, such as `theme`.
+ * @param name - The name shown as the title of the plugin.
+ * @param component - The component rendered in the pane.
+ * @returns Two functions that take the props of the component and return a plugin: one that renders
+ * `component`, and one with the same name that renders nothing.
+ * @see {@link createVuePanel} to create the `component` from a devtools core.
+ * @example
+ * ```ts
+ * import { createVuePlugin } from '@tanstack/devtools-utils/vue'
+ * import MyStorePanel from './MyStorePanel.vue'
+ *
+ * const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
+ *
+ * const plugins = [MyPlugin({})]
+ * ```
+ */
 export function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
 ): PluginFactories<VuePluginProps<TComponent>>
-// Keep calls that explicitly specify the component props working.
+/**
+ * Creates a devtools plugin with explicit component props, for calls that specify the type of the
+ * props, as in `createVuePlugin<Props>(...)`. The component has to be typed as
+ * `DefineComponent<Props, {}, unknown>`. For any other component, leave out the type argument, so
+ * that the props are inferred.
+ * @param name - The name shown as the title of the plugin.
+ * @param component - The component rendered in the pane.
+ * @returns Two functions that take the props of the component and return a plugin: one that renders
+ * `component`, and one with the same name that renders nothing.
+ * @see {@link createVuePanel} to create the `component` from a devtools core.
+ * @see {@link createVuePanel} to create the `component` from a devtools core.
+ */
 export function createVuePlugin<TProps extends Record<string, any>>(
   name: string,
   component: DefineComponent<TProps, {}, unknown>,
 ): PluginFactories<TProps>
+/**
+ * Implements both overloads, which only differ in the type of the props.
+ * @param name - The name shown as the title of the plugin.
+ * @param component - The component rendered in the pane.
+ * @returns Two functions that take the props of the component and return a plugin: one that renders
+ * `component`, and one with the same name that renders nothing.
+ */
 export function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
 ): PluginFactories<VuePluginProps<TComponent>> {
+  /**
+   * Builds the plugin to pass to the `plugins` of the devtools.
+   * @param props - The props for the component. They override the plugin props of the same name.
+   * @returns The plugin, which renders `component`.
+   */
   function Plugin(props: VuePluginProps<TComponent>) {
     return {
       name,
@@ -169,6 +214,11 @@ export function createVuePlugin<TComponent extends Component>(
       props,
     }
   }
+  /**
+   * Builds the plugin that takes the place of `Plugin` in production.
+   * @param props - Kept on the plugin, so that both have the same type.
+   * @returns The plugin with the same name, which renders nothing.
+   */
   function NoOpPlugin(props: VuePluginProps<TComponent>) {
     return {
       name,

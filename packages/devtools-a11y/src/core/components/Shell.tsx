@@ -8,6 +8,11 @@ import { RULE_SET_LABELS, SEVERITY_LABELS } from '../utils/ui.utils'
 import { A11yIssueList } from './IssueList'
 import { A11ySettingsOverlay } from './Settings'
 
+/**
+ * Renders the panel: the header with the audit actions, the status bar, and the issues or the
+ * settings.
+ * @returns The panel, which needs an `AllyProvider` above it.
+ */
 export function Shell() {
   const styles = createStyles()
 

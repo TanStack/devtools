@@ -22,6 +22,11 @@ import type {
 
 const WORKBENCH_GEOMETRY_STYLE_ID = 'tanstack-devtools-workbench-geometry'
 
+/**
+ * Adds the media queries for narrow panels and reduced motion to a document. Does nothing if they
+ * are already there.
+ * @param targetDocument - The document to add the `<style>` element to.
+ */
 export const ensureWorkbenchGeometryStyles = (targetDocument: Document) => {
   if (targetDocument.getElementById(WORKBENCH_GEOMETRY_STYLE_ID)) return
   const style = targetDocument.createElement('style')
@@ -592,13 +597,15 @@ const stylesFactory = (theme: DevtoolsStore['settings']['theme']) => {
      * screen. There it flips to the panel's outer edge instead.
      */
     /**
-     * A pull tab protruding from the bottom edge of the subheader, dropping back
-     * to the header's bottom edge once the subheader is folded away — so it
-     * always hangs off whatever chrome band is lowest, always inside the panel.
+     * A pull tab protruding from the bottom edge of the subheader, dropping back to the header's
+     * bottom edge once the subheader is folded away — so it always hangs off whatever chrome band
+     * is lowest, always inside the panel.
      *
-     * It is positioned against the panel rather than nested inside the strip,
-     * because the strip scrolls horizontally and would clip it. Both bands are
-     * border-box, so their hairlines already sit inside these heights.
+     * It is positioned against the panel rather than nested inside the strip, because the strip
+     * scrolls horizontally and would clip it. Both bands are border-box, so their hairlines already
+     * sit inside these heights.
+     * @param isCollapsed - Whether the subheader is folded away.
+     * @returns The class name.
      */
     workbenchCollapseToggle: (isCollapsed: boolean) => css`
       position: absolute;
@@ -672,10 +679,11 @@ const stylesFactory = (theme: DevtoolsStore['settings']['theme']) => {
       }
     `,
     /**
-     * The subheader slides rather than disappearing: it stays mounted and
-     * animates its own height to zero, and the panel's strip row is auto-sized
-     * so the row follows it. Folded it is `inert` so nothing inside stays
-     * focusable behind a zero-height band.
+     * The subheader slides rather than disappearing: it stays mounted and animates its own height
+     * to zero, and the panel's strip row is auto-sized so the row follows it. Folded it is `inert`
+     * so nothing inside stays focusable behind a zero-height band.
+     * @param collapsed - Whether the subheader is folded away.
+     * @returns The class name.
      */
     workbenchSecondaryTabs: (collapsed: boolean) => css`
       display: flex;
@@ -769,10 +777,11 @@ const stylesFactory = (theme: DevtoolsStore['settings']['theme']) => {
       letter-spacing: inherit;
     `,
     /**
-     * A thin bar sitting on the panel's own edge. It must NOT be grown into a
-     * fat hit area: at 24px tall it covered the top of the 36px header, so a
-     * press aimed at a header button started a resize instead — which is what
-     * made dragging feel like click, drag, click.
+     * A thin bar sitting on the panel's own edge. It must NOT be grown into a fat hit area: at 24px
+     * tall it covered the top of the 36px header, so a press aimed at a header button started a
+     * resize instead — which is what made dragging feel like click, drag, click.
+     * @param panelLocation - The edge the panel is attached to. The bar sits on the opposite one.
+     * @returns The class name.
      */
     dragHandle: (panelLocation: TanStackDevtoolsConfig['panelLocation']) => css`
       position: absolute;
@@ -1356,8 +1365,10 @@ const stylesFactory = (theme: DevtoolsStore['settings']['theme']) => {
       }
     `,
     /**
-     * A gutter between two panes of one split. It is a real focusable separator
-     * so it can be driven from the keyboard, matching the whole-panel resizer.
+     * A gutter between two panes of one split. It is a real focusable separator so it can be driven
+     * from the keyboard, matching the whole-panel resizer.
+     * @param dir - The direction of the split. In a `row`, the gutter is a vertical bar.
+     * @returns The class name.
      */
     pluginSplitter: (dir: 'row' | 'col') => css`
       position: absolute;
@@ -2181,6 +2192,10 @@ const stylesFactory = (theme: DevtoolsStore['settings']['theme']) => {
   }
 }
 
+/**
+ * Creates the class names of the devtools for the current theme.
+ * @returns An accessor that gives new class names when the theme changes.
+ */
 export function createStyles() {
   const { theme } = createTheme()
   return createMemo(() => stylesFactory(theme()))

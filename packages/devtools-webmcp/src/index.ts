@@ -2,7 +2,7 @@ import { registerDevtoolsTools as registerDevtoolsToolsNoOp } from './noop'
 import { registerDevtoolsTools as registerDevtoolsToolsImpl } from './register'
 
 /**
- * Register WebMCP tools for one plugin on the page.
+ * Registers WebMCP tools for one plugin on the page.
  *
  * When `NODE_ENV` is `development`, this export is the real helper.
  * This export is a no-op in every other environment.
@@ -12,7 +12,6 @@ import { registerDevtoolsTools as registerDevtoolsToolsImpl } from './register'
  *
  * `options.pluginId` is required. `options.instanceId` is optional.
  * The function returns a cleanup function. The caller removes the tools with that function.
- *
  * @example
  * ```ts
  * const stop = registerDevtoolsTools({

@@ -1,16 +1,24 @@
+/**
+ * A position in source code.
+ */
 export interface Loc {
-  /** 1-based line number */
+  /**
+   * The 1-based line number.
+   */
   line: number
-  /** 0-based column offset */
+  /**
+   * The 0-based column offset, counted in UTF-16 code units.
+   */
   column: number
 }
 
 /**
- * Pre-compute line start offsets for fast byte-offset to line/column conversion.
- * Returns a function that maps a byte offset to `{ line, column }`.
+ * Pre-computes line start offsets for fast conversion from an offset to a line and column.
  *
  * Build: O(n) single pass over the source string.
  * Lookup: O(log n) binary search.
+ * @param source - The code that the offsets refer to. Only `\n` starts a new line.
+ * @returns A function that maps a string offset, as used by `oxc-parser` nodes, to its {@link Loc}.
  */
 export function createLocMapper(source: string): (offset: number) => Loc {
   const lineStarts: Array<number> = [0]

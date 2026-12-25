@@ -3,6 +3,7 @@
   "ignoreDependencies": [
     "@cspell/eslint-plugin",
     "@faker-js/faker",
+    "eslint-plugin-jsdoc",
     "eslint-plugin-unused-imports"
   ],
   "ignoreWorkspaces": ["examples/**", "e2e/**"],

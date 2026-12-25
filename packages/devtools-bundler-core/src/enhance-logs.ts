@@ -5,10 +5,27 @@ import { walk } from './ast-utils'
 import { normalizePath } from './normalize-path'
 import { createLocMapper } from './offset-to-loc'
 
+/**
+ * Escapes backslashes, double quotes and newlines, so that text can be put between double quotes in
+ * generated code.
+ * @param str - The text to escape.
+ * @returns The escaped text, without surrounding quotes.
+ */
 function escapeForStringLiteral(str: string): string {
   return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')
 }
 
+/**
+ * Adds the source location to the output of `console.log` and `console.error` calls. In the browser
+ * it is a "Go to Source" link that opens the file in the editor. Other console methods are left
+ * alone.
+ * @param code - The code of the module, parsed as TSX.
+ * @param id - The module ID. A query is ignored, and paths inside the working directory are
+ * shortened.
+ * @param port - The port of the dev server, used for the link. Its host is always `localhost`.
+ * @returns The new code and its source map, or `undefined` if there is nothing to change or the
+ * code cannot be parsed.
+ */
 export function enhanceConsoleLog(code: string, id: string, port: number) {
   const filePath = id.split('?')[0]!
   // Normalize filePath before stripping cwd: under Rspack on Windows the module
