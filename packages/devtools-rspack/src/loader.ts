@@ -29,6 +29,24 @@ const DEFAULT_LEVELS: Array<ConsoleLevel> = [
 ]
 
 /**
+ * Checks if the event-bus connection has to be written into a module.
+ * @param code - The code of the module.
+ * @param id - The path of the module.
+ * @returns `true` if a devtools or event-bus module contains a connection placeholder.
+ */
+function hasConnectionPlaceholder(code: string, id: string): boolean {
+  // `id` is the loader's `resourcePath`, which on Windows uses native `\`
+  // separators (rspack/webpack do not normalize it) -- normalize before the
+  // substring check below so this gate isn't silently skipped on Windows.
+  const posixId = id.replace(/\\/g, '/')
+  return (
+    /__TANSTACK_DEVTOOLS_(?:PORT|HOST|PROTOCOL)__/.test(code) &&
+    (posixId.includes('@tanstack/devtools') ||
+      posixId.includes('@tanstack/event-bus'))
+  )
+}
+
+/**
  * What {@link runPipeline} needs to know about the build.
  */
 export interface PipelineCtx {
@@ -119,7 +137,9 @@ export function runPipeline(
       result.includes('StartClient') ||
       result.includes('hydrateRoot') ||
       result.includes('createRoot') ||
-      (result.includes('solid-js/web') && result.includes('render('))
+      // Solid 1 renders from `solid-js/web`, Solid 2 from `@solidjs/web`.
+      ((result.includes('solid-js/web') || result.includes('@solidjs/web')) &&
+        result.includes('render('))
     if (isRootEntry) {
       // The SSR runtime POSTs to `${serverUrl}/__tsd/console-pipe/server`, an
       // endpoint mounted on the DEV SERVER — use the dev-server origin, not the
@@ -131,17 +151,7 @@ export function runPipeline(
   }
 
   // 4. connection placeholder replacement (@tanstack/devtools|event-bus modules)
-  // `id` is the loader's `resourcePath`, which on Windows uses native `\`
-  // separators (rspack/webpack do not normalize it) -- normalize before the
-  // substring check below so this gate isn't silently skipped on Windows.
-  const posixId = id.replace(/\\/g, '/')
-  if (
-    (result.includes('__TANSTACK_DEVTOOLS_PORT__') ||
-      result.includes('__TANSTACK_DEVTOOLS_HOST__') ||
-      result.includes('__TANSTACK_DEVTOOLS_PROTOCOL__')) &&
-    (posixId.includes('@tanstack/devtools') ||
-      posixId.includes('@tanstack/event-bus'))
-  ) {
+  if (hasConnectionPlaceholder(result, id)) {
     result = result
       .replace(/__TANSTACK_DEVTOOLS_PORT__/g, String(connection.port))
       .replace(/__TANSTACK_DEVTOOLS_HOST__/g, JSON.stringify(connection.host))
@@ -191,6 +201,11 @@ export default function tanstackDevtoolsLoader(
 ): string {
   const opts = (this.getOptions?.() ?? {}) as {
     config?: TanStackDevtoolsConfig
+  }
+  // The bus can get another port on every start, so a result that contains the
+  // connection must not be restored from Rspack's persistent cache.
+  if (hasConnectionPlaceholder(source, this.resourcePath)) {
+    this.cacheable(false)
   }
   const target = String(this._compiler?.options?.target ?? 'web')
   return runPipeline(source, this.resourcePath, {

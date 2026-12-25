@@ -37,6 +37,13 @@ const DEFAULT_LEVELS: Array<ConsoleLevel> = [
 ]
 const PLUGIN = '@tanstack/devtools-rspack'
 const DEFAULT_DEV_SERVER_PORT = 8080
+// `ServerEventBus.start()` never settles on errors other than `EADDRINUSE`, so
+// compilations only wait this long for the bus.
+const BUS_START_TIMEOUT = 1000
+
+// Settles once the connection holds the bound port. Shared by all compilers, as
+// the dev server only calls the `setupMiddlewares` of one of them.
+let busReady: Promise<unknown> = Promise.resolve()
 
 /**
  * Resolves the emitted loader module. At runtime the plugin executes from
@@ -146,15 +153,16 @@ export class TanStackDevtoolsRspackPlugin {
     // Vite `await`s the bound port before any transform runs; rspack's `apply`
     // is synchronous and cannot await, so record the connection EAGERLY (before
     // any compilation transform reads it via `getDevtoolsConnection`) with the
-    // preferred port/host. This bakes a custom `eventBusConfig.port`/host into
-    // the loader's placeholder replacement for the common case. The actual
-    // bound port is refined once `bus.start()` resolves (covers EADDRINUSE).
+    // preferred port/host. The actual bound port is refined once `bus.start()`
+    // resolves (covers EADDRINUSE). Rspack starts the first compilation after
+    // `setupMiddlewares` ran, so `beforeCompile` can wait for that port.
     if (serverBusEnabled) {
       setDevtoolsConnection({
         port: preferredPort,
         host: busHost,
         protocol: 'http',
       })
+      compiler.hooks.beforeCompile.tapPromise(PLUGIN, () => busReady)
     }
 
     // Seed the shared in-process event target BEFORE any `devtoolsEventClient`
@@ -230,7 +238,7 @@ export class TanStackDevtoolsRspackPlugin {
           host: busHost,
         })
         // start() handles EADDRINUSE and returns the actual bound port.
-        bus
+        const started = bus
           .start()
           .then((port) =>
             setDevtoolsConnection({ port, host: busHost, protocol: 'http' }),
@@ -243,6 +251,10 @@ export class TanStackDevtoolsRspackPlugin {
               err,
             ),
           )
+        busReady = Promise.race([
+          started,
+          new Promise((resolve) => setTimeout(resolve, BUS_START_TIMEOUT)),
+        ])
       }
 
       const base = prev ? prev(middlewares, server) : middlewares

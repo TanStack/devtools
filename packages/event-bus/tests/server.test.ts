@@ -200,6 +200,28 @@ describe('ServerEventBus', () => {
       expect(response.statusCode).toBe(200)
     })
 
+    it('should leave requests alone that the external server already answered', async () => {
+      const listener = vi.fn<(e: Event) => void>()
+      externalServer.on('request', (_req, res) => {
+        res.statusCode = 403
+        res.end()
+      })
+      bus = new ServerEventBus({ httpServer: externalServer })
+      const port = await bus.start()
+      globalThis.__TANSTACK_EVENT_TARGET__!.addEventListener(
+        'test-event',
+        listener,
+      )
+
+      const response = await fetch(`http://localhost:${port}/__devtools/send`, {
+        method: 'POST',
+        body: JSON.stringify({ type: 'test-event', payload: {} }),
+      })
+
+      expect(response.status).toBe(403)
+      expect(listener).not.toHaveBeenCalled()
+    })
+
     it('should remove listeners from external server on stop() without closing it', async () => {
       bus = new ServerEventBus({ httpServer: externalServer })
       await bus.start()
