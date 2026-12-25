@@ -116,6 +116,49 @@ describe('checkAccess', () => {
     expect(checkOrigin('https://eviltunnel.test', policy)).not.toBeNull()
   })
 
+  it.each([
+    ['bücher.test', 'xn--bcher-kva.test'],
+    ['BÜCHER.test', 'xn--bcher-kva.test'],
+    ['.bücher.test', 'xn--bcher-kva.test'],
+    ['.bücher.test', 'app.xn--bcher-kva.test'],
+  ])('should compare the name %s in ASCII with %s', (name, hostname) => {
+    for (const policy of [{ allowedHosts: [name] }, { host: name }]) {
+      expect(checkOrigin(`https://${hostname}`, policy)).toBeNull()
+      expect(check({ host: `${hostname}:4206` }, policy)).toBeNull()
+      expect(checkOrigin('https://xn--other.test', policy)).not.toBeNull()
+    }
+  })
+
+  it('should ignore a dot at the end of a name', () => {
+    expect(checkOrigin('http://localhost.:5173')).toBeNull()
+    expect(checkOrigin('http://app.localhost.:5173')).toBeNull()
+    expect(check({ host: 'localhost.:4206' })).toBeNull()
+    for (const allowedHosts of [['my-app.test'], ['my-app.test.']]) {
+      for (const hostname of ['my-app.test', 'my-app.test.']) {
+        expect(checkOrigin(`https://${hostname}`, { allowedHosts })).toBeNull()
+        expect(check({ host: hostname }, { allowedHosts })).toBeNull()
+      }
+    }
+    expect(
+      checkOrigin('https://abc.tunnel.test', {
+        allowedHosts: ['.tunnel.test.'],
+      }),
+    ).toBeNull()
+    expect(checkOrigin('https://other.example.')).not.toBeNull()
+  })
+
+  it.each(['', '.', '..', 'a b', 'https://other.example', 'x@other.example'])(
+    'should allow nothing for the invalid name %o',
+    (name) => {
+      for (const policy of [{ allowedHosts: [name] }, { host: name }]) {
+        expect(checkOrigin('https://other.example', policy)).not.toBeNull()
+        expect(checkOrigin('https://other.example.', policy)).not.toBeNull()
+        expect(checkOrigin('https://other.example..', policy)).not.toBeNull()
+        expect(check({ host: 'other.example' }, policy)).not.toBeNull()
+      }
+    },
+  )
+
   it("should allow every host but no more origins with 'allowedHosts: true'", () => {
     const policy = { allowedHosts: true } as const
     expect(check({ host: 'other.example' }, policy)).toBeNull()

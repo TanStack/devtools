@@ -1,5 +1,6 @@
 import { isIP } from 'node:net'
 import { networkInterfaces } from 'node:os'
+import { domainToASCII } from 'node:url'
 import type { IncomingMessage } from 'node:http'
 
 /**
@@ -23,12 +24,12 @@ export interface AccessPolicy {
 /**
  * Reads the host name from a URL.
  * @param url - The URL, such as the value of an `Origin` header.
- * @returns The name in lower case, without a port or the brackets of an IPv6 address, or `null` if
- * the URL is not valid. The opaque origin `null` is not a valid URL.
+ * @returns The name in lower case and ASCII, without a port, the brackets of an IPv6 address or a
+ * dot at the end, or `null` if the URL is not valid. The opaque origin `null` is not a valid URL.
  */
 function getHostname(url: string): string | null {
   try {
-    return new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '')
+    return new URL(url).hostname.toLowerCase().replace(/^\[|\]$|\.$/g, '')
   } catch {
     return null
   }
@@ -63,10 +64,16 @@ function isLocal(hostname: string): boolean {
 function isConfigured(hostname: string, policy: AccessPolicy): boolean {
   const names = policy.allowedHosts === true ? [] : policy.allowedHosts
   return [policy.host, ...names].some((entry) => {
-    const name = entry.toLowerCase()
-    return name.startsWith('.')
-      ? hostname === name.slice(1) || hostname.endsWith(name)
-      : hostname === name
+    const isWildcard = entry.startsWith('.')
+    const configured = isWildcard ? entry.slice(1) : entry
+    // Browsers send names in ASCII. IPv6 addresses and invalid names have no ASCII form.
+    const name = (
+      domainToASCII(configured) || configured.toLowerCase()
+    ).replace(/\.$/, '')
+    return (
+      name !== '' &&
+      (hostname === name || (isWildcard && hostname.endsWith(`.${name}`)))
+    )
   })
 }
 
