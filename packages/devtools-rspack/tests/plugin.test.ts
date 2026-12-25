@@ -13,9 +13,11 @@ function mockCompiler(mode: 'development' | 'production') {
       module: { rules: [] as Array<any> },
       devServer: {} as any,
       target: 'web',
+      experiments: {} as any,
     },
     hooks: {
       beforeCompile: {
+        tap: vi.fn<(name: string, fn: () => void) => void>(),
         tapPromise: vi.fn<(name: string, fn: () => Promise<unknown>) => void>(),
       },
       watchRun: {
@@ -96,6 +98,55 @@ describe('TanStackDevtoolsRspackPlugin', () => {
     c.options.devServer.port = 3100
     new TanStackDevtoolsRspackPlugin().apply(c as any)
     expect(getDevServerOrigin()?.port).toBe(3100)
+  })
+
+  describe('persistent cache version', () => {
+    function compile(
+      cache: any,
+      configPort: number,
+      server?: { options: { port: number }; isTlsServer?: boolean },
+    ) {
+      const c = mockCompiler('development')
+      c.options.experiments.cache = cache
+      c.options.devServer.port = configPort
+      new TanStackDevtoolsRspackPlugin({
+        eventBusConfig: { enabled: false },
+      }).apply(c as any)
+      if (server) c.options.devServer.setupMiddlewares([], server)
+      const beforeCompile = c.hooks.beforeCompile.tap.mock.calls[0]![1]
+      beforeCompile()
+      beforeCompile() // a rebuild must not change the version again
+      return c.options.experiments.cache
+    }
+    const persistent = () => ({ type: 'persistent', version: 'user' })
+
+    it('contains the port the dev server listens on', () => {
+      expect(
+        compile(persistent(), 3100, { options: { port: 3101 } }).version,
+      ).toBe('user|@tanstack/devtools-rspack:http:3101')
+    })
+
+    it('changes with the protocol of the dev server', () => {
+      const version = (isTlsServer: boolean) =>
+        compile(persistent(), 3100, { options: { port: 3100 }, isTlsServer })
+          .version
+      expect(version(true)).toBe('user|@tanstack/devtools-rspack:https:3100')
+      expect(version(true)).not.toBe(version(false))
+    })
+
+    it('contains the configured port without a dev server', () => {
+      expect(compile(persistent(), 3100).version).toBe(
+        'user|@tanstack/devtools-rspack:http:3100',
+      )
+    })
+
+    it.each([true, false, undefined, { type: 'memory' }])(
+      'leaves %o alone',
+      (cache) => {
+        const before = structuredClone(cache)
+        expect(compile(cache, 3100)).toStrictEqual(before)
+      },
+    )
   })
 
   it.each([
