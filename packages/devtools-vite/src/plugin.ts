@@ -28,7 +28,7 @@ import type {
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { Plugin } from 'vite'
+import type { Environment, Plugin } from 'vite'
 
 export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
 /**
@@ -91,6 +91,14 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let devtoolsProtocol: 'http' | 'https' | null = null
   // The directories Vite pre-bundles dependencies into start with this path.
   let optimizedDepsDir: string | null = null
+  // Disconnects the runtime bridge of a dev server, by its client environment.
+  // When Vite restarts with the same plugin instances, the new server is set up
+  // before the old one closes, so both are in here for a while.
+  const bridgeTeardowns = new Map<Environment, () => void>()
+  const teardownBridge = (environment: Environment) => {
+    bridgeTeardowns.get(environment)?.()
+    bridgeTeardowns.delete(environment)
+  }
   // Kept between mounts, because looking them up runs the package manager.
   let outdatedDeps: ReturnType<typeof emitOutdatedDeps> = Promise.resolve(null)
 
@@ -215,11 +223,16 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             })
           }
           if ((server as any).environments) {
-            const teardownBridge = wireRuntimeBridgeChannels(
-              server,
-              () => globalThis.__TANSTACK_EVENT_TARGET__,
+            const { client } = server.environments
+            bridgeTeardowns.set(
+              client,
+              wireRuntimeBridgeChannels(
+                server,
+                () => globalThis.__TANSTACK_EVENT_TARGET__,
+              ),
             )
-            server.httpServer?.on('close', teardownBridge)
+            // Vite skips `closeBundle` when the `buildEnd` of any plugin throws.
+            server.httpServer?.once('close', () => teardownBridge(client))
           }
         }
 
@@ -351,6 +364,11 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
               : {}),
           }),
         )
+      },
+      // Vite calls this for each environment of a dev server that closes, also in
+      // middleware mode, where there is no `httpServer` to listen to.
+      closeBundle() {
+        teardownBridge(this.environment)
       },
     },
     {
