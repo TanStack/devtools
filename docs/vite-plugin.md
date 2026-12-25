@@ -97,6 +97,8 @@ export default {
 }
 ```
 
+With `server.https`, list origins in `server.cors.origin` instead. The event bus then runs on Vite's server, whose CORS settings decide whether other origins can send events when they fall back from WebSocket to server-sent events.
+
 ### editor
 
 > [!IMPORTANT] 
