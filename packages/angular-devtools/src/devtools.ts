@@ -43,9 +43,14 @@ interface RenderedEntry {
   empty?: boolean
 }
 
+// The host element a functional component mounts into. It fills the pane, so
+// the UI mounted into it can size itself against it. The style is inline, not
+// in `styles`: the detached devtools render into a popup document, which only
+// has the stylesheets that existed when it opened.
 @Component({
   standalone: true,
   template: '<ng-content></ng-content>',
+  host: { style: 'display: block; height: 100%' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class TanStackPluginView {}
@@ -99,10 +104,6 @@ export class TanStackDevtools {
   #titles = new Map<string, RenderedEntry>()
   // Pane components by container id, so a re-render updates them in place.
   #panes = new Map<string, RenderedEntry>()
-  // The id each container had when it was first rendered into. A plugin can
-  // change the id of its host element, which is the container itself, so look
-  // it up by this id instead of the current one.
-  #containerIds = new WeakMap<HTMLElement, string>()
 
   readonly #appRef = inject(ApplicationRef)
   readonly #injector = inject(EnvironmentInjector)
@@ -136,11 +137,10 @@ export class TanStackDevtools {
       const config = this.config()
       const eventBusConfig = this.eventBusConfig()
 
-      // Don't destroy the plugin components here: each one's host element is
-      // the core's container, and destroying a component removes its host from
-      // the document. The core keeps the containers of plugins that stay and
-      // renders into them again, which updates the components in place, and it
-      // calls `destroy` and `destroyTitle` for the plugins that are gone.
+      // Don't destroy the plugin components here: the core keeps the
+      // containers of plugins that stay and renders into them again, which
+      // updates the components in place, and it calls `destroy` and
+      // `destroyTitle` for the plugins that are gone.
       devtools.setConfig({
         // Always pass the function-valued keys, so removing one from `config`
         // clears it in the core instead of keeping the previous value.
@@ -181,7 +181,7 @@ export class TanStackDevtools {
         typeof plugin.name === 'string'
           ? plugin.name
           : (e, props) => {
-              const containerId = this.#getContainerId(e)
+              const containerId = e.id
               const title = this.#titles.get(containerId)
 
               // The core renders the title again whenever its props change:
@@ -197,7 +197,7 @@ export class TanStackDevtools {
 
               // The container was recreated, or the plugin now renders another
               // component, so replace the previous title.
-              if (title) this.#replaceEntry(title, e)
+              if (title) this.#destroyEntry(title)
               const entry: RenderedEntry = {
                 element: e,
                 props: signal<TanStackDevtoolsAngularPluginInputProps>(props),
@@ -213,21 +213,21 @@ export class TanStackDevtools {
             },
       destroyTitle: (heading) => {
         // A replacement heading with the same id can already own the entry.
-        const containerId = this.#getContainerId(heading)
+        const containerId = heading.id
         const title = this.#titles.get(containerId)
         if (title?.element !== heading) return
         this.#titles.delete(containerId)
         this.#destroyEntry(title)
       },
       render: (e, props) => {
-        const containerId = this.#getContainerId(e)
+        const containerId = e.id
         const pane = this.#panes.get(containerId)
 
         // The plugin no longer renders a pane: remove the previous one.
         if (!plugin.render) {
           if (pane) {
             this.#panes.delete(containerId)
-            this.#replaceEntry(pane, e)
+            this.#destroyEntry(pane)
           }
           return
         }
@@ -248,7 +248,7 @@ export class TanStackDevtools {
 
         // The container was recreated, or the plugin now renders another
         // component, so replace the previous pane.
-        if (pane) this.#replaceEntry(pane, e)
+        if (pane) this.#destroyEntry(pane)
         const entry: RenderedEntry = {
           element: e,
           props: signal<TanStackDevtoolsAngularPluginInputProps>(props),
@@ -320,9 +320,8 @@ export class TanStackDevtools {
       }
       const componentRef = createComponent(instance, {
         environmentInjector: this.#injector,
-        hostElement: container,
       })
-      this.#attachComponentRef(componentRef, signalInputs)
+      this.#attachComponentRef(componentRef, container, signalInputs)
       entry.ref = componentRef
     } else {
       this.#renderFunctionalComponent(result, container, entry, signalInputs)
@@ -336,11 +335,10 @@ export class TanStackDevtools {
     inputs: () => TanStackDevtoolsAngularPluginInputProps,
   ) {
     const component = createComponent(TanStackPluginView, {
-      hostElement: container,
       environmentInjector: this.#injector,
       elementInjector: this.#viewInjector,
     })
-    this.#attachComponentRef(component, inputs)
+    this.#attachComponentRef(component, container, inputs)
     entry.ref = component
     const unmount = runInInjectionContext(this.#injector, () =>
       fn(inputs, component.location.nativeElement),
@@ -356,14 +354,14 @@ export class TanStackDevtools {
     const componentRef = createComponent(component, {
       environmentInjector: this.#injector,
       elementInjector: this.#viewInjector,
-      hostElement: container,
     })
-    this.#attachComponentRef(componentRef, inputs)
+    this.#attachComponentRef(componentRef, container, inputs)
     return componentRef
   }
 
   #attachComponentRef(
     componentRef: ComponentRef<any>,
+    container: HTMLElement,
     inputs: () => Record<string, unknown>,
   ) {
     const mirror = reflectComponentType(componentRef.componentType)
@@ -373,57 +371,49 @@ export class TanStackDevtools {
       )
     }
 
-    // Inputs that a new plugin no longer passes are reset to `undefined`
-    // instead of keeping the value of the previous one.
-    let setKeys = new Set<string>()
-    const setInputs = (latestInputs: Record<string, unknown>) => {
-      for (const { propName } of mirror.inputs) {
-        if (propName in latestInputs) {
-          componentRef.setInput(propName, latestInputs[propName])
-        } else if (setKeys.has(propName)) {
-          componentRef.setInput(propName, undefined)
+    // Mount the host element inside the core's container instead of using the
+    // container as the host: the container belongs to the core, so the
+    // component's host bindings must not change it, and destroying the
+    // component removes only its own host element.
+    container.appendChild(componentRef.location.nativeElement)
+
+    // The caller stores the component only after this returns, so if setting
+    // the inputs or the first change detection throws, destroy it here:
+    // otherwise its host element would stay in the container.
+    try {
+      // Inputs that a new plugin no longer passes are reset to `undefined`
+      // instead of keeping the value of the previous one.
+      let setKeys = new Set<string>()
+      const setInputs = (latestInputs: Record<string, unknown>) => {
+        for (const { propName } of mirror.inputs) {
+          if (propName in latestInputs) {
+            componentRef.setInput(propName, latestInputs[propName])
+          } else if (setKeys.has(propName)) {
+            componentRef.setInput(propName, undefined)
+          }
         }
+        setKeys = new Set(Object.keys(latestInputs))
       }
-      setKeys = new Set(Object.keys(latestInputs))
+
+      // The effect first runs after `detectChanges` below, so set the inputs
+      // now: otherwise `ngOnInit` and the first render would see them as
+      // `undefined`.
+      setInputs(untracked(inputs))
+      effect(() => setInputs(inputs()), { injector: componentRef.injector })
+
+      this.#appRef.attachView(componentRef.hostView)
+      componentRef.changeDetectorRef.detectChanges()
+    } catch (error) {
+      this.#appRef.detachView(componentRef.hostView)
+      componentRef.destroy()
+      throw error
     }
-
-    // The effect first runs after `detectChanges` below, so set the inputs now:
-    // otherwise `ngOnInit` and the first render would see them as `undefined`.
-    setInputs(untracked(inputs))
-    effect(() => setInputs(inputs()), { injector: componentRef.injector })
-
-    this.#appRef.attachView(componentRef.hostView)
-    componentRef.changeDetectorRef.detectChanges()
-  }
-
-  #getContainerId(container: HTMLElement) {
-    let containerId = this.#containerIds.get(container)
-    if (containerId === undefined) {
-      containerId = container.id
-      this.#containerIds.set(container, containerId)
-    }
-    return containerId
   }
 
   #destroyEntry(entry: RenderedEntry) {
     if (!entry.ref) return
     this.#appRef.detachView(entry.ref.hostView)
     entry.ref.destroy()
-  }
-
-  // Destroys the component of an entry before another renders into
-  // `container`, or none does. Destroying a component removes its host element
-  // from the document and leaves its DOM in it: when the host is `container`
-  // itself, put it back where it was, empty.
-  #replaceEntry(entry: RenderedEntry, container: HTMLElement) {
-    const parent = container.parentNode
-    const next = container.nextSibling
-    this.#destroyEntry(entry)
-    if (entry.element !== container) return
-    if (parent && container.parentNode !== parent) {
-      parent.insertBefore(container, next)
-    }
-    container.replaceChildren()
   }
 
   #destroyAllComponents() {
