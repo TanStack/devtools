@@ -213,6 +213,9 @@ importers:
       '@solidjs/babel-plugin':
         specifier: ^2.0.0
         version: 2.0.0(@babel/core@7.29.17(supports-color@10.2.2))
+      '@solidjs/web':
+        specifier: ^2.0.0
+        version: 2.0.0(solid-js@2.0.0)
       '@tanstack/intent':
         specifier: 0.5.7
         version: 0.5.7
@@ -270,6 +273,9 @@ importers:
       oxlint-tsgolint:
         specifier: ^7.0.2009
         version: 7.0.2009
+      preact:
+        specifier: ^11.0.1
+        version: 11.0.1
       premove:
         specifier: ^4.0.0
         version: 4.0.0
