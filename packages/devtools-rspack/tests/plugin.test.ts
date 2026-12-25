@@ -1,4 +1,8 @@
+// @vitest-environment node
+
+import { EventEmitter } from 'node:events'
 import {
+  getConsolePipeUrl,
   getDevServerOrigin,
   getDevtoolsConnection,
 } from '@tanstack/devtools-bundler-core'
@@ -23,6 +27,7 @@ function mockCompiler(mode: 'development' | 'production') {
       watchRun: {
         tapPromise: vi.fn<(name: string, fn: () => Promise<void>) => void>(),
       },
+      watchClose: { tap: vi.fn<(name: string, fn: () => void) => void>() },
       done: { tap: vi.fn<(name: string, fn: () => void) => void>() },
     },
   }
@@ -217,5 +222,122 @@ describe('waiting for the event bus before compiling', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(compiled).toHaveBeenCalledTimes(1)
     expect(getDevtoolsConnection().port).toBe(4777)
+  })
+})
+
+describe('console pipe server', () => {
+  function setupDevServer(isTlsServer: boolean, enabled = true) {
+    const c = mockCompiler('development')
+    new TanStackDevtoolsRspackPlugin({
+      eventBusConfig: { enabled: false },
+      consolePiping: { enabled },
+    }).apply(c as any)
+    const [middleware] = c.options.devServer.setupMiddlewares([], {
+      options: { port: 3100 },
+      isTlsServer,
+    })
+    // Stopping the dev server closes the watching of its compiler.
+    const stop = () =>
+      c.hooks.watchClose.tap.mock.calls.forEach(([, fn]) => fn())
+    // Rspack waits for this before the loader runs.
+    const ready = c.hooks.beforeCompile.tapPromise.mock.calls[0]![1]()
+    return { stop, ready, middleware: middleware.middleware }
+  }
+
+  async function startDevServer(isTlsServer: boolean, enabled?: boolean) {
+    const devServer = setupDevServer(isTlsServer, enabled)
+    await devServer.ready
+    return devServer
+  }
+
+  const connectBrowser = (middleware: any) => {
+    const write = vi.fn<(data: string) => void>()
+    middleware(
+      Object.assign(new EventEmitter(), {
+        method: 'GET',
+        url: '/__tsd/console-pipe/sse',
+      }),
+      { setHeader: () => {}, write },
+      () => {},
+    )
+    return write
+  }
+
+  function sendServerLog(url: string) {
+    return fetch(`${url}/__tsd/console-pipe/server`, {
+      method: 'POST',
+      body: JSON.stringify({
+        entries: [{ level: 'log', args: ['hello'], timestamp: 1 }],
+      }),
+    })
+  }
+
+  it('sends server logs to the browser with HTTPS', async () => {
+    const { stop, middleware } = await startDevServer(true)
+    const url = getConsolePipeUrl()
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/)
+
+    const browser = connectBrowser(middleware)
+    await sendServerLog(url!)
+    expect(browser).toHaveBeenCalledExactlyOnceWith(
+      'data: {"entries":[{"level":"log","args":["hello"],"source":"server","timestamp":1}]}\n\n',
+    )
+
+    stop()
+    await sendServerLog(url!)
+    expect(browser).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps its URL when the dev server restarts', async () => {
+    const { stop } = await startDevServer(true)
+    const url = getConsolePipeUrl()
+    stop()
+    await startDevServer(true)
+    expect(url).not.toBeNull()
+    expect(getConsolePipeUrl()).toBe(url)
+  })
+
+  it('only sends server logs to the new dev server after a restart', async () => {
+    const oldServer = await startDevServer(true)
+    const oldBrowser = connectBrowser(oldServer.middleware)
+    oldServer.stop()
+    const { stop, middleware } = await startDevServer(true)
+    const browser = connectBrowser(middleware)
+    await sendServerLog(getConsolePipeUrl()!)
+    stop()
+
+    expect(browser).toHaveBeenCalledTimes(1)
+    expect(oldBrowser).not.toHaveBeenCalled()
+  })
+
+  it('disconnects a dev server that stops before the connection is there', async () => {
+    const { stop, ready, middleware } = setupDevServer(true)
+    const browser = connectBrowser(middleware)
+    stop()
+    await ready
+    await sendServerLog(getConsolePipeUrl()!)
+
+    expect(browser).not.toHaveBeenCalled()
+  })
+
+  it('is not used with HTTP', async () => {
+    const { stop } = await startDevServer(true)
+    stop()
+    await startDevServer(false)
+    expect(getConsolePipeUrl()).toBeNull()
+  })
+
+  it('is not used when a dev server with HTTP starts before the connection is there', async () => {
+    const { stop, ready } = setupDevServer(true)
+    stop()
+    await startDevServer(false)
+    await ready
+
+    expect(getConsolePipeUrl()).toBeNull()
+  })
+
+  it('is not used when console piping is disabled', async () => {
+    await startDevServer(true, false)
+    expect(getConsolePipeUrl()).toBeNull()
   })
 })

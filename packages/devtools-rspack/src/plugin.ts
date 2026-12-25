@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_EDITOR_CONFIG,
   addPluginToDevtools,
+  connectConsolePipeServer,
   emitOutdatedDeps,
   getDevServerOrigin,
   getDevtoolsFileId,
@@ -14,6 +15,7 @@ import {
   installPackage,
   mergeAllowedHosts,
   readPackageJson,
+  setConsolePipeUrl,
   setDevServerOrigin,
   setDevtoolsConnection,
   stripEnhancedLogPrefix,
@@ -45,6 +47,10 @@ const BUS_START_TIMEOUT = 1000
 // Settles once the connection holds the bound port. Shared by all compilers, as
 // the dev server only calls the `setupMiddlewares` of one of them.
 let busReady: Promise<unknown> = Promise.resolve()
+
+// Settles once the server that receives the logs of the app's server runtime
+// listens. Shared by all compilers, like `busReady`.
+let consolePipeReady: Promise<void> = Promise.resolve()
 
 /**
  * Resolves the emitted loader module. At runtime the plugin executes from
@@ -241,6 +247,37 @@ export class TanStackDevtoolsRspackPlugin {
     let sseClientId = 0
     let busStarted = false
 
+    const onServerConsolePipe = (entries: Array<any>) => {
+      try {
+        const data = JSON.stringify({
+          entries: entries.map((e) => ({
+            level: e.level,
+            args: e.args,
+            source: 'server',
+            timestamp: e.timestamp || Date.now(),
+          })),
+        })
+        for (const client of sseClients) {
+          client.res.write(`data: ${data}\n\n`)
+        }
+      } catch {
+        // swallow serialization / write errors
+      }
+    }
+
+    // The loader writes the URL of the console pipe server into the entry files.
+    // Rspack starts the first compilation after `setupMiddlewares` ran, so this
+    // can wait until that URL is known.
+    compiler.hooks.beforeCompile.tapPromise(PLUGIN, () => consolePipeReady)
+
+    // The console pipe server outlives the dev server, so only stay connected
+    // while watching. The dev server can stop before the connection is there.
+    let consolePipe: ReturnType<typeof connectConsolePipeServer> | null = null
+    compiler.hooks.watchClose?.tap(PLUGIN, () => {
+      void consolePipe?.then((connection) => connection?.disconnect())
+      consolePipe = null
+    })
+
     compiler.options.devServer.setupMiddlewares = (
       middlewares: Array<any>,
       server: any,
@@ -255,6 +292,21 @@ export class TanStackDevtoolsRspackPlugin {
         host: 'localhost',
         protocol: server?.isTlsServer ? 'https' : 'http',
       })
+
+      // The app's server runtime may not trust the certificate of the dev server,
+      // so with HTTPS it posts its logs to a local HTTP server.
+      setConsolePipeUrl(null)
+      consolePipeReady = Promise.resolve()
+      if (consolePipeEnabled && server?.isTlsServer) {
+        consolePipe = connectConsolePipeServer(onServerConsolePipe)
+        const ready = consolePipe.then((connection) => {
+          // Another dev server may have been set up in the meantime.
+          if (connection && consolePipeReady === ready) {
+            setConsolePipeUrl(connection.url)
+          }
+        })
+        consolePipeReady = ready
+      }
 
       // Start the event bus once (deferred here rather than in `apply` so unit
       // tests that never boot a dev server don't open real sockets). The
@@ -358,23 +410,7 @@ export class TanStackDevtoolsRspackPlugin {
                       if (index !== -1) sseClients.splice(index, 1)
                     })
                   },
-                  onServerConsolePipe: (entries: Array<any>) => {
-                    try {
-                      const data = JSON.stringify({
-                        entries: entries.map((e) => ({
-                          level: e.level,
-                          args: e.args,
-                          source: 'server',
-                          timestamp: e.timestamp || Date.now(),
-                        })),
-                      })
-                      for (const client of sseClients) {
-                        client.res.write(`data: ${data}\n\n`)
-                      }
-                    } catch {
-                      // swallow serialization / write errors
-                    }
-                  },
+                  onServerConsolePipe,
                 }
               : {}),
           }),

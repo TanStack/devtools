@@ -9,6 +9,8 @@ export {
   getDevtoolsFileId,
   setDevServerOrigin,
   getDevServerOrigin,
+  setConsolePipeUrl,
+  getConsolePipeUrl,
 } from './connection'
 export type { DevtoolsConnection, DevServerOrigin } from './connection'
 export {
@@ -39,6 +41,8 @@ export {
   injectRuntimeBridge,
   wireRuntimeBridgeChannels,
 } from './runtime-bridge'
+export { connectConsolePipeServer } from './console-pipe-server'
+export type { ConsolePipeConnection } from './console-pipe-server'
 export { generateConsolePipeCode } from './virtual-console'
 export {
   handleDevToolsRequest,

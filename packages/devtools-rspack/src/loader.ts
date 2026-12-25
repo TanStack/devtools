@@ -4,6 +4,7 @@ import {
   detectDevtoolsFile,
   enhanceConsoleLog,
   generateConsolePipeCode,
+  getConsolePipeUrl,
   getDevServerOrigin,
   getDevtoolsConnection,
   injectRuntimeBridge,
@@ -72,6 +73,11 @@ export interface PipelineCtx {
    */
   devServer?: DevServerOrigin
   /**
+   * The origin the SSR runtime posts its logs to instead of `devServer`, set when the dev server
+   * uses HTTPS.
+   */
+  consolePipeUrl?: string
+  /**
    * The Rspack `target`. Targets containing `node` count as a server, which gets the runtime
    * bridge.
    */
@@ -91,7 +97,7 @@ export function runPipeline(
   id: string,
   ctx: PipelineCtx,
 ): string {
-  const { mode, config, connection, devServer, target } = ctx
+  const { mode, config, connection, devServer, consolePipeUrl, target } = ctx
   const isDev = mode === 'development'
   const filePath = id.split('?')[0] ?? id
   const excluded = EXCLUDE.test(id)
@@ -145,7 +151,8 @@ export function runPipeline(
       // endpoint mounted on the DEV SERVER — use the dev-server origin, not the
       // event bus. Falls back to the connection origin when absent (unit tests).
       const origin = devServer ?? connection
-      const serverUrl = `${origin.protocol}://${origin.host}:${origin.port}`
+      const serverUrl =
+        consolePipeUrl ?? `${origin.protocol}://${origin.host}:${origin.port}`
       result = `${generateConsolePipeCode(levels, serverUrl)}\n${result}`
     }
   }
@@ -208,11 +215,19 @@ export default function tanstackDevtoolsLoader(
     this.cacheable(false)
   }
   const target = String(this._compiler?.options?.target ?? 'web')
-  return runPipeline(source, this.resourcePath, {
+  const consolePipeUrl = getConsolePipeUrl() ?? undefined
+  const result = runPipeline(source, this.resourcePath, {
     mode: this.mode ?? 'development',
     config: opts.config ?? {},
     connection: getDevtoolsConnection(),
     devServer: getDevServerOrigin() ?? undefined,
+    consolePipeUrl,
     target,
   })
+  // The console pipe server gets another port in every process, so a result that
+  // contains its URL must not be restored from Rspack's persistent cache.
+  if (consolePipeUrl && result.includes(consolePipeUrl)) {
+    this.cacheable(false)
+  }
+  return result
 }
