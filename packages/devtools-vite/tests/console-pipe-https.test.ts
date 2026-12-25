@@ -28,9 +28,9 @@ describe('server console piping', () => {
     )
     const { transform } = find('@tanstack/devtools:console-pipe-transform')
 
-    // Sets up a dev server as Vite does. It has no `httpServer`, as in middleware
-    // mode.
-    async function start() {
+    // Sets up a dev server as Vite does. In middleware mode it has no
+    // `httpServer`.
+    async function start(httpServer: EventEmitter | null = null) {
       const middlewares: Array<Middleware> = []
       const environments = { client: {}, ssr: {} }
       await configureServer({
@@ -38,7 +38,7 @@ describe('server console piping', () => {
           server: { https: options.https ? {} : undefined, port: 5173 },
         },
         environments,
-        httpServer: null,
+        httpServer,
         middlewares: { use: (fn: Middleware) => middlewares.push(fn) },
       })
 
@@ -99,6 +99,17 @@ describe('server console piping', () => {
     expect(server.url).toBe(oldServer.url)
     expect(browser).toHaveBeenCalledTimes(1)
     expect(oldBrowser).not.toHaveBeenCalled()
+  })
+
+  // Vite skips `closeBundle` when the `buildEnd` of any plugin throws.
+  it("should disconnect when only the 'httpServer' closes", async () => {
+    const httpServer = new EventEmitter()
+    server = await setup({ https: true })(httpServer)
+    const browser = server.connectBrowser()
+    httpServer.emit('close')
+    await sendServerLog(server.url)
+
+    expect(browser).not.toHaveBeenCalled()
   })
 
   it.each([

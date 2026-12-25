@@ -337,6 +337,10 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             if ((server as any).environments) {
               const { client } = server.environments
               consolePipeDisconnects.set(client, connection.disconnect)
+              // Vite skips `closeBundle` when the `buildEnd` of any plugin throws.
+              server.httpServer?.once('close', () =>
+                disconnectConsolePipe(client),
+              )
             }
           }
         }

@@ -252,6 +252,14 @@ export class TanStackDevtoolsRspackPlugin {
     // can wait until that URL is known.
     compiler.hooks.beforeCompile.tapPromise(PLUGIN, () => consolePipeReady)
 
+    // The console pipe server outlives the dev server, so only stay connected
+    // while watching. The dev server can stop before the connection is there.
+    let consolePipe: ReturnType<typeof connectConsolePipeServer> | null = null
+    compiler.hooks.watchClose?.tap(PLUGIN, () => {
+      void consolePipe?.then((connection) => connection?.disconnect())
+      consolePipe = null
+    })
+
     compiler.options.devServer.setupMiddlewares = (
       middlewares: Array<any>,
       server: any,
@@ -271,13 +279,10 @@ export class TanStackDevtoolsRspackPlugin {
       // so with HTTPS it posts its logs to a local HTTP server.
       setConsolePipeUrl(null)
       if (consolePipeEnabled && server?.isTlsServer) {
-        consolePipeReady = connectConsolePipeServer(onServerConsolePipe).then(
-          (connection) => {
-            if (!connection) return
-            setConsolePipeUrl(connection.url)
-            server.server?.on('close', connection.disconnect)
-          },
-        )
+        consolePipe = connectConsolePipeServer(onServerConsolePipe)
+        consolePipeReady = consolePipe.then((connection) => {
+          if (connection) setConsolePipeUrl(connection.url)
+        })
       }
 
       // Start the event bus once (deferred here rather than in `apply` so unit
