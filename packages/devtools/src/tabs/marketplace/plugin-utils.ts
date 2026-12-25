@@ -188,7 +188,8 @@ export const buildPluginCards = (
     } else if (hasDevtools && isRegistered) {
       actionType = 'already-installed'
     } else if (hasDevtools && !isRegistered) {
-      actionType = 'add-to-devtools'
+      // Without `pluginImport`, there is nothing to write into the user's file
+      actionType = metadata.pluginImport ? 'add-to-devtools' : 'add-manually'
     } else if (!hasDevtools && metadata.requires && hasPackage) {
       // Requirement is met but devtools package not installed
       actionType = 'install-devtools'

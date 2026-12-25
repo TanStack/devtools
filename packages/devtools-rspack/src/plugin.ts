@@ -486,7 +486,8 @@ export class TanStackDevtoolsRspackPlugin {
       }
 
       const fileId = getDevtoolsFileId()
-      if (!fileId) {
+      // The bump itself worked, so do not report a failure to add the plugin
+      if (!fileId || !pluginImport) {
         devtoolsEventClient.emit('devtools-installed', {
           packageName: devtoolsPackage,
           success: true,

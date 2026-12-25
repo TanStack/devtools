@@ -5,7 +5,7 @@ import { devtoolsEventClient } from '@tanstack/devtools-client'
 import chalk from 'chalk'
 import { injectPluginIntoFile } from './inject-plugin'
 import { readPackageJson, tryParseJson } from './utils'
-import type { OutdatedDeps } from '@tanstack/devtools-client'
+import type { OutdatedDeps, PluginInjection } from '@tanstack/devtools-client'
 
 /**
  * Returns the command that lists outdated dependencies as JSON.
@@ -39,7 +39,7 @@ export const addPluginToDevtools = (
   devtoolsFileId: string | null,
   packageName: string,
   pluginName: string,
-  pluginImport?: { importName: string; type: 'jsx' | 'function' },
+  pluginImport?: PluginInjection['pluginImport'],
 ): { success: boolean; error?: string } => {
   // Check if we found the devtools file
   if (!devtoolsFileId) {
