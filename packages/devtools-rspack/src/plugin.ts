@@ -24,7 +24,6 @@ import type {
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { PackageJson } from '@tanstack/devtools-client'
 
 const require = createRequire(import.meta.url)
 const DIRNAME = path.dirname(fileURLToPath(import.meta.url))
@@ -336,31 +335,25 @@ export class TanStackDevtoolsRspackPlugin {
   }
 
   private wirePackageManager(compiler: any, logging: boolean) {
-    let packageJson: PackageJson | null = null
-    let outdatedDeps: ReturnType<typeof emitOutdatedDeps> =
-      Promise.resolve(null)
+    // Kept between mounts, because looking them up runs the package manager.
+    let outdatedDeps: ReturnType<typeof emitOutdatedDeps> | null = null
 
-    const refresh = async () => {
-      packageJson = await readPackageJson()
-      outdatedDeps = emitOutdatedDeps()
-    }
-
-    // Prime package.json/outdated deps once the first compilation finishes.
+    // Prime outdated deps once the first compilation finishes.
     compiler.hooks.done.tap(PLUGIN, () => {
-      if (!packageJson) void refresh()
+      outdatedDeps ??= emitOutdatedDeps()
     })
 
     // Re-read package.json on rebuilds, but ONLY when package.json actually
     // changed (Vite's handleHotUpdate analog gates on
-    // `file.endsWith('package.json')`). `refresh()` runs `emitOutdatedDeps()`,
-    // which spawns a `pnpm/npm outdated` subprocess, so running it on every
-    // rebuild would be wasteful. In rspack/webpack the changed paths for a
-    // rebuild are on `compiler.modifiedFiles` (a Set of absolute paths).
+    // `file.endsWith('package.json')`). `emitOutdatedDeps()` spawns a
+    // `pnpm/npm outdated` subprocess, so running it on every rebuild would be
+    // wasteful. In rspack/webpack the changed paths for a rebuild are on
+    // `compiler.modifiedFiles` (a Set of absolute paths).
     compiler.hooks.watchRun?.tapPromise?.(PLUGIN, async () => {
       const modified: Set<string> | undefined = compiler.modifiedFiles
       // `modifiedFiles` is undefined on the first watch run — prime deps once.
       if (!modified) {
-        if (!packageJson) await refresh()
+        outdatedDeps ??= emitOutdatedDeps()
         return
       }
       // Normalize `\` -> `/` so the basename check is separator-agnostic.
@@ -371,19 +364,25 @@ export class TanStackDevtoolsRspackPlugin {
         )
       })
       if (packageJsonChanged) {
-        await refresh()
+        outdatedDeps = emitOutdatedDeps()
         // Push the fresh package.json to connected clients (Vite's
         // handleHotUpdate emits `package-json-read` on a package.json change).
-        devtoolsEventClient.emit('package-json-read', { packageJson })
+        devtoolsEventClient.emit('package-json-read', {
+          packageJson: await readPackageJson(),
+        })
       }
     })
 
     // Whenever a client mounts, send it the current package info.
     devtoolsEventClient.on('mounted', async () => {
+      // Read it again, as Rspack only watches it if the compilation depends on
+      // it. Send it first, because the outdated dependencies can take seconds.
+      devtoolsEventClient.emit('package-json-read', {
+        packageJson: await readPackageJson(),
+      })
       devtoolsEventClient.emit('outdated-deps-read', {
         outdatedDeps: await outdatedDeps,
       })
-      devtoolsEventClient.emit('package-json-read', { packageJson })
     })
 
     devtoolsEventClient.on('install-devtools', async (event) => {
