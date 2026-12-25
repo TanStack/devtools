@@ -36,8 +36,7 @@ const DEFAULT_LEVELS: Array<ConsoleLevel> = [
 ]
 const PLUGIN = '@tanstack/devtools-rspack'
 const DEFAULT_DEV_SERVER_PORT = 8080
-// `ServerEventBus.start()` never settles on errors other than `EADDRINUSE`, so
-// compilations only wait this long for the bus.
+// Looking up the host can take long, so compilations only wait this long for the bus.
 const BUS_START_TIMEOUT = 1000
 
 // Settles once the connection holds the bound port. Shared by all compilers, as
