@@ -122,7 +122,8 @@ export class TanStackDevtoolsRspackPlugin {
     // Record the dev-server origin early so it is available even before the
     // first `setupMiddlewares` call. The `__tsd/*` endpoints are mounted on the
     // dev server, so enhanced-log / SSR-console-pipe URLs must target IT (not the
-    // event bus). Refined with the real port once the dev server is known.
+    // event bus). Refined with the real port and protocol once the dev server is
+    // known.
     setDevServerOrigin({
       port: compiler.options.devServer?.port ?? DEFAULT_DEV_SERVER_PORT,
       host: 'localhost',
@@ -206,7 +207,7 @@ export class TanStackDevtoolsRspackPlugin {
       middlewares: Array<any>,
       server: any,
     ) => {
-      // Refine the dev-server origin with the real, resolved port.
+      // Refine the dev-server origin with the real, resolved port and protocol.
       const devServerPort =
         server?.options?.port ??
         compiler.options.devServer?.port ??
@@ -214,7 +215,7 @@ export class TanStackDevtoolsRspackPlugin {
       setDevServerOrigin({
         port: devServerPort,
         host: 'localhost',
-        protocol: 'http',
+        protocol: server?.isTlsServer ? 'https' : 'http',
       })
 
       // Start the event bus once (deferred here rather than in `apply` so unit

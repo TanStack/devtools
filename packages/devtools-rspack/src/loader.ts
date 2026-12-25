@@ -94,13 +94,14 @@ export function runPipeline(
 
   // 2. enhanced console logs (dev, contains console., not excluded)
   // enhanceConsoleLog returns `{ code, map } | undefined` (verified against core).
-  // The port here builds the absolute `/__tsd/open-source` URL, which is served
-  // by the DEV SERVER middleware — use the dev-server port, not the event bus.
+  // The port and protocol here build the absolute `/__tsd/open-source` URL, which
+  // is served by the DEV SERVER middleware — use the dev server, not the event bus.
   if (isDev && logsEnabled && !excluded && result.includes('console.')) {
     const enhanced = enhanceConsoleLog(
       result,
       id,
       devServer?.port ?? connection.port,
+      devServer?.protocol ?? connection.protocol,
     )
     if (enhanced) result = enhanced.code
   }
