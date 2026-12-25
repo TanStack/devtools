@@ -52,7 +52,7 @@ describe('getNamedOrigins', () => {
     expect(isAllowed(origin, 'a.test', '.b.test')).toBe(false)
   })
 
-  it.each(['fd00::1', '[fd00::1]', '[FD00:0::1]'])(
+  it.each(['fd00::1', 'FD00:0::1', '[fd00::1]', '[FD00:0::1]'])(
     'should allow the IPv6 address %s',
     (name) => {
       expect(isAllowed('http://[fd00::1]:3000', name)).toBe(true)

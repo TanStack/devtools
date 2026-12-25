@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net'
 import { domainToASCII } from 'node:url'
 
 type AllowedHosts = string | Array<string> | boolean | undefined
@@ -32,8 +33,9 @@ export const getNamedOrigins = (
     const configured = isWildcard ? entry.slice(1) : entry
     // `domainToASCII` would drop the path of an entry that is not a name
     if (/[/?#@\\]/.test(configured)) return []
-    // Browsers send names in ASCII. Invalid names and IPv6 addresses without brackets have none.
-    const name = (domainToASCII(configured) || configured)
+    // Browsers send names in ASCII, and IPv6 addresses in their short form. Invalid names have neither.
+    const host = isIPv6(configured) ? `[${configured}]` : configured
+    const name = (domainToASCII(host) || host)
       .replace(/^\[|\]$|\.$/g, '')
       .replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
     if (name === '') return []

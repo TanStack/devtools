@@ -1,4 +1,4 @@
-import { isIP } from 'node:net'
+import { isIP, isIPv6 } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { domainToASCII } from 'node:url'
 import type { IncomingMessage } from 'node:http'
@@ -68,10 +68,12 @@ function isConfigured(hostname: string, policy: AccessPolicy): boolean {
     const configured = isWildcard ? entry.slice(1) : entry
     // `domainToASCII` would drop the path of an entry that is not a name
     if (/[/?#@\\]/.test(configured)) return false
-    // Browsers send names in ASCII. Invalid names and IPv6 addresses without brackets have none.
-    const name = (
-      domainToASCII(configured) || configured.toLowerCase()
-    ).replace(/^\[|\]$|\.$/g, '')
+    // Browsers send names in ASCII, and IPv6 addresses in their short form. Invalid names have neither.
+    const host = isIPv6(configured) ? `[${configured}]` : configured
+    const name = (domainToASCII(host) || host.toLowerCase()).replace(
+      /^\[|\]$|\.$/g,
+      '',
+    )
     return (
       name !== '' &&
       (hostname === name || (isWildcard && hostname.endsWith(`.${name}`)))
