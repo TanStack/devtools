@@ -101,8 +101,18 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
     bridgeTeardowns.get(environment)?.()
     bridgeTeardowns.delete(environment)
   }
-  // Disconnects a dev server from the console pipe server, in the same way.
+  // Removes the package management listeners of a dev server, kept the same way.
+  const packageListenerCleanups = new Map<Environment, () => void>()
+  const cleanupPackageListeners = (environment: Environment) => {
+    packageListenerCleanups.get(environment)?.()
+    packageListenerCleanups.delete(environment)
+  }
+  // Disconnects a dev server from the console pipe server, kept the same way.
   const consolePipeDisconnects = new Map<Environment, () => void>()
+  const disconnectConsolePipe = (environment: Environment) => {
+    consolePipeDisconnects.get(environment)?.()
+    consolePipeDisconnects.delete(environment)
+  }
   // Kept between mounts, because looking them up runs the package manager.
   let outdatedDeps: ReturnType<typeof emitOutdatedDeps> = Promise.resolve(null)
 
@@ -325,10 +335,8 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           if (connection) {
             consolePipeUrl = connection.url
             if ((server as any).environments) {
-              consolePipeDisconnects.set(
-                server.environments.client,
-                connection.disconnect,
-              )
+              const { client } = server.environments
+              consolePipeDisconnects.set(client, connection.disconnect)
             }
           }
         }
@@ -391,8 +399,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       // middleware mode, where there is no `httpServer` to listen to.
       closeBundle() {
         teardownBridge(this.environment)
-        consolePipeDisconnects.get(this.environment)?.()
-        consolePipeDisconnects.delete(this.environment)
+        disconnectConsolePipe(this.environment)
       },
     },
     {
@@ -441,188 +448,197 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           return false
         return config.mode === 'development'
       },
-      configureServer() {
+      configureServer(server) {
         outdatedDeps = emitOutdatedDeps()
 
         // Listen for package installation requests
-        devtoolsEventClient.on('install-devtools', async (event) => {
-          const result = await installPackage(event.payload.packageName)
-          devtoolsEventClient.emit('devtools-installed', {
-            packageName: event.payload.packageName,
-            success: result.success,
-            error: result.error,
-          })
+        const offInstall = devtoolsEventClient.on(
+          'install-devtools',
+          async (event) => {
+            const result = await installPackage(event.payload.packageName)
+            devtoolsEventClient.emit('devtools-installed', {
+              packageName: event.payload.packageName,
+              success: result.success,
+              error: result.error,
+            })
 
-          // If installation was successful, automatically add the plugin to devtools
-          if (result.success) {
+            // If installation was successful, automatically add the plugin to devtools
+            if (result.success) {
+              const { packageName, pluginName, pluginImport } = event.payload
+
+              console.log(
+                chalk.blueBright(
+                  `[@tanstack/devtools-vite] Auto-adding ${packageName} to devtools...`,
+                ),
+              )
+
+              const injectResult = addPluginToDevtools(
+                devtoolsFileId,
+                packageName,
+                pluginName,
+                pluginImport,
+              )
+
+              if (injectResult.success) {
+                // Emit plugin-added event so the UI updates
+                devtoolsEventClient.emit('plugin-added', {
+                  packageName,
+                  success: true,
+                })
+
+                // Also re-read package.json to update the UI with the newly installed package
+                const updatedPackageJson = await readPackageJson()
+                devtoolsEventClient.emit('package-json-read', {
+                  packageJson: updatedPackageJson,
+                })
+              }
+            }
+          },
+        )
+
+        // Listen for add plugin to devtools requests
+        const offAddPlugin = devtoolsEventClient.on(
+          'add-plugin-to-devtools',
+          (event) => {
             const { packageName, pluginName, pluginImport } = event.payload
 
             console.log(
               chalk.blueBright(
-                `[@tanstack/devtools-vite] Auto-adding ${packageName} to devtools...`,
+                `[@tanstack/devtools-vite] Adding ${packageName} to devtools...`,
               ),
             )
 
-            const injectResult = addPluginToDevtools(
+            const result = addPluginToDevtools(
               devtoolsFileId,
               packageName,
               pluginName,
               pluginImport,
             )
 
+            devtoolsEventClient.emit('plugin-added', {
+              packageName,
+              success: result.success,
+              error: result.error,
+            })
+          },
+        )
+
+        // Handle bump-package-version event
+        const offBumpVersion = devtoolsEventClient.on(
+          'bump-package-version',
+          async (event) => {
+            const {
+              packageName,
+              devtoolsPackage,
+              pluginName,
+              minVersion,
+              pluginImport,
+            } = event.payload
+
+            console.log(
+              chalk.blueBright(
+                `[@tanstack/devtools-vite] Bumping ${packageName} to version ${minVersion}...`,
+              ),
+            )
+
+            // Install the package with the minimum version
+            const packageWithVersion = minVersion
+              ? `${packageName}@^${minVersion}`
+              : packageName
+
+            const result = await installPackage(packageWithVersion)
+
+            if (!result.success) {
+              console.log(
+                chalk.redBright(
+                  `[@tanstack/devtools-vite] Failed to bump ${packageName}: ${result.error}`,
+                ),
+              )
+              devtoolsEventClient.emit('devtools-installed', {
+                packageName: devtoolsPackage,
+                success: false,
+                error: result.error,
+              })
+              return
+            }
+
+            console.log(
+              chalk.greenBright(
+                `[@tanstack/devtools-vite] Successfully bumped ${packageName} to ${minVersion}!`,
+              ),
+            )
+
+            // The bump itself worked, so do not report a failure to add the plugin
+            if (!pluginImport) {
+              devtoolsEventClient.emit('devtools-installed', {
+                packageName: devtoolsPackage,
+                success: true,
+              })
+              return
+            }
+
+            // Check if we found the devtools file
+            if (!devtoolsFileId) {
+              console.log(
+                chalk.yellowBright(
+                  `[@tanstack/devtools-vite] Devtools file not found. Skipping auto-injection.`,
+                ),
+              )
+              devtoolsEventClient.emit('devtools-installed', {
+                packageName: devtoolsPackage,
+                success: true,
+              })
+              return
+            }
+
+            // Now inject the devtools plugin
+            console.log(
+              chalk.blueBright(
+                `[@tanstack/devtools-vite] Adding ${devtoolsPackage} to devtools...`,
+              ),
+            )
+
+            const injectResult = injectPluginIntoFile(devtoolsFileId, {
+              packageName: devtoolsPackage,
+              pluginName,
+              pluginImport,
+            })
+
             if (injectResult.success) {
-              // Emit plugin-added event so the UI updates
+              console.log(
+                chalk.greenBright(
+                  `[@tanstack/devtools-vite] Successfully added ${devtoolsPackage} to devtools!`,
+                ),
+              )
+
               devtoolsEventClient.emit('plugin-added', {
-                packageName,
+                packageName: devtoolsPackage,
                 success: true,
               })
 
-              // Also re-read package.json to update the UI with the newly installed package
+              // Re-read package.json to update the UI
               const updatedPackageJson = await readPackageJson()
               devtoolsEventClient.emit('package-json-read', {
                 packageJson: updatedPackageJson,
               })
+            } else {
+              console.log(
+                chalk.redBright(
+                  `[@tanstack/devtools-vite] Failed to add ${devtoolsPackage} to devtools: ${injectResult.error}`,
+                ),
+              )
+
+              devtoolsEventClient.emit('plugin-added', {
+                packageName: devtoolsPackage,
+                success: false,
+                error: injectResult.error,
+              })
             }
-          }
-        })
-
-        // Listen for add plugin to devtools requests
-        devtoolsEventClient.on('add-plugin-to-devtools', (event) => {
-          const { packageName, pluginName, pluginImport } = event.payload
-
-          console.log(
-            chalk.blueBright(
-              `[@tanstack/devtools-vite] Adding ${packageName} to devtools...`,
-            ),
-          )
-
-          const result = addPluginToDevtools(
-            devtoolsFileId,
-            packageName,
-            pluginName,
-            pluginImport,
-          )
-
-          devtoolsEventClient.emit('plugin-added', {
-            packageName,
-            success: result.success,
-            error: result.error,
-          })
-        })
-
-        // Handle bump-package-version event
-        devtoolsEventClient.on('bump-package-version', async (event) => {
-          const {
-            packageName,
-            devtoolsPackage,
-            pluginName,
-            minVersion,
-            pluginImport,
-          } = event.payload
-
-          console.log(
-            chalk.blueBright(
-              `[@tanstack/devtools-vite] Bumping ${packageName} to version ${minVersion}...`,
-            ),
-          )
-
-          // Install the package with the minimum version
-          const packageWithVersion = minVersion
-            ? `${packageName}@^${minVersion}`
-            : packageName
-
-          const result = await installPackage(packageWithVersion)
-
-          if (!result.success) {
-            console.log(
-              chalk.redBright(
-                `[@tanstack/devtools-vite] Failed to bump ${packageName}: ${result.error}`,
-              ),
-            )
-            devtoolsEventClient.emit('devtools-installed', {
-              packageName: devtoolsPackage,
-              success: false,
-              error: result.error,
-            })
-            return
-          }
-
-          console.log(
-            chalk.greenBright(
-              `[@tanstack/devtools-vite] Successfully bumped ${packageName} to ${minVersion}!`,
-            ),
-          )
-
-          // The bump itself worked, so do not report a failure to add the plugin
-          if (!pluginImport) {
-            devtoolsEventClient.emit('devtools-installed', {
-              packageName: devtoolsPackage,
-              success: true,
-            })
-            return
-          }
-
-          // Check if we found the devtools file
-          if (!devtoolsFileId) {
-            console.log(
-              chalk.yellowBright(
-                `[@tanstack/devtools-vite] Devtools file not found. Skipping auto-injection.`,
-              ),
-            )
-            devtoolsEventClient.emit('devtools-installed', {
-              packageName: devtoolsPackage,
-              success: true,
-            })
-            return
-          }
-
-          // Now inject the devtools plugin
-          console.log(
-            chalk.blueBright(
-              `[@tanstack/devtools-vite] Adding ${devtoolsPackage} to devtools...`,
-            ),
-          )
-
-          const injectResult = injectPluginIntoFile(devtoolsFileId, {
-            packageName: devtoolsPackage,
-            pluginName,
-            pluginImport,
-          })
-
-          if (injectResult.success) {
-            console.log(
-              chalk.greenBright(
-                `[@tanstack/devtools-vite] Successfully added ${devtoolsPackage} to devtools!`,
-              ),
-            )
-
-            devtoolsEventClient.emit('plugin-added', {
-              packageName: devtoolsPackage,
-              success: true,
-            })
-
-            // Re-read package.json to update the UI
-            const updatedPackageJson = await readPackageJson()
-            devtoolsEventClient.emit('package-json-read', {
-              packageJson: updatedPackageJson,
-            })
-          } else {
-            console.log(
-              chalk.redBright(
-                `[@tanstack/devtools-vite] Failed to add ${devtoolsPackage} to devtools: ${injectResult.error}`,
-              ),
-            )
-
-            devtoolsEventClient.emit('plugin-added', {
-              packageName: devtoolsPackage,
-              success: false,
-              error: injectResult.error,
-            })
-          }
-        })
+          },
+        )
 
         // whenever a client mounts we send all the current info to the subscribers
-        devtoolsEventClient.on('mounted', async () => {
+        const offMounted = devtoolsEventClient.on('mounted', async () => {
           // Read it again, as it may have changed since the server started. Send
           // it first, because the outdated dependencies can take seconds.
           devtoolsEventClient.emit('package-json-read', {
@@ -633,7 +649,22 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           })
         })
 
+        const { client } = server.environments
+        packageListenerCleanups.set(client, () => {
+          offInstall()
+          offAddPlugin()
+          offBumpVersion()
+          offMounted()
+        })
+        // Vite skips `closeBundle` when the `buildEnd` of any plugin throws.
+        server.httpServer?.once('close', () => cleanupPackageListeners(client))
+
         // Console piping is now handled via HTTP endpoints in the custom-server plugin
+      },
+      // Vite calls this for each environment of a dev server that closes, also in
+      // middleware mode, where there is no `httpServer` to listen to.
+      closeBundle() {
+        cleanupPackageListeners(this.environment)
       },
       async handleHotUpdate({ file }) {
         if (file.endsWith('package.json')) {

@@ -35,14 +35,21 @@ describe('bump-package-version', () => {
   })
 
   it('should report success when the plugin has no import to add', async () => {
+    // The plugin listens once the compiler watches.
+    let startWatching: (() => Promise<void>) | undefined
     new TanStackDevtoolsRspackPlugin().apply({
       options: { mode: 'development' },
       hooks: {
         beforeCompile: { tap: () => {}, tapPromise: () => {} },
-        watchRun: { tapPromise: () => {} },
+        watchRun: {
+          tapPromise: (_: string, callback: () => Promise<void>) => {
+            startWatching = callback
+          },
+        },
         done: { tap: () => {} },
       },
     })
+    await startWatching?.()
     setDevtoolsFileId('/app/src/main.tsx')
 
     globalThis.__TANSTACK_EVENT_TARGET__?.dispatchEvent(
