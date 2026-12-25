@@ -137,6 +137,11 @@ export interface PluginInjection {
      */
     importName: string
     /**
+     * The subpath of the package to import from, without a leading `./`, such as `react` for
+     * `@tanstack/devtools-a11y/react`. If omitted, the plugin is imported from the package itself.
+     */
+    subpath?: string
+    /**
      * With `jsx`, the export is rendered as a component in the `render` of a new plugin. With
      * `function`, it is called without arguments and returns the plugin.
      */
