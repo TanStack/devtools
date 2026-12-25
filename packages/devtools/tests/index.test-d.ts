@@ -27,6 +27,20 @@ describe('TanStackDevtoolsPlugin', () => {
     })
   })
 
+  it('should pass an optional visible flag to render', () => {
+    assertType<TanStackDevtoolsPlugin>({
+      name: 'Test',
+      render: (_el, props) => {
+        expectTypeOf(props.visible).toEqualTypeOf<boolean | undefined>()
+      },
+    })
+    // Props built without it, as by a caller that does not know, still fit.
+    assertType<TanStackDevtoolsPluginProps>({
+      theme: 'dark',
+      devtoolsOpen: true,
+    })
+  })
+
   it('should require a render', () => {
     // @ts-expect-error the render is required
     assertType<TanStackDevtoolsPlugin>({ name: 'Test' })

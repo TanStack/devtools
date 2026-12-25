@@ -5,7 +5,10 @@ import { isTanStackDevtoolsImport } from './devtools-packages'
 import type { JSXElement, JSXOpeningElement } from 'oxc-parser'
 
 /**
- * Extract component names referenced in the `plugins` prop of a devtools element.
+ * Extracts the names of the components, functions and variables used in the `plugins` prop of a
+ * devtools element. Only array literals are read.
+ * @param opening - The opening tag of the devtools element.
+ * @returns The names in the order they are used, which may contain duplicates.
  */
 function getPluginReferences(opening: JSXOpeningElement): Array<string> {
   const refs: Array<string> = []
@@ -85,6 +88,15 @@ function getPluginReferences(opening: JSXOpeningElement): Array<string> {
   return refs
 }
 
+/**
+ * Removes the TanStack devtools imports and elements from a module, along with named imports that
+ * were only used in their `plugins` prop. Elements that are not direct children of another JSX
+ * element or fragment become `null`.
+ * @param code - The code of the module, parsed as TSX.
+ * @param id - The module ID. A query is ignored.
+ * @returns The new code and its source map, or `undefined` if the module imports nothing from the
+ * devtools or cannot be parsed.
+ */
 export function removeDevtools(code: string, id: string) {
   const filePath = id.split('?')[0]!
 

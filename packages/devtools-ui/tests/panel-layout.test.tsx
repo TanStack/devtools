@@ -1,3 +1,4 @@
+// cspell:ignore Queryv
 import { render } from '@solidjs/web'
 import { For, Show, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'

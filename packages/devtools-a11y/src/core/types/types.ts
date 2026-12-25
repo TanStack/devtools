@@ -1,10 +1,13 @@
 /**
- * Severity threshold for filtering issues
+ * The impact of an issue, from most to least severe. As a threshold, it includes the levels above
+ * it.
  */
 export type SeverityThreshold = 'critical' | 'serious' | 'moderate' | 'minor'
 
 /**
- * Rule set presets
+ * The axe-core rules to run, picked by their tags. Each WCAG preset includes the lower levels and
+ * versions, and `all` runs every rule that axe-core runs by default. The custom rules run with
+ * every preset.
  */
 export type RuleSetPreset =
   | 'wcag2a'
@@ -16,7 +19,7 @@ export type RuleSetPreset =
   | 'all'
 
 /**
- * Rule categories (axe-core tags)
+ * The axe-core category tags that the settings filter the rule list by. `all` turns the filter off.
  */
 export type RuleCategory =
   | 'all'
@@ -35,143 +38,266 @@ export type RuleCategory =
   | 'cat.time-and-media'
 
 /**
- * Represents a single node affected by an accessibility issue
+ * An element affected by an accessibility issue.
  */
 export interface A11yNode {
-  /** CSS selector for the element */
+  /**
+   * The CSS selector used to find the element on the page. If axe-core returns several, for an
+   * element inside a frame for example, they are joined with commas.
+   */
   selector: string
-  /** HTML snippet of the element */
+  /**
+   * The HTML of the element. The custom rules cut it to 200 characters.
+   */
   html: string
-  /** XPath to the element (optional) */
+  /**
+   * The XPath of the element. The audit does not ask axe-core for it, so it is not set.
+   */
   xpath?: string
-  /** Failure summary for this specific node */
+  /**
+   * The explanation by axe-core of how to fix the element. Not set by the custom rules.
+   */
   failureSummary?: string
 }
 
 /**
- * Represents a single accessibility issue
+ * A rule broken by an element. A rule that several elements break gives one issue for each of them.
  */
 export interface A11yIssue {
-  /** Unique identifier for this issue instance */
+  /**
+   * The ID of this issue. It includes the time of the audit, so the same problem gets another ID in
+   * the next one.
+   */
   id: string
-  /** The axe-core rule ID */
+  /**
+   * The ID of the axe-core or custom rule.
+   */
   ruleId: string
-  /** Impact severity level */
+  /**
+   * The severity of the issue. It is `minor` if axe-core gives none.
+   */
   impact: SeverityThreshold
-  /** Human-readable description of the issue */
+  /**
+   * The text shown in the issue list. For axe-core rules it is the failure summary of the element,
+   * or the description of the rule if there is none.
+   */
   message: string
-  /** Detailed help text */
+  /**
+   * The short statement of what the rule requires.
+   */
   help: string
-  /** URL to learn more about this issue */
+  /**
+   * The URL of the page behind the "Learn more" link.
+   */
   helpUrl: string
-  /** WCAG tags associated with this rule */
+  /**
+   * The tags of the rule that start with `wcag` or `section508`.
+   */
   wcagTags: Array<string>
-  /** DOM nodes affected by this issue */
+  /**
+   * The affected elements. The audit creates an issue for each element, so there is one entry.
+   */
   nodes: Array<A11yNode>
-  /** Whether this issue meets the current severity threshold */
+  /**
+   * Whether the impact is at or above the threshold the audit ran with. It is `false` if axe-core
+   * gives no impact.
+   */
   meetsThreshold: boolean
-  /** Timestamp when this issue was detected */
+  /**
+   * The time the issue was created, in milliseconds since the Unix epoch.
+   */
   timestamp: number
 }
 
 /**
- * Summary statistics for an audit
+ * The counts of an audit. The issue counts include issues below the severity threshold.
  */
 export interface A11ySummary {
+  /**
+   * The number of issues of any severity.
+   */
   total: number
+  /**
+   * The number of issues with `critical` impact.
+   */
   critical: number
+  /**
+   * The number of issues with `serious` impact.
+   */
   serious: number
+  /**
+   * The number of issues with `moderate` impact.
+   */
   moderate: number
+  /**
+   * The number of issues with `minor` impact, or with none given by axe-core.
+   */
   minor: number
+  /**
+   * The number of axe-core rules that passed for at least one element. The custom rules are not
+   * counted.
+   */
   passes: number
+  /**
+   * The number of axe-core rules that could not be decided and need a manual check.
+   */
   incomplete: number
 }
 
 /**
- * Result of an accessibility audit
+ * The result of an accessibility audit. A failed audit also gives a result, with no issues.
  */
 export interface A11yAuditResult {
-  /** All issues found */
+  /**
+   * The issues found by axe-core, then those of the custom rules, including issues below the
+   * threshold.
+   */
   issues: Array<A11yIssue>
-  /** Summary statistics */
+  /**
+   * The number of issues by severity, and of passed and undecided rules.
+   */
   summary: A11ySummary
-  /** Timestamp when the audit was run */
+  /**
+   * The time the audit finished, in milliseconds since the Unix epoch.
+   */
   timestamp: number
-  /** URL of the page audited */
+  /**
+   * The URL of the audited page, or an empty string if there is no `window`.
+   */
   url: string
-  /** Description of the context (document, selector, or element) */
+  /**
+   * What was audited: `document`, the selector, or the tag name and ID of the element.
+   */
   context: string
-  /** Time taken to run the audit in ms */
+  /**
+   * The time the audit took, in milliseconds.
+   */
   duration: number
 }
 
 /**
- * Configuration for custom rules
+ * Turns the custom rules on or off.
  */
 export interface CustomRulesConfig {
-  /** Enable click-handler-on-non-interactive rule (default: true) */
+  /**
+   * Set this to `false` to skip the `click-handler-on-non-interactive` rule.
+   * @defaultValue true
+   */
   clickHandlerOnNonInteractive?: boolean
-  /** Enable mouse-only-event-handlers rule (default: true) */
+  /**
+   * Set this to `false` to skip the `mouse-only-event-handlers` rule.
+   * @defaultValue true
+   */
   mouseOnlyEventHandlers?: boolean
-  /** Enable static-element-interaction rule (default: true) */
+  /**
+   * Set this to `false` to skip the `static-element-interaction` rule.
+   * @defaultValue true
+   */
   staticElementInteraction?: boolean
 }
 
 /**
- * Options for running an audit
+ * Options for `runAudit`.
  */
 export interface A11yAuditOptions {
-  /** Minimum severity to report (default: 'serious') */
+  /**
+   * The lowest severity for which an issue gets `meetsThreshold: true`. Issues below it are still
+   * returned.
+   * @defaultValue 'serious'
+   */
   threshold?: SeverityThreshold
-  /** DOM context to audit (default: document) */
+  /**
+   * The document, element or CSS selector to audit. A selector that matches nothing makes the audit
+   * fail.
+   * @defaultValue document
+   */
   context?: Document | Element | string
-  /** Rule set preset to use (default: 'wcag21aa') */
+  /**
+   * The preset that picks the axe-core rules to run.
+   * @defaultValue 'wcag21aa'
+   */
   ruleSet?: RuleSetPreset
-  /** Specific rules to enable (overrides ruleSet) */
+  /**
+   * The IDs of the only axe-core rules to run. If not empty, they replace `ruleSet`, and
+   * `disabledRules` does not turn any of them off.
+   */
   enabledRules?: Array<string>
-  /** Specific rules to disable */
+  /**
+   * The IDs of the axe-core rules to skip. An ID that axe-core does not know, such as the one of a
+   * custom rule, makes the audit fail. Use `customRules` to skip those.
+   */
   disabledRules?: Array<string>
-  /** Selectors to exclude from auditing */
+  /**
+   * CSS selectors of elements that axe-core skips, in addition to the devtools. The custom rules do
+   * not use them.
+   */
   exclude?: Array<string>
-  /** Configuration for custom rules (default: all enabled) */
+  /**
+   * The custom rules to turn off. Those not set here run.
+   */
   customRules?: CustomRulesConfig
 }
 
 /**
- * Options for the A11y plugin
+ * The settings of the panel, saved in `localStorage`.
  */
 export interface A11yPluginOptions {
-  /** Minimum severity threshold (default: 'serious') */
+  /**
+   * The lowest severity shown in the panel and highlighted on the page.
+   * @defaultValue 'serious'
+   */
   threshold?: SeverityThreshold
 
-  /** Rule set preset (default: 'wcag21aa') */
+  /**
+   * The preset that picks the axe-core rules of the next audit.
+   * @defaultValue 'wcag21aa'
+   */
   ruleSet?: RuleSetPreset
 
-  /** Show visual overlays on page (default: true) */
+  /**
+   * Set this to `false` to stop highlighting all issues on the page. A selected issue is still
+   * highlighted.
+   * @defaultValue true
+   */
   showOverlays?: boolean
 
-  /** Persist settings to localStorage (default: true) */
+  /**
+   * Set this to `false` to ignore the saved settings when `mergeConfig` builds the configuration.
+   * `saveConfig` does not check it.
+   * @defaultValue true
+   */
   persistSettings?: boolean
 
-  /** Rules to disable (by rule ID) */
+  /**
+   * The IDs of the axe-core rules to skip in audits. Their issues in the current result are hidden
+   * too. The ID of a custom rule makes the next audit fail. None by default.
+   */
   disabledRules?: Array<string>
 }
 
 /**
- * Export format options
+ * The file types an audit result can be downloaded as.
  */
 export type ExportFormat = 'json' | 'csv'
 
 /**
- * Export options
+ * Options for `exportAuditResults`.
  */
 export interface ExportOptions {
-  /** Export format */
+  /**
+   * The file type to download, which also sets the file extension.
+   */
   format: ExportFormat
-  /** Include passing rules in export */
+  /**
+   * Whether to include passed rules. The exports do not use it yet.
+   */
   includePasses?: boolean
-  /** Include incomplete rules in export */
+  /**
+   * Whether to include undecided rules. The exports do not use it yet.
+   */
   includeIncomplete?: boolean
-  /** Custom filename (without extension) */
+  /**
+   * The file name without the extension. By default it is `a11y-audit-` and the current time.
+   */
   filename?: string
 }

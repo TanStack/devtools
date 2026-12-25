@@ -90,6 +90,12 @@ type SocialReport = {
   missing: Array<string>
 }
 
+/**
+ * Renders the card a social network may display for a shared link. Placeholders stand in for a
+ * missing image, title or description, and the address of the page for a missing URL.
+ * @param props - The tags found on the page, and the name and brand color of the network.
+ * @returns The preview card.
+ */
 function SocialPreview(props: {
   meta: SocialMeta
   color: string
@@ -136,13 +142,22 @@ function SocialPreview(props: {
   )
 }
 
+/**
+ * Previews the current page as a shared link on each supported social network, and lists the meta
+ * tags that are missing. It updates when the `<head>` of the page changes.
+ * @returns The section with a preview for each network.
+ */
 export function SocialPreviewsSection() {
   const [reports, setReports] = createSignal<Array<SocialReport>>(analyzeHead())
   const styles = createStyles()
 
+  /**
+   * Looks for the meta tags of each network in the `<head>`. Tags without content count as missing.
+   * @returns One report per network, in the order of `SOCIALS`.
+   */
   function analyzeHead(): Array<SocialReport> {
     const metaTags = Array.from(document.head.querySelectorAll('meta'))
-    const reports: Array<SocialReport> = []
+    const nextReports: Array<SocialReport> = []
 
     for (const social of SOCIALS) {
       const found: Partial<SocialMeta> = {}
@@ -163,9 +178,9 @@ export function SocialPreviewsSection() {
           missing.push(tag.key)
         }
       }
-      reports.push({ network: social.network, found, missing })
+      nextReports.push({ network: social.network, found, missing })
     }
-    return reports
+    return nextReports
   }
 
   createHeadChanges(() => {
@@ -182,18 +197,18 @@ export function SocialPreviewsSection() {
       <div class={styles().seoPreviewSection}>
         <For each={reports()}>
           {(report, i) => {
-            const social = SOCIALS[i()]
+            const social = () => SOCIALS[i()]
             return (
               <div>
                 <SocialPreview
                   meta={report.found}
-                  color={social!.color}
-                  network={social!.network}
+                  color={social()!.color}
+                  network={social()!.network}
                 />
                 {report.missing.length > 0 ? (
                   <>
                     <div class={styles().seoMissingTagsSection}>
-                      <strong>Missing tags for {social?.network}:</strong>
+                      <strong>Missing tags for {social()?.network}:</strong>
 
                       <ul class={styles().seoMissingTagsList}>
                         <For each={report.missing}>

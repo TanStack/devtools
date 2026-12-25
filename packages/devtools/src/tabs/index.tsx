@@ -4,6 +4,9 @@ import { SettingsTab } from './settings-tab'
 import type { JSX } from '@solidjs/web'
 
 // Written out, not taken from `tabs`, so the public types do not need Solid.
+/**
+ * The ID of a built-in tab, stored as `activeTab` in the devtools state.
+ */
 export type TabName = 'plugins' | 'seo' | 'settings'
 
 export const tabs = [

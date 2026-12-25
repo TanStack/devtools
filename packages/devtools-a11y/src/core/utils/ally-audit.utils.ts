@@ -18,7 +18,7 @@ import type {
 } from '../types/types.js'
 
 /**
- * Severity levels mapped to numeric values for comparison
+ * The rank of each severity, used to compare them. A higher number is more severe.
  */
 const IMPACT_SEVERITY: Record<SeverityThreshold, number> = {
   critical: 4,
@@ -28,7 +28,7 @@ const IMPACT_SEVERITY: Record<SeverityThreshold, number> = {
 }
 
 /**
- * Rule set configurations for different presets
+ * The axe-core options of each preset. `all` sets none, so axe-core runs its default rules.
  */
 const RULE_SET_CONFIGS: Record<RuleSetPreset, Partial<RunOptions>> = {
   wcag2a: {
@@ -73,7 +73,11 @@ const RULE_SET_CONFIGS: Record<RuleSetPreset, Partial<RunOptions>> = {
 }
 
 /**
- * Check if an impact level meets or exceeds the threshold
+ * Checks whether an impact is at or above a threshold.
+ * @param impact - The impact given by axe-core, which can be missing.
+ * @param threshold - The lowest severity that counts.
+ * @returns `true` if the impact is at least as severe as the threshold, `false` if it is lower or
+ * missing.
  */
 export function meetsThreshold(
   impact: SeverityThreshold | null | undefined,
@@ -84,7 +88,10 @@ export function meetsThreshold(
 }
 
 /**
- * Convert axe-core results to our issue format
+ * Converts the violations found by axe-core to issues, one for each affected element.
+ * @param results - The results of the axe-core run.
+ * @param threshold - The severity used to set `meetsThreshold` on each issue. No issue is left out.
+ * @returns The issues, in the order of the violations.
  */
 function convertToIssues(
   results: AxeResults,
@@ -127,8 +134,11 @@ function convertToIssues(
 }
 
 /**
- * Create summary statistics from issues array
- * Used when combining axe-core results with custom rule results
+ * Counts the issues by severity. The axe-core results alone are not enough, because the custom
+ * rules add issues too.
+ * @param axeResults - The axe-core results, read for the passed and incomplete rules.
+ * @param issues - The issues of axe-core and the custom rules.
+ * @returns The counts of the audit.
  */
 function createSummary(
   axeResults: AxeResults,
@@ -158,7 +168,9 @@ function createSummary(
 }
 
 /**
- * Get the context description for logging
+ * Returns the text that names the audited part of the page in the result.
+ * @param context - The document, element or selector that is audited.
+ * @returns The selector itself, `document`, or the tag name of the element with its ID.
  */
 function getContextDescription(context: Document | Element | string): string {
   if (typeof context === 'string') {
@@ -174,7 +186,7 @@ function getContextDescription(context: Document | Element | string): string {
 }
 
 /**
- * Default selectors to exclude from auditing (devtools panels, overlays, etc.)
+ * The devtools and highlight tooltips, which axe-core always skips.
  */
 const DEFAULT_EXCLUDE_SELECTORS = [
   // TanStack Devtools root container
@@ -187,7 +199,10 @@ const DEFAULT_EXCLUDE_SELECTORS = [
 ]
 
 /**
- * Run an accessibility audit using axe-core
+ * Audits the page with axe-core and the custom rules. If the audit fails, the error is logged and
+ * the result has no issues.
+ * @param options - What to audit, and with which rules.
+ * @returns The issues of both, including those below the threshold, with their counts.
  */
 export async function runAudit(
   options: A11yAuditOptions = {},
@@ -313,7 +328,9 @@ export async function runAudit(
 }
 
 /**
- * Get a list of all available axe-core rules plus custom rules
+ * Returns every axe-core rule and custom rule, whatever the rule set, for the rule list in the
+ * settings.
+ * @returns The ID, description and tags of each rule, with the custom rules last.
  */
 export function getAvailableRules(): Array<{
   id: string
@@ -333,8 +350,18 @@ export function getAvailableRules(): Array<{
   return [...axeRules, ...customRules]
 }
 
+/**
+ * The severities from most to least severe, in the order the panel shows them.
+ */
 export const IMPACTS = ['critical', 'serious', 'moderate', 'minor'] as const
 
+/**
+ * Removes the issues below a threshold. It compares the impact again instead of reading
+ * `meetsThreshold`, so it also works after the threshold changed.
+ * @param issues - The issues to filter. The array is not changed.
+ * @param threshold - The lowest severity to keep.
+ * @returns The issues at or above the threshold.
+ */
 export const filterIssuesAboveThreshold = (
   issues: A11yAuditResult['issues'],
   threshold: SeverityThreshold,

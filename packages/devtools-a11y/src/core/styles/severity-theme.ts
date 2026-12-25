@@ -13,6 +13,13 @@ const severity = {
   { role: StatusRole; label: string; outline: string }
 >
 
+/**
+ * Returns how a severity looks in the panel and on the page. `critical` and `serious` share their
+ * colors and differ in the outline width.
+ * @param impact - The severity to style.
+ * @param theme - The theme whose colors are used.
+ * @returns The label, the CSS outline width and style, and the colors.
+ */
 export function getSeverityStyle(
   impact: SeverityThreshold,
   theme: TanStackDevtoolsTheme,

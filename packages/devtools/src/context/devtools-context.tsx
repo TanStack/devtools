@@ -4,6 +4,7 @@ import {
   createEffect,
   createStore,
   reconcile,
+  untrack,
 } from 'solid-js'
 import { getDefaultActivePlugins } from '../utils/get-default-active-plugins'
 import {
@@ -27,81 +28,116 @@ import type {
   TanStackDevtoolsTheme,
 } from './devtools-store'
 
+/**
+ * The props passed to the `render` and `name` functions of a plugin.
+ */
 export interface TanStackDevtoolsPluginProps {
+  /**
+   * The current color theme of the devtools, for the plugin to match.
+   */
   theme: TanStackDevtoolsTheme
+  /**
+   * Whether the devtools panel is open. A plugin stays mounted while the panel is closed, so it can
+   * use this to pause its work.
+   */
   devtoolsOpen: boolean
+  /**
+   * Whether the plugin's pane is the one shown in the devtools: its tab is the
+   * one shown in its group, and the plugins are shown rather than another
+   * destination such as Settings or the Marketplace. Both hide the pane without
+   * unmounting it, so `render` is called again with `false`. It does not
+   * reflect `devtoolsOpen`: closing the devtools leaves it as it is.
+   *
+   * Passed to `render` only, not to a `name` function. `undefined` means the
+   * caller does not know, so treat it as visible.
+   */
+  visible?: boolean
 }
+/**
+ * A plugin shown in the devtools. It appears in the plugin strip until it is opened, and then has a
+ * pane of its own.
+ */
 export interface TanStackDevtoolsPlugin {
   /**
-   * Name to be displayed in the devtools UI.
-   * If a string, it will be used as the plugin name.
-   * If a function, it will be called with the mount element.
-   *
-   * Example:
+   * The name shown in the devtools. A string is used as is. A function renders the title into the
+   * given heading in the plugin strip, and is called again when the theme or the open state
+   * changes. The tab of an open pane cannot use a function, so it shows the `id` instead.
+   * @example
    * ```ts
-   *   {
-   *     // If a string, it will be used as the plugin name
-   *     name: "Your Plugin",
-   *     render: () => {}
-   *   }
+   * const plugin: TanStackDevtoolsPlugin = {
+   *   name: 'Your Plugin',
+   *   render: () => {},
+   * }
    * ```
-   * or
-   *
+   * @example
    * ```ts
-   *   {
-   *     // If a function, it will be called with the mount element
-   *     name: (el) => {
-   *       el.innerText = "Your Plugin Name"
-   *       // Your name logic here
-   *     },
-   *     render: () => {}
-   *   }
+   * const plugin: TanStackDevtoolsPlugin = {
+   *   name: (el) => {
+   *     el.innerText = 'Your Plugin Name'
+   *   },
+   *   render: () => {},
+   * }
    * ```
    */
   name:
     | string
     | ((el: HTMLHeadingElement, props: TanStackDevtoolsPluginProps) => void)
   /**
-   * Unique identifier for the plugin.
-   * If not provided, it will be generated based on the name.
+   * The unique ID of the plugin, which local storage uses to remember its pane. If omitted, it is
+   * made from the name and the index of the plugin, or from the index alone if `name` is a
+   * function, so it changes when the plugins are reordered.
    */
   id?: string
   /**
-   * Whether the plugin should be open by default when there are no active plugins.
-   * If true, this plugin will be added to activePlugins on initial load when activePlugins is empty.
-   * @default false
+   * Set this to `true` to open the plugin on load when no plugin is open. At most 18 plugins are
+   * opened this way. If there is only one plugin, it is opened regardless.
+   * @defaultValue false
    */
   defaultOpen?: boolean
   /**
-   * Render the plugin UI by using the provided element. This function will be called
-   * when the plugin tab is clicked and expected to be mounted.
-   * @param el The mount element for the plugin.
-   * @returns void
-   *
-   * Example:
+   * Renders the plugin into its pane. It is called when the pane opens, and again with the same
+   * element when the props change or other plugins open or close, so it must not add its content
+   * twice.
+   * @param el - The mount element for the plugin.
+   * @param props - The theme and the visibility of the plugin.
+   * @example
    * ```ts
+   * const plugin: TanStackDevtoolsPlugin = {
+   *   name: 'Your Plugin',
    *   render: (el) => {
-   *     el.innerHTML = "<h1>Your Plugin</h1>"
-   *   }
+   *     el.innerHTML = '<h1>Your Plugin</h1>'
+   *   },
+   * }
    * ```
    */
   render: (el: HTMLDivElement, props: TanStackDevtoolsPluginProps) => void
-  /** Called when the plugin strip removes this title heading, including when the pane opens. */
+  /**
+   * Called when the plugin strip removes this title heading, including when the pane opens.
+   */
   destroyTitle?: (heading: HTMLHeadingElement) => void
+  /**
+   * Called with the plugin ID when its pane closes, before the mount element is removed. This
+   * includes removing the plugin and unmounting the devtools, but not hiding the pane behind
+   * another tab.
+   */
   destroy?: (pluginId: string) => void
 }
+/**
+ * Holds the store of the devtools and the functions that update it. {@link DevtoolsProvider}
+ * provides it.
+ */
 export const DevtoolsContext = createContext<{
   store: DevtoolsStore
   setStore: (
     updater: (prev: DevtoolsStore) => DevtoolsStore | Partial<DevtoolsStore>,
   ) => void
   /**
-   * Swap the layout tree wholesale.
+   * Replaces the whole layout tree and saves it.
    *
-   * Needed because a Solid store *merges* object nodes rather than replacing
-   * them: writing the layout through `setStore` leaves behind keys the old shape
-   * had and the new one does not. Closing one of three panes would keep the third
-   * child, so the layout never collapsed and the surviving pane never grew.
+   * Needed because a Solid store *merges* object nodes rather than replacing them: writing the
+   * layout through `setStore` leaves behind keys the old shape had and the new one does not.
+   * Closing one of three panes would keep the third child, so the layout never collapsed and the
+   * surviving pane never grew.
    */
   replaceLayout: (next: DevtoolsStore['state']['layout']) => void
   /**
@@ -160,6 +196,13 @@ const generatePluginId = (plugin: TanStackDevtoolsPlugin, index: number) => {
   return index.toString()
 }
 
+/**
+ * Reads the saved state from local storage and repairs its layout, which drops plugins that no
+ * longer exist. If the repair changed anything, the state is written back.
+ * @param plugins - The plugins the devtools were given. Their IDs are the only ones kept in the
+ * layout.
+ * @returns The saved state, or `undefined` if there is none or it is not valid JSON.
+ */
 export function getStateFromLocalStorage(
   plugins: Array<TanStackDevtoolsPlugin> | undefined,
 ) {
@@ -191,6 +234,14 @@ export function getStateFromLocalStorage(
   return existingState
 }
 
+/**
+ * Builds the initial store from local storage, the config and the defaults, in that order of
+ * priority. `hideInAutomation` is the exception: a saved value is ignored. If no plugin is open,
+ * the ones from `getDefaultActivePlugins` are opened.
+ * @param config - The config the devtools were given.
+ * @param plugins - The plugins the devtools were given. Those without an `id` get a generated one.
+ * @returns The initial value of the store.
+ */
 export const getExistingStateFromStorage = (
   config?: TanStackDevtoolsConfig,
   plugins?: Array<TanStackDevtoolsPlugin>,
@@ -237,15 +288,27 @@ export const getExistingStateFromStorage = (
   return state
 }
 
+/**
+ * The settings of the devtools, passed as `config` in {@link TanStackDevtoolsInit}.
+ */
 export type TanStackDevtoolsConfig = DevtoolsStore['settings']
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/**
+ * Creates the devtools store from local storage and the given config, and provides it to its
+ * children. Writes through the context's `setStore` and `replaceLayout` are saved in local storage.
+ * @param props - The children, the initial `plugins` and `config`, and the callbacks that receive
+ * the functions for updating them later.
+ * @returns The children, wrapped in the {@link DevtoolsContext} provider.
+ */
 export const DevtoolsProvider = (props: ContextProps) => {
   // `config` and `plugins` are plain values here (initial settings; plugins
   // update through `onSetPlugins`, live config keys through `onSetLiveConfig`).
-  const initial = getExistingStateFromStorage(props.config, props.plugins)
+  const initial = untrack(() =>
+    getExistingStateFromStorage(props.config, props.plugins),
+  )
   const [store, setStore] = createStore(initial)
 
   setStorageItem(TANSTACK_DEVTOOLS_STATE, JSON.stringify(initial.state))

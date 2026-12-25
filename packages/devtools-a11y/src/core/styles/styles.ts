@@ -5,6 +5,9 @@ import { createMemo } from 'solid-js'
 import { getSeverityStyle } from './severity-theme'
 import type { RuleCategory, SeverityThreshold } from '../types/types'
 
+/**
+ * The names of the rule categories shown in the settings.
+ */
 export const CATEGORY_LABELS: Record<RuleCategory, string> = {
   all: 'All Categories',
   'cat.aria': 'ARIA',
@@ -22,6 +25,9 @@ export const CATEGORY_LABELS: Record<RuleCategory, string> = {
   'cat.time-and-media': 'Time & Media',
 }
 
+/**
+ * The rule categories in the order the settings list them.
+ */
 export const CATEGORIES: Array<RuleCategory> = [
   'all',
   'cat.aria',
@@ -41,6 +47,11 @@ export const CATEGORIES: Array<RuleCategory> = [
 
 const css = goober.css
 
+/**
+ * Creates the CSS classes of the panel for a theme.
+ * @param themeName - The theme whose colors are used.
+ * @returns The class names. Styles that depend on the severity are functions that return one.
+ */
 function createA11yPanelStyles(themeName: 'light' | 'dark') {
   const theme = resolveSemanticTheme(themeName)
   const { color, font, gap, radius, shadow, space, type } = theme
@@ -560,6 +571,10 @@ function createA11yPanelStyles(themeName: 'light' | 'dark') {
   }
 }
 
+/**
+ * Creates the styles of the panel for the current theme.
+ * @returns An accessor of the class names, which changes with the theme.
+ */
 export function createStyles() {
   const { theme } = createTheme()
   const styles = createMemo(() => createA11yPanelStyles(theme()))

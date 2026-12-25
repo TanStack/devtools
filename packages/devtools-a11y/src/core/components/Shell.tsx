@@ -8,15 +8,24 @@ import { RULE_SET_LABELS, SEVERITY_LABELS } from '../utils/ui.utils'
 import { A11yIssueList } from './IssueList'
 import { A11ySettingsOverlay } from './Settings'
 
+/**
+ * Renders the panel: the header with the audit actions, the status bar, and the issues or the
+ * settings.
+ * @returns The panel, which needs an `AllyProvider` above it.
+ */
 export function Shell() {
   const styles = createStyles()
 
   // ally context
-  const { filteredIssues, allyResult, config, setConfig, triggerAllyScan } =
-    createAllyContext()
+  const {
+    filteredIssues,
+    allyResult,
+    config,
+    toggleOverlays,
+    triggerAllyScan,
+  } = createAllyContext()
 
   // ui state
-  const selectedIssueSignal = createSignal<string>('')
   const [displaySettings, setDisplaySettings] = createSignal<boolean>(false)
 
   const handleExport = (format: 'json' | 'csv') => {
@@ -24,7 +33,7 @@ export function Shell() {
     // Keep export logic in runtime via event -> overlay? export is still a direct helper.
     // We keep this import local to avoid pulling export code into the runtime module.
 
-    void import('../utils/export-audit.uitls').then((m) =>
+    void import('../utils/export-audit.utils').then((m) =>
       m.exportAuditResults(allyResult.audit!, { format }),
     )
   }
@@ -81,11 +90,7 @@ export function Shell() {
             <Button
               data-tsd-selected={showOverlayState() ? 'true' : undefined}
               variant={showOverlayState() ? 'success' : 'warning'}
-              onClick={() =>
-                setConfig((c) => {
-                  c.showOverlays = !c.showOverlays
-                })
-              }
+              onClick={toggleOverlays}
             >
               {showOverlayState() ? 'Hide' : 'Show'} Overlays
             </Button>
@@ -146,7 +151,7 @@ export function Shell() {
           </Match>
 
           <Match when={allyResult.audit && allyResult.audit.issues.length > 0}>
-            <A11yIssueList selectedIssueSignal={selectedIssueSignal} />
+            <A11yIssueList />
           </Match>
         </Switch>
       </div>

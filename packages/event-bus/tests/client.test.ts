@@ -1,3 +1,4 @@
+// cspell:ignore myhost
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ClientEventBus } from '../src/client/client'
 

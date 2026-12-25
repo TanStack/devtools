@@ -29,11 +29,36 @@ describe('createVuePanel', () => {
 
     expectTypeOf(Panel).toEqualTypeOf<
       DefineComponent<{
-        theme?: DevtoolsPanelProps['theme']
         devtoolsProps: CustomProps
       }>
     >()
     expectTypeOf(NoOpPanel).toEqualTypeOf<typeof Panel>()
+  })
+
+  it('should accept a core class with or without an `update` method', () => {
+    class CoreClassWithUpdate extends CoreClass {
+      update(_props: TanStackDevtoolsPluginProps) {
+        return true
+      }
+    }
+
+    expectTypeOf(createVuePanel(CoreClass)).toEqualTypeOf<
+      ReturnType<typeof createVuePanel<CustomProps, CoreClass>>
+    >()
+    expectTypeOf(createVuePanel(CoreClassWithUpdate)).toEqualTypeOf<
+      ReturnType<typeof createVuePanel<CustomProps, CoreClassWithUpdate>>
+    >()
+  })
+
+  it('should reject a core class whose `update` does not take the plugin props', () => {
+    class CoreClassWithInvalidUpdate extends CoreClass {
+      update(_props: number) {
+        return true
+      }
+    }
+
+    // @ts-expect-error `update` must accept the plugin props
+    createVuePanel(CoreClassWithInvalidUpdate)
   })
 })
 

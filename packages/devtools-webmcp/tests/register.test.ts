@@ -1,3 +1,4 @@
+// cspell:ignore abortlog badinstance oldstop
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerDevtoolsTools } from '../src/register'
 import type { MockInstance } from 'vitest'

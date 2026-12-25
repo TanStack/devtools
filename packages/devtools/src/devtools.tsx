@@ -68,6 +68,13 @@ const clearDocumentTheme = (document: Document, owner: symbol) => {
   previousThemeAttributes.delete(document)
 }
 
+/**
+ * Renders the devtools shell: the trigger, the panel and the source inspector, rendered into
+ * `document.body` or into the picture-in-picture window. It also handles the open hotkey and
+ * Escape, and sets the theme attribute on the document. Needs `DevtoolsProvider` and `PiPProvider`
+ * around it.
+ * @returns The shell, which is empty when `hideInAutomation` applies.
+ */
 export default function DevTools() {
   const { settings } = createDevtoolsSettings()
   const { state } = createDevtoolsState()
@@ -183,6 +190,7 @@ export default function DevTools() {
   }
   // A memo owns what it creates, so changing the hotkey disposes the old
   // shortcuts before registering the new ones.
+  // oxlint-disable-next-line solid/reactivity
   createMemo(() => {
     for (const permutation of getHotkeyPermutations(settings().openHotkey)) {
       createShortcut(permutation, () => {

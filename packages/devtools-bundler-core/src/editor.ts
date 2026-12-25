@@ -1,21 +1,37 @@
 type OpenSourceData = {
   type: 'open-source'
   data: {
-    /** The source file to open */
+    /**
+     * The source file to open.
+     */
     source?: string
-    /** The react router route ID, usually discovered via the hook useMatches */
+    /**
+     * The React Router route ID, usually discovered via the `useMatches` hook.
+     */
     routeID?: string
-    /** The line number in the source file */
+    /**
+     * The line number in the source file.
+     */
     line?: number
-    /** The column number in the source file */
+    /**
+     * The column number in the source file.
+     */
     column?: number
   }
 }
 
+/**
+ * How source files are opened when "Go to Source" or the source inspector is used.
+ */
 export type EditorConfig = {
-  /** The name of the editor, used for debugging purposes */
+  /**
+   * The name of the editor. It is only a label and does not affect how files are opened.
+   */
   name: string
-  /** Callback to open a file in the editor */
+  /**
+   * Opens a file in the editor. The line and column are 1-based numbers passed as strings, and
+   * `undefined` if unknown.
+   */
   open: (
     path: string,
     lineNumber: string | undefined,
@@ -23,6 +39,9 @@ export type EditorConfig = {
   ) => Promise<void>
 }
 
+/**
+ * The editor used when none is configured. It opens files with `launch-editor`.
+ */
 export const DEFAULT_EDITOR_CONFIG: EditorConfig = {
   name: 'VSCode',
   open: async (path, lineNumber, columnNumber) => {
@@ -37,6 +56,12 @@ export const DEFAULT_EDITOR_CONFIG: EditorConfig = {
   },
 }
 
+/**
+ * Opens the source file of an `open-source` request in the editor. Does nothing if the request has
+ * no `source`.
+ * @param options - The request and the function that opens the file.
+ * @returns A promise that settles with the one returned by `openInEditor`.
+ */
 export const handleOpenSource = async ({
   data,
   openInEditor,

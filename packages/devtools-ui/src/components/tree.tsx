@@ -9,6 +9,7 @@ import {
   getOwner,
   onCleanup,
   runWithOwner,
+  untrack,
 } from 'solid-js'
 import { createStyles } from '../styles/use-styles'
 import {
@@ -29,39 +30,143 @@ import type {
 
 export type { TreeNode, TreePath }
 
+/**
+ * The child rows that a search or filter shows for each entry, and what was read of its children.
+ * Only `rows` is reactive, so read it together with `data` to keep both up to date.
+ */
 type SearchRows = WeakMap<
   Entry,
-  () => { rows: Array<Entry>; data: TreeEntries }
+  { rows: () => Array<Entry>; data: () => TreeEntries }
 >
 
+/**
+ * The changes that `canEdit` can allow or refuse.
+ */
 type Action = 'edit' | 'delete' | 'clear' | 'bulk'
+/**
+ * The props accepted by `JsonTree`, apart from `value`.
+ */
 type Options = {
+  /**
+   * Set this to `true` to add a copy button to every row.
+   * @defaultValue false
+   */
   copyable?: boolean
+  /**
+   * The number of levels below the root that start expanded. With 0, only the root does.
+   * @defaultValue 1
+   */
   defaultExpansionDepth?: number
+  /**
+   * The paths that start collapsed.
+   */
   collapsePaths?: Array<string>
+  /**
+   * The paths that start expanded.
+   */
   expandPaths?: Array<string>
+  /**
+   * How values are formatted. `dateFormat` is the Day.js format for dates, `DDMMMYY` by default.
+   * Searches match the formatted text.
+   */
   config?: { dateFormat?: string }
+  /**
+   * The label of the root, which has none by default.
+   */
   label?: string
+  /**
+   * Renders the label of a row. Return `undefined` to keep the default label.
+   */
   renderLabel?: (node: TreeNode) => JSX.Element
+  /**
+   * Renders the value of a row. For values that can be expanded, the result is shown in front of the
+   * default content instead of replacing it. Dates and circular objects cannot be expanded. Return
+   * `undefined` to keep the default.
+   */
   renderValue?: (node: TreeNode) => JSX.Element
+  /**
+   * The number of children that a row shows before a "Show more" button. All of them are shown by
+   * default, except for custom iterables, which are read 50 items at a time.
+   */
   pageSize?: number
+  /**
+   * Decides which rows are shown. The parents of a matching row stay visible, but its children have
+   * to match as well. With `search`, rows have to match both.
+   */
   filter?: (node: TreeNode) => boolean
+  /**
+   * Shows only the rows whose label or text contains this, ignoring case, along with their parents.
+   * Matches are marked, and rows start expanded while it is set. Large values are searched in
+   * steps, with a "Continue search" button.
+   */
   search?: string
+  /**
+   * The identity of what is shown. When it changes, open editors close and rows go back to their
+   * first page.
+   */
   editKey?: string | number
+  /**
+   * Decides whether an action is offered on a row. It is only asked about actions whose callback is
+   * set. All of them are offered by default.
+   */
   canEdit?: (node: TreeNode, action: Action) => boolean
+  /**
+   * Adds an "Edit" button to strings, finite numbers, booleans and `null`, and is called with the
+   * path and the new value on save. The contents of maps, sets and other iterables do not get one.
+   * The tree does not change the data itself, so update `value` here.
+   */
   onEdit?: (path: TreePath, next: unknown) => void
+  /**
+   * Adds a "Delete" button to every row except the root and the contents of maps, sets and other
+   * iterables, and is called with the path when it is clicked.
+   */
   onDelete?: (path: TreePath) => void
+  /**
+   * Adds a "Clear" button to arrays and plain objects, and is called with the path when it is
+   * clicked. The contents of maps, sets and other iterables do not get one.
+   */
   onClear?: (path: TreePath) => void
+  /**
+   * Adds a "Bulk edit" button to arrays and plain objects, unless the rows read so far contain
+   * something that JSON cannot hold, and is called with the path and the new value on save. The new
+   * value can be any JSON value. The contents of maps, sets and other iterables do not get one.
+   */
   onBulkEdit?: (path: TreePath, next: unknown) => void
 }
+/**
+ * Renders a value as a tree that can be expanded, searched and edited. Accessors are shown as
+ * `[Accessor]` instead of being run, and circular references as `[Circular]`.
+ * @param props - The props accepted by `JsonTree`.
+ * @returns The row of the root, which contains all others.
+ * @example
+ * ```tsx
+ * import { JsonTree } from '@tanstack/devtools-ui'
+ *
+ * const state = { user: { name: 'Ada', tags: ['admin'] } }
+ *
+ * function UserState() {
+ *   return <JsonTree value={state} copyable expandPaths={['user.tags']} />
+ * }
+ * ```
+ */
 export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
   props: Omit<Options, 'collapsePaths' | 'expandPaths'> & {
+    /**
+     * The value to show. Changes in a Solid store are followed.
+     */
     value: TData
+    /**
+     * The paths that start collapsed, such as `user.tags[0]`. They win over `expandPaths` and
+     * `defaultExpansionDepth`, but not over rows that the user toggled.
+     */
     collapsePaths?: Array<TName>
+    /**
+     * The paths that start expanded, together with all of their parents.
+     */
     expandPaths?: Array<TName>
   },
 ) {
-  const read = createReader()
+  const { read, trackSearch } = createReader()
   const expansion = new Map<string, boolean>()
   const root = createMemo<Entry>(() => ({
     value: props.value,
@@ -80,11 +185,16 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
     revision()
     const owner = getOwner()
     const size = normalizedSize()
-    const updatePause = read.trackSearch()
+    const updatePause = trackSearch()
     const format = props.config?.dateFormat
     const matches: SearchRows = new WeakMap()
     const changed = new Set<() => void>()
     const misses = new WeakSet<object>()
+    /**
+     * Creates the search state of a row and starts reading its children.
+     * @param node - The row to search.
+     * @returns The search state.
+     */
     function frame(node: Entry) {
       const data = read(node, size, true)
       const rows: Array<Entry> = []
@@ -100,6 +210,9 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
         included: false,
         cyclic: node.ancestors.some((a) => a === node.value),
       }
+      /**
+       * Shows the next page of an iterable, and searches it before the rest of the tree.
+       */
       function showMore() {
         if (result.remaining || !data?.more) return
         data.more()
@@ -113,13 +226,13 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
         resume()
       }
       if (data)
-        matches.set(node, () => ({
-          rows: entries(),
-          data: {
+        matches.set(node, {
+          rows: entries,
+          data: () => ({
             ...data,
             more: !result.remaining && data.more ? showMore : undefined,
-          },
-        }))
+          }),
+        })
       return result
     }
     type Frame = ReturnType<typeof frame>
@@ -131,6 +244,10 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
     let stack = [frame(root())]
     let visibleDepth = 0
     let reveal = false
+    /**
+     * Continues the search until 200 rows were checked or 200 rows were added.
+     * @returns `true` if there is more to search.
+     */
     function advance() {
       let budget = 200
       let rowsLeft = 200
@@ -188,7 +305,7 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
           (!filter || filter(node)) &&
           (!term ||
             node.label.toLowerCase().includes(term) ||
-            text(node, format)?.toLowerCase().includes(term))
+            entryText(node, format)?.toLowerCase().includes(term))
         if (
           !hit &&
           node.value &&
@@ -204,6 +321,9 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
     }
     const [more, setMore] = createSignal(updatePause(advance()))
     changed.clear()
+    /**
+     * Runs the next step of a paused search and shows the rows it found.
+     */
     function resume() {
       // Track reads from each batch until the search changes.
       let remaining = false
@@ -233,17 +353,34 @@ export function JsonTree<TData, TName extends CollapsiblePaths<TData>>(
   )
 }
 
+/**
+ * Returns the number of children to show at a time.
+ * @param opts - The options of the tree.
+ * @returns The page size rounded down, or `Infinity` if it is not set or below 1.
+ */
 function pageSize(opts: Options) {
   return opts.pageSize && opts.pageSize >= 1
     ? Math.floor(opts.pageSize)
     : Infinity
 }
-function text(node: Entry, format?: string) {
+/**
+ * Returns the text shown as the value of a row.
+ * @param node - The row.
+ * @param format - The Day.js format for dates.
+ * @returns The text, or `undefined` for objects other than dates.
+ */
+function entryText(node: Entry, format?: string) {
   return node.ancestors.some((a) => a === node.value)
     ? '[Circular]'
     : scalar(node.value, format)
 }
 
+/**
+ * Marks every match of a search in a text, ignoring case.
+ * @param text - The text to search.
+ * @param query - The text to look for.
+ * @returns The text unchanged if nothing matches, or its parts with the matches in `mark` elements.
+ */
 function highlight(text: string, query: string) {
   if (!query) return text
   const parts: Array<JSX.Element> = []
@@ -280,19 +417,48 @@ function highlight(text: string, query: string) {
   ]
 }
 
+/**
+ * Renders a value of the tree with its label and actions, and its children while it is expanded.
+ * @param props - The props accepted by `Row`.
+ * @returns The element with the label, the value and the rows of the children.
+ */
 function Row(props: {
+  /**
+   * Called with 1 when the value cannot be bulk edited, and with -1 when it can be again. The
+   * parent cannot be bulk edited meanwhile.
+   */
   reportInvalid?: (delta: number) => void
+  /**
+   * Continues a paused search. Only the root gets it, and only while there is more to search.
+   */
   resume?: () => void
+  /**
+   * The rows found by the current search or filter. It is `undefined` when there is none.
+   */
   matches?: SearchRows
+  /**
+   * Whether rows were expanded or collapsed by the user, by path. It is shared by the whole tree.
+   */
   expansion: Map<string, boolean>
+  /**
+   * The entry to show.
+   */
   node: Entry
+  /**
+   * The props of the tree.
+   */
   options: Options & { value: unknown }
-  read: ReturnType<typeof createReader>
+  /**
+   * Reads the children of an entry.
+   */
+  read: ReturnType<typeof createReader>['read']
 }) {
   // Break long paths into separate Solid updates before the call stack fills.
-  const depth = props.node.path.length
-  const [ready, setReady] = createSignal(depth === 0 || depth % 24 !== 0)
-  if (!ready()) {
+  // A mounted row keeps its path, so its depth never changes.
+  const depth = untrack(() => props.node.path.length)
+  const startsReady = depth === 0 || depth % 24 !== 0
+  const [ready, setReady] = createSignal(startsReady)
+  if (!startsReady) {
     let disposed = false
     onCleanup(() => {
       disposed = true
@@ -301,13 +467,18 @@ function Row(props: {
       if (!disposed) setReady(true)
     })
   }
-  const expansion = props.expansion
-  const opts = props.options
+  // The same map and props object for the whole tree.
+  const expansion = untrack(() => props.expansion)
+  const opts = untrack(() => props.options)
   const styles = createStyles()
   const tree = () => styles().tree
   const root = () => !props.node.path.length
   const size = createMemo(() => pageSize(opts))
-  const result = createMemo(() => props.matches?.get(props.node)?.())
+  const result = createMemo(() => {
+    const match = props.matches?.get(props.node)
+    // `data` is not reactive. Reading `rows` here updates both after each batch.
+    return match && { rows: match.rows(), data: match.data() }
+  })
   const data = createMemo(() =>
     props.matches ? result()?.data : props.read(props.node, size()),
   )
@@ -474,7 +645,7 @@ function Row(props: {
             >
               {custom() === undefined
                 ? highlight(
-                    text(props.node, opts.config?.dateFormat) ?? '',
+                    entryText(props.node, opts.config?.dateFormat) ?? '',
                     query(),
                   )
                 : custom()}
@@ -557,7 +728,13 @@ function Row(props: {
   )
 }
 
-// JSON.parse has checked the syntax. Skip strings and read each number in full.
+/**
+ * Checks whether JSON text contains an integer that JavaScript would round, or a number that is too
+ * large. `JSON.parse` has to accept the text first, because the syntax is not checked. Strings are
+ * skipped, and each number is read in full.
+ * @param input - The JSON text.
+ * @returns `true` if parsing would change a number that way.
+ */
 function hasRoundedInteger(input: string) {
   const tokens = /"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g
   for (const [token] of input.matchAll(tokens)) {
@@ -590,13 +767,32 @@ function hasRoundedInteger(input: string) {
   return false
 }
 
+/**
+ * Renders the buttons that change a value, and the editor while it is open.
+ * @param props - The props accepted by `Actions`.
+ * @returns The buttons and the editor.
+ */
 function Actions(props: {
+  /**
+   * The entry that the actions apply to.
+   */
   node: Entry
+  /**
+   * The props of the tree.
+   */
   options: Options & { value: unknown }
+  /**
+   * Whether the value is an array or a plain object, which can be cleared and bulk edited.
+   */
   collection: boolean
+  /**
+   * Whether something in the value is known not to fit into JSON, which hides the "Bulk edit"
+   * button.
+   */
   invalidBulk: boolean
 }) {
-  const opts = props.options
+  // The same props object for the whole tree.
+  const opts = untrack(() => props.options)
   const allowed = (action: Action) => opts.canEdit?.(props.node, action) ?? true
   const target = createMemo(() => props.node.value)
   const ancestors = createMemo(() => props.node.ancestors)
@@ -641,6 +837,11 @@ function Actions(props: {
     disposed = true
   })
   const [invalid, setInvalid] = createSignal(false)
+  /**
+   * Opens the editor with the current value. Nothing happens if JSON cannot hold it exactly.
+   * @param button - The clicked button, which gets the focus back when the editor closes.
+   * @param bulk - Whether a whole object or array is edited.
+   */
   function begin(button: HTMLButtonElement, bulk: boolean) {
     const text = editText(target())
     if (text === undefined) return
@@ -648,13 +849,27 @@ function Actions(props: {
     setInvalid(false)
     setDraft({ node: props.node, button, bulk, initial: text })
   }
+  /**
+   * Closes the editor without saving and moves the focus back to the button that opened it.
+   */
   function closeDraft() {
     const button = draft()?.button
     revision++
     setDraft(undefined)
     if (button?.isConnected) button.focus()
   }
-  function isCurrent({ node, initial }: Draft, active: () => boolean) {
+  /**
+   * Checks whether a draft still edits the value that it was opened for: the same path, parents and
+   * content.
+   * @param draft - The draft to check.
+   * @param active - Returns whether the draft is still open. It is asked again after each read,
+   * because reading can run code of the page.
+   * @returns `true` if the draft can be saved.
+   */
+  function isCurrent(
+    { node, initial: initialText }: Draft,
+    active: () => boolean,
+  ) {
     const root = opts.value
     let value = root
     if (!active()) return false
@@ -670,12 +885,16 @@ function Actions(props: {
     }
     return (
       Object.is(value, node.value) &&
-      editText(value) === initial &&
+      editText(value) === initialText &&
       Object.is(root, opts.value) &&
       active()
     )
   }
   let submitting = false
+  /**
+   * Saves the draft, unless a save is already running.
+   * @param input - The text in the editor.
+   */
   function submit(input: string) {
     const current = draft()
     if (!current || submitting) return
@@ -686,6 +905,12 @@ function Actions(props: {
       submitting = false
     }
   }
+  /**
+   * Checks the text and passes the new value to the edit callback. An error is shown for invalid
+   * values, and the editor closes if the value in the tree changed meanwhile.
+   * @param current - The draft to save.
+   * @param input - The text in the editor.
+   */
   function save(current: Draft, input: string) {
     const { button } = current
     const { ownerDocument } = button

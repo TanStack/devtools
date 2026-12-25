@@ -10,10 +10,20 @@ import type {
 
 type MountedComponent = ReturnType<typeof ComponentHost>
 
+/**
+ * The `TanStackDevtoolsSvelteAdapter` connects the `TanStackDevtools` component to the devtools
+ * core. It mounts the components of the plugins into the elements the core gives it.
+ */
 export class TanStackDevtoolsSvelteAdapter {
   private devtools: TanStackDevtoolsCore | null = null
   private mountedComponents = new Map<HTMLElement, MountedComponent>()
 
+  /**
+   * Creates the devtools and mounts them into `target`. They load asynchronously, so `target` is
+   * still empty when this returns.
+   * @param target - The element that hosts the devtools.
+   * @param init - The current props of the `TanStackDevtools` component.
+   */
   mount(target: HTMLElement, init: TanStackDevtoolsSvelteInit) {
     const pluginsMap = this.getPluginsMap(init.plugins)
 
@@ -26,6 +36,11 @@ export class TanStackDevtoolsSvelteAdapter {
     this.devtools.mount(target)
   }
 
+  /**
+   * Passes changed props to the devtools. Does nothing when they are not mounted. `eventBusConfig`
+   * and the persisted settings in `config` do not change after mount.
+   * @param init - The current props of the `TanStackDevtools` component.
+   */
   update(init: TanStackDevtoolsSvelteInit) {
     if (this.devtools) {
       this.devtools.setConfig({
@@ -42,6 +57,9 @@ export class TanStackDevtoolsSvelteAdapter {
     }
   }
 
+  /**
+   * Unmounts the components of all plugins, then the devtools.
+   */
   destroy() {
     this.destroyAllComponents()
     if (this.devtools) {

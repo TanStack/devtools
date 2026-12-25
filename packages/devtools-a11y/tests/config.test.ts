@@ -132,5 +132,14 @@ describe('config', () => {
       const config = mergeConfig()
       expect(config).toStrictEqual(DEFAULT_CONFIG)
     })
+
+    it("should not share 'disabledRules' with DEFAULT_CONFIG", () => {
+      mergeConfig().disabledRules.push('color-contrast')
+      mergeConfig({ persistSettings: false }).disabledRules.push('image-alt')
+      loadConfig().disabledRules.push('label')
+
+      expect(DEFAULT_CONFIG.disabledRules).toStrictEqual([])
+      expect(mergeConfig().disabledRules).toStrictEqual([])
+    })
   })
 })

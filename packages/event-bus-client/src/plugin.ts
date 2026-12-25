@@ -4,6 +4,30 @@ declare global {
   var __TANSTACK_EVENT_TARGET__: EventTarget | null
 }
 
+/**
+ * An `EventClient` emits and listens to the devtools events of a plugin. Its event map types the
+ * payload of each event suffix, and the plugin ID is put in front of the suffix, so that plugins do
+ * not clash.
+ *
+ * The first `emit` starts connecting to the event bus: it tries up to five times, waiting
+ * `reconnectEveryMs` between attempts. Events emitted meanwhile are queued and sent once connected. If
+ * no bus answers, neither they nor any later events reach it. Listeners added with `withEventTarget`
+ * still receive the events this client emits.
+ * @example
+ * ```ts
+ * type CounterEvents = {
+ *   'count-changed': { count: number }
+ * }
+ *
+ * const client = new EventClient<CounterEvents>({ pluginId: 'counter' })
+ *
+ * const cleanup = client.on('count-changed', (event) => {
+ *   console.log(event.payload.count)
+ * })
+ *
+ * client.emit('count-changed', { count: 1 })
+ * ```
+ */
 export class EventClient<TEventMap extends Record<string, any>> {
   #enabled = true
   #pluginId: string
@@ -66,9 +90,25 @@ export class EventClient<TEventMap extends Record<string, any>> {
     enabled = true,
     reconnectEveryMs = 300,
   }: {
+    /**
+     * The ID of the plugin, put in front of the name of each of its events.
+     */
     pluginId: string
+    /**
+     * Set this to `true` to log connection attempts and events to the console.
+     * @defaultValue false
+     */
     debug?: boolean
+    /**
+     * The time in milliseconds between attempts to connect to the event bus.
+     * @defaultValue 300
+     */
     reconnectEveryMs?: number
+    /**
+     * Set this to `false` to disable the client, so that nothing is emitted and listeners are never
+     * called.
+     * @defaultValue true
+     */
     enabled?: boolean
   }) {
     this.#pluginId = pluginId
@@ -152,6 +192,10 @@ export class EventClient<TEventMap extends Record<string, any>> {
     return eventTarget
   }
 
+  /**
+   * Returns the ID the client was created with.
+   * @returns The `pluginId` passed to the constructor.
+   */
   getPluginId() {
     return this.#pluginId
   }
@@ -180,6 +224,17 @@ export class EventClient<TEventMap extends Record<string, any>> {
     this.dispatchCustomEvent('tanstack-dispatch-event', event)
   }
 
+  /**
+   * Builds the event that `emit` would send, without sending it.
+   * @param eventSuffix - The event name without the plugin ID.
+   * @param payload - The data to send with the event.
+   * @returns The event, with the plugin ID in front of the suffix as its `type`.
+   * @example
+   * ```ts
+   * const event = client.createEventPayload('count-changed', { count: 1 })
+   * // { type: 'counter:count-changed', payload: { count: 1 }, pluginId: 'counter' }
+   * ```
+   */
   createEventPayload<TEvent extends keyof TEventMap & string>(
     eventSuffix: TEvent,
     payload: TEventMap[TEvent],
@@ -190,6 +245,18 @@ export class EventClient<TEventMap extends Record<string, any>> {
       pluginId: this.#pluginId,
     }
   }
+  /**
+   * Sends an event to the event bus, connecting to it first if needed. The event is queued while
+   * connecting, and does not reach the bus if an earlier attempt to connect has failed. Listeners added
+   * with `withEventTarget` receive it either way. A disabled client drops it entirely.
+   * @param eventSuffix - The event name without the plugin ID.
+   * @param payload - The data to send with the event.
+   * @returns Nothing, so a queued or dropped event cannot be told apart from a sent one.
+   * @example
+   * ```ts
+   * client.emit('count-changed', { count: 1 })
+   * ```
+   */
   emit<TEvent extends keyof TEventMap & string>(
     eventSuffix: TEvent,
     payload: TEventMap[TEvent],
@@ -234,6 +301,24 @@ export class EventClient<TEventMap extends Record<string, any>> {
     return this.emitEventToBus(this.createEventPayload(eventSuffix, payload))
   }
 
+  /**
+   * Listens to one event of this plugin. This works without a connection to the event bus and does
+   * not start one.
+   * @param eventSuffix - The event name without the plugin ID.
+   * @param cb - Called with each event. At runtime its `type` includes the plugin ID.
+   * @param options - Set `withEventTarget` to also receive the events this client emits directly, even
+   * if no bus is connected. With a bus, `cb` is then called twice for each of them.
+   * @returns A function that removes the listener from the event bus.
+   * @see {@link EventClient#onAllPluginEvents} to listen to every event of this plugin.
+   * @example
+   * ```ts
+   * const cleanup = client.on('count-changed', (event) => {
+   *   console.log(event.payload.count)
+   * })
+   *
+   * cleanup()
+   * ```
+   */
   on<TEvent extends keyof TEventMap & string>(
     eventSuffix: TEvent,
     cb: (event: TanStackDevtoolsEvent<TEvent, TEventMap[TEvent]>) => void,
@@ -276,6 +361,20 @@ export class EventClient<TEventMap extends Record<string, any>> {
     }
   }
 
+  /**
+   * Listens to the events of all plugins, including this one.
+   * @param cb - Called with each event that goes through the event bus.
+   * @returns A function that removes the listener.
+   * @see {@link EventClient#onAllPluginEvents} to listen only to the events of this plugin.
+   * @example
+   * ```ts
+   * const cleanup = client.onAll((event) => {
+   *   console.log(event.pluginId, event.type, event.payload)
+   * })
+   *
+   * cleanup()
+   * ```
+   */
   onAll(cb: (event: TanStackDevtoolsEvent<string, any>) => void) {
     if (!this.#enabled) {
       this.debugLog('Event bus client is disabled, not registering event')
@@ -294,6 +393,20 @@ export class EventClient<TEventMap extends Record<string, any>> {
         handler,
       )
   }
+  /**
+   * Listens to all events of this plugin, whichever client emitted them.
+   * @param cb - Called with each event whose `pluginId` is the ID of this client.
+   * @returns A function that removes the listener.
+   * @see {@link EventClient#onAll} to listen to the events of all plugins.
+   * @example
+   * ```ts
+   * const cleanup = client.onAllPluginEvents((event) => {
+   *   console.log(event.type, event.payload)
+   * })
+   *
+   * cleanup()
+   * ```
+   */
   onAllPluginEvents(cb: (event: AllDevtoolsEvents<TEventMap>) => void) {
     return this.onAll((event) => {
       if (this.#pluginId && event.pluginId !== this.#pluginId) {

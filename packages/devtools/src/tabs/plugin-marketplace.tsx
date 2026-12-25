@@ -14,6 +14,14 @@ import { FRAMEWORKS } from './marketplace/types'
 import type { PackageJson } from '@tanstack/devtools-client'
 import type { PluginCard, PluginSection } from './marketplace/types'
 
+/**
+ * Lists the known devtools plugins that fit the project, and lets the user install them or add them
+ * to the devtools.
+ *
+ * It needs the `package.json` of the project, which the bundler plugin sends over the event bus. It
+ * asks for it when mounted, then up to 10 more times, every 400 ms, until it arrives.
+ * @returns The searchable list of plugin sections and the marketplace settings drawer.
+ */
 export const PluginMarketplace = () => {
   const styles = createStyles()
   const { plugins } = createPlugins()

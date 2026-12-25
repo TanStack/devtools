@@ -1,5 +1,5 @@
 import { Button, Input } from '@tanstack/devtools-ui'
-import { Show } from 'solid-js'
+import { For } from 'solid-js'
 import { createStyles } from '../styles/use-styles'
 import { uppercaseFirstLetter } from '../utils/sanitize'
 import type { KeyboardKey } from '../context/devtools-store'
@@ -20,6 +20,13 @@ const MODIFIER_DISPLAY_NAMES: Record<KeyboardKey, string> = {
   CtrlOrMeta: 'Ctrl Or Meta',
 }
 
+/**
+ * Edits one keyboard shortcut, with a toggle per modifier and a text field for the other keys. The
+ * text is split into single characters, so named keys such as `Enter` cannot be typed.
+ * @param props - The current shortcut, the modifiers to offer, and the callback that receives each
+ * change.
+ * @returns The toggles, the text field and a preview of the resulting shortcut.
+ */
 export const HotkeyConfig = (props: HotkeyConfigProps) => {
   const styles = createStyles()
 
@@ -75,21 +82,21 @@ export const HotkeyConfig = (props: HotkeyConfigProps) => {
       <h4 class={styles().hotkeyTitle}>{props.title}</h4>
       <p class={styles().hotkeyDescription}>{props.description}</p>
       <div class={styles().settingsModifiers}>
-        <Show keyed when={props.hotkey}>
-          {props.modifiers.map((modifier) => {
-            const enabled = props.hotkey.includes(modifier)
+        <For each={props.modifiers}>
+          {(modifier) => {
+            const enabled = () => props.hotkey.includes(modifier)
             return (
               <Button
                 variant="secondary"
-                aria-pressed={enabled ? 'true' : 'false'}
+                aria-pressed={enabled() ? 'true' : 'false'}
                 onClick={() => toggleModifier(modifier)}
-                outline={!enabled}
+                outline={!enabled()}
               >
                 {MODIFIER_DISPLAY_NAMES[modifier] || modifier}
               </Button>
             )
-          })}
-        </Show>
+          }}
+        </For>
       </div>
       <Input
         label="Key"
