@@ -8,9 +8,6 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { Plugin } from 'vite'
 
-const code =
-  '[__TANSTACK_DEVTOOLS_PROTOCOL__, __TANSTACK_DEVTOOLS_HOST__, __TANSTACK_DEVTOOLS_PORT__]'
-
 function listen(server: Server, port: number) {
   return new Promise<number>((resolve) => {
     server.listen(port, 'localhost', () =>
@@ -29,7 +26,7 @@ function getFreePort() {
 }
 
 // Runs `configureServer` before `httpServer` listens, as Vite does, and returns
-// a function that reads the connection injected into the browser code.
+// a function that reads the connection from the module the browser code imports.
 async function setup(options: {
   https: boolean
   httpServer: Server | null
@@ -60,11 +57,18 @@ async function setup(options: {
   })
 
   const { handler } = find('@tanstack/devtools:connection-injection')
-    .transform as unknown as { handler: (code: string, id: string) => string }
-  return () =>
-    JSON.parse(
-      handler(code, '/node_modules/@tanstack/devtools-event-bus/client.js'),
+    .load as unknown as { handler: (id: string) => string }
+  return async () => {
+    const code = handler('\0virtual:tanstack-devtools-connection')
+    const connection = await import(
+      /* @vite-ignore */ `data:text/javascript,${encodeURIComponent(code)}`
     )
+    return [
+      connection.__TANSTACK_DEVTOOLS_PROTOCOL__,
+      connection.__TANSTACK_DEVTOOLS_HOST__,
+      connection.__TANSTACK_DEVTOOLS_PORT__,
+    ]
+  }
 }
 
 describe('injected event bus connection', () => {
@@ -93,7 +97,11 @@ describe('injected event bus connection', () => {
     const vitePort = await listen(httpServer, 0)
 
     expect(vitePort).not.toBe(busPort)
-    expect(connection()).toStrictEqual(['https', 'localhost', vitePort])
+    await expect(connection()).resolves.toStrictEqual([
+      'https',
+      'localhost',
+      vitePort,
+    ])
   })
 
   it('should use the port Vite falls back to when the first one is taken', async () => {
@@ -109,13 +117,21 @@ describe('injected event bus connection', () => {
     blocker.close()
 
     expect(vitePort).not.toBe(takenPort)
-    expect(connection()).toStrictEqual(['https', 'localhost', vitePort])
+    await expect(connection()).resolves.toStrictEqual([
+      'https',
+      'localhost',
+      vitePort,
+    ])
   })
 
   it('should use HTTP when there is no Vite server to attach to in middleware mode', async () => {
     const connection = await setup({ https: true, httpServer: null, busPort })
 
-    expect(connection()).toStrictEqual(['http', 'localhost', busPort])
+    await expect(connection()).resolves.toStrictEqual([
+      'http',
+      'localhost',
+      busPort,
+    ])
   })
 
   it('should attach to the configured server in middleware mode', async () => {
@@ -127,7 +143,11 @@ describe('injected event bus connection', () => {
     })
     const port = await listen(httpServer, 0)
 
-    expect(connection()).toStrictEqual(['https', 'localhost', port])
+    await expect(connection()).resolves.toStrictEqual([
+      'https',
+      'localhost',
+      port,
+    ])
   })
 
   it('should keep the configured port when the bus does not attach to the server', async () => {
@@ -136,13 +156,21 @@ describe('injected event bus connection', () => {
     const connection = await setup({ https: true, httpServer, busPort })
     await listen(httpServer, 0)
 
-    expect(connection()).toStrictEqual(['https', 'localhost', busPort])
+    await expect(connection()).resolves.toStrictEqual([
+      'https',
+      'localhost',
+      busPort,
+    ])
   })
 
   it('should keep the port of the standalone event bus with HTTP', async () => {
     const connection = await setup({ https: false, httpServer, busPort })
     await listen(httpServer, 0)
 
-    expect(connection()).toStrictEqual(['http', 'localhost', busPort])
+    await expect(connection()).resolves.toStrictEqual([
+      'http',
+      'localhost',
+      busPort,
+    ])
   })
 })

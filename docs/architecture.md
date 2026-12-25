@@ -245,7 +245,7 @@ Transforms `console.*` calls to prepend source location information (file, line,
 Listens for `install-devtools` events from the devtools UI, runs the package manager to install the requested package, and then uses AST manipulation to inject the plugin import and configuration into the user's source code.
 
 ### Connection injection (`@tanstack/devtools:connection-injection`)
-Replaces compile-time placeholders (`__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__`, `__TANSTACK_DEVTOOLS_PROTOCOL__`) in the event bus client code with the actual values from the running dev server, so the client automatically connects to the correct server.
+Defines the placeholders `__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__` and `__TANSTACK_DEVTOOLS_PROTOCOL__` in the event bus client code by importing them from a virtual module that exports the actual values from the running dev server, so the client automatically connects to the correct server. Browsers cache pre-bundled dependencies across dev server restarts but not the virtual module, so a changed port is picked up on the next page load.
 
 ## WebMCP Tools
 

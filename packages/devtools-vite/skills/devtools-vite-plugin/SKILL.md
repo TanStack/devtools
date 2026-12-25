@@ -76,7 +76,7 @@ From `packages/devtools-vite/src/index.ts`:
 | `@tanstack/devtools:console-pipe-transform`   | Injects runtime console-pipe code into entry files                                                                 | dev mode + serve + `consolePiping.enabled`                 |
 | `@tanstack/devtools:better-console-logs`      | AST transform prepending source location to `console.log`/`console.error`                                          | dev mode + `enhancedLogs.enabled`                          |
 | `@tanstack/devtools:inject-plugin`            | Detects which file imports TanStackDevtools (for marketplace injection)                                            | dev mode + serve                                           |
-| `@tanstack/devtools:connection-injection`     | Replaces `__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__`, `__TANSTACK_DEVTOOLS_PROTOCOL__` placeholders | dev mode + serve                                           |
+| `@tanstack/devtools:connection-injection`     | Provides `__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__`, `__TANSTACK_DEVTOOLS_PROTOCOL__` placeholders | dev mode + serve                                           |
 
 ## Subsystem Details
 
@@ -181,7 +181,7 @@ A WebSocket + SSE server for devtools-to-client communication. Managed by `@tans
 - On EADDRINUSE: falls back to OS-assigned port (port 0)
 - When Vite uses HTTPS: piggybacks on Vite's httpServer instead of creating a standalone one (shares TLS certificate)
 - Uses global variables (`__TANSTACK_DEVTOOLS_SERVER__`, etc.) to survive HMR without restarting
-- The actual port is injected into client code via `__TANSTACK_DEVTOOLS_PORT__` placeholder replacement
+- The actual port is injected into client code as `__TANSTACK_DEVTOOLS_PORT__`, imported from a virtual module
 
 **Source file:** `packages/event-bus/src/server/server.ts`
 
