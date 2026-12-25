@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import {
   DEFAULT_EDITOR_CONFIG,
   TANSTACK_DEVTOOLS_PACKAGES,
@@ -89,6 +90,8 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let devtoolsProtocol: 'http' | 'https' | null = null
   // The directories Vite pre-bundles dependencies into start with this path.
   let optimizedDepsDir: string | null = null
+  // Kept between mounts, because looking them up runs the package manager.
+  let outdatedDeps: ReturnType<typeof emitOutdatedDeps> = Promise.resolve(null)
 
   // Each transform hook has a `filter`, so Vite and Rolldown skip the modules
   // its handler would ignore. The handlers keep their own checks, so Vite
@@ -169,19 +172,27 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
               ? server.config.server.host
               : 'localhost'
 
-          devtoolsProtocol = isHttps ? 'https' : 'http'
+          // When HTTPS is enabled, piggyback on Vite's server
+          // so WebSocket/SSE connections share the same TLS certificate
+          const busHttpServer =
+            (isHttps && server.httpServer) || args?.eventBusConfig?.httpServer
+
+          // Without a server to attach to, as in middleware mode, the bus starts
+          // its own, which only speaks HTTP.
+          devtoolsProtocol = isHttps && busHttpServer ? 'https' : 'http'
           devtoolsHost = serverHost
 
           const bus = new ServerEventBus({
             ...args?.eventBusConfig,
             port: preferredPort,
             host: serverHost,
-            // When HTTPS is enabled, piggyback on Vite's server
-            // so WebSocket/SSE connections share the same TLS certificate
-            ...(isHttps && server.httpServer
-              ? { httpServer: server.httpServer }
-              : {}),
+            httpServer: busHttpServer,
           })
+          const countUpgradeListeners = () =>
+            busHttpServer instanceof EventEmitter
+              ? busHttpServer.listenerCount('upgrade')
+              : 0
+          const upgradeListeners = countUpgradeListeners()
           // start() now handles EADDRINUSE and returns the actual port
           // and rejects on other errors, which must not keep Vite from starting
           devtoolsPort = await bus.start().catch((err) => {
@@ -191,6 +202,17 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             )
             return preferredPort
           })
+          // Vite only listens after this hook, so the bus could not read the port
+          // of its server yet. start() does not attach the bus to that server if
+          // an earlier bus is still running, so its port is only used if it did.
+          if (countUpgradeListeners() > upgradeListeners) {
+            busHttpServer?.on('listening', () => {
+              const address = busHttpServer.address()
+              if (typeof address === 'object' && address) {
+                devtoolsPort = address.port
+              }
+            })
+          }
           if ((server as any).environments) {
             const teardownBridge = wireRuntimeBridgeChannels(
               server,
@@ -205,6 +227,20 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             port = req.socket.localPort
           }
           next()
+        })
+        // An event bus attached to Vite's server answers its requests from its own
+        // `request` listener, which runs after this one. Wait for it, so that the
+        // rest of Vite's middlewares do not answer the same request.
+        server.middlewares.use((req, res, next) => {
+          if (!req.url?.startsWith('/__devtools/')) {
+            next()
+            return
+          }
+          process.nextTick(() => {
+            if (!res.headersSent) {
+              next()
+            }
+          })
         })
         if (server.config.server.port) {
           port = server.config.server.port
@@ -354,9 +390,8 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           return false
         return config.mode === 'development'
       },
-      async configureServer() {
-        const packageJson = await readPackageJson()
-        const outdatedDeps = emitOutdatedDeps().then((deps) => deps)
+      configureServer() {
+        outdatedDeps = emitOutdatedDeps()
 
         // Listen for package installation requests
         devtoolsEventClient.on('install-devtools', async (event) => {
@@ -528,11 +563,13 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
 
         // whenever a client mounts we send all the current info to the subscribers
         devtoolsEventClient.on('mounted', async () => {
+          // Read it again, as it may have changed since the server started. Send
+          // it first, because the outdated dependencies can take seconds.
+          devtoolsEventClient.emit('package-json-read', {
+            packageJson: await readPackageJson(),
+          })
           devtoolsEventClient.emit('outdated-deps-read', {
             outdatedDeps: await outdatedDeps,
-          })
-          devtoolsEventClient.emit('package-json-read', {
-            packageJson,
           })
         })
 
@@ -544,7 +581,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           devtoolsEventClient.emit('package-json-read', {
             packageJson: newPackageJson,
           })
-          emitOutdatedDeps()
+          outdatedDeps = emitOutdatedDeps()
         }
       },
     },
