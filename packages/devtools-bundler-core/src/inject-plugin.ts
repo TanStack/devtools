@@ -7,7 +7,10 @@ import type { PluginInjection } from '@tanstack/devtools-client'
 import type { Node } from 'oxc-parser'
 
 /**
- * Detects if a file imports TanStack devtools packages
+ * Checks whether code has an import declaration for a TanStack devtools package.
+ * @param code - The code to check, parsed as TSX.
+ * @returns `true` if there is one, even if it only imports types. `false` if the code cannot be
+ * parsed.
  */
 const detectDevtoolsImport = (code: string): boolean => {
   try {
@@ -36,8 +39,11 @@ const detectDevtoolsImport = (code: string): boolean => {
 }
 
 /**
- * Finds the TanStackDevtools component name in the file
- * Handles renamed imports and namespace imports
+ * Finds the name that a file uses for the `TanStackDevtools` component.
+ * Handles renamed imports and namespace imports.
+ * @param code - The code of the file, parsed as TSX.
+ * @returns The local name, such as `Devtools` or `ns.TanStackDevtools`, or `null` if the component
+ * is not imported or the code cannot be parsed.
  */
 export const findDevtoolsComponentName = (code: string): string | null => {
   try {
@@ -79,7 +85,13 @@ export const findDevtoolsComponentName = (code: string): string | null => {
 }
 
 /**
- * Check if a plugin already exists in the array expression
+ * Checks whether a plugin is already in the `plugins` array.
+ * @param code - The code that `node` was parsed from.
+ * @param node - The value of the `plugins` prop. Anything but an array literal never matches.
+ * @param importName - The function to look for when `pluginType` is `'function'`.
+ * @param displayName - The `name` to look for in object entries for every other `pluginType`.
+ * @param pluginType - How the plugin is written: `'function'` for a call, or `'jsx'` for an object.
+ * @returns `true` if an entry calls the function or has the same `name`.
  */
 function pluginExists(
   code: string,
@@ -120,6 +132,14 @@ function pluginExists(
   return false
 }
 
+/**
+ * Builds the code of a new entry in the `plugins` array.
+ * @param importName - The function to call or the component to render.
+ * @param displayName - The `name` of an object entry. Not used when `pluginType` is `'function'`.
+ * @param pluginType - Use `'function'` for a call without arguments. Anything else gives an object
+ * with `name` and `render`.
+ * @returns The entry as source code, without a trailing comma.
+ */
 function buildPluginString(
   importName: string,
   displayName: string,
@@ -131,6 +151,16 @@ function buildPluginString(
   return `{ name: ${JSON.stringify(displayName)}, render: <${importName} /> }`
 }
 
+/**
+ * Adds a plugin to the `plugins` prop of each devtools element, and imports it if needed. The prop
+ * is created if it is missing, and left alone if it is not an array literal or already has the
+ * plugin.
+ * @param code - The code of the file, parsed as TSX.
+ * @param injection - The plugin to add. It is added as JSX unless its import has another `type`.
+ * @param devtoolsComponentName - The name from {@link findDevtoolsComponentName}.
+ * @returns The code and whether it changed, or `null` if the import name is missing or not a valid
+ * identifier, or the code cannot be parsed.
+ */
 export const transformAndInject = (
   code: string,
   injection: PluginInjection,
@@ -255,15 +285,21 @@ export const transformAndInject = (
 }
 
 /**
- * Detects if a file contains TanStack devtools import
+ * Checks whether a file imports a TanStack devtools package, which makes it the file that plugins
+ * are added to.
+ * @param code - The code of the file, parsed as TSX.
+ * @returns `true` if it has such an import, even if it does not render the devtools.
  */
 export function detectDevtoolsFile(code: string): boolean {
   return detectDevtoolsImport(code)
 }
 
 /**
- * Injects a plugin into the TanStackDevtools component in a file
- * Reads the file, transforms it, and writes it back
+ * Adds a plugin to the `TanStackDevtools` component in a file.
+ * Reads the file, transforms it, and writes it back. Errors are returned instead of thrown.
+ * @param filePath - The path of the file to change.
+ * @param injection - The plugin to add and how to import it.
+ * @returns Whether the file was written, with the reason in `error` if it was not.
  */
 export function injectPluginIntoFile(
   filePath: string,

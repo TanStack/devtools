@@ -4,74 +4,32 @@ import { For, Show } from 'solid-js'
 import { createAllyContext } from '../contexts/allyContext'
 import { createStyles } from '../styles/styles'
 import { IMPACTS } from '../utils/ally-audit.utils'
-import {
-  SEVERITY_LABELS,
-  clearHighlights,
-  highlightAllIssues,
-  highlightElement,
-  scrollToElement,
-} from '../utils/ui.utils'
+import { SEVERITY_LABELS, scrollToElement } from '../utils/ui.utils'
 import { A11yIssueCard } from './IssueCard'
-// types
-import type { Signal } from 'solid-js'
 
-interface A11yIssueListProps {
-  selectedIssueSignal: Signal<string>
-}
-
-export function A11yIssueList(props: A11yIssueListProps) {
-  const [selectedIssueId, setSelectedIssueId] = props.selectedIssueSignal
-
+/**
+ * Renders the filtered issues grouped by severity, below a button for each severity that shows only
+ * its issues. Selecting an issue scrolls to its element, and selecting it again deselects it.
+ * @returns The severity buttons and the issue cards.
+ */
+export function A11yIssueList() {
   // hooks
   const styles = createStyles()
   const ally = createAllyContext()
 
   // handlers
+  // The overlays follow the selection in the context: a selected issue is
+  // drawn alone, and deselecting it draws every issue again.
   const handleIssueClick = (issueId: string) => {
-    if (selectedIssueId() === issueId) {
-      setSelectedIssueId('')
-      clearHighlights()
-
-      if (
-        ally.config.showOverlays &&
-        ally.allyResult.audit &&
-        ally.filteredIssues().length > 0
-      ) {
-        highlightAllIssues(ally.filteredIssues(), ally.theme())
-      }
-
+    if (ally.selectedIssueId() === issueId) {
+      ally.setSelectedIssueId('')
       return
     }
 
-    setSelectedIssueId(issueId)
-    clearHighlights()
+    ally.setSelectedIssueId(issueId)
 
-    const issue = ally.allyResult.audit?.issues.find((i) => i.id === issueId)
-    if (!issue || issue.nodes.length === 0) return
-
-    let scrolled = false
-    for (const node of issue.nodes) {
-      const selector = node.selector
-      if (!selector) continue
-
-      try {
-        const el = document.querySelector(selector)
-        if (el) {
-          if (!scrolled) {
-            scrollToElement(selector)
-            scrolled = true
-          }
-
-          highlightElement(selector, issue.impact, {
-            showTooltip: true,
-            ruleId: issue.ruleId,
-            theme: ally.theme(),
-          })
-        }
-      } catch (error) {
-        console.warn('[A11y Panel] Invalid selector:', selector, error)
-      }
-    }
+    const issue = ally.filteredIssues().find((i) => i.id === issueId)
+    issue?.nodes.some((node) => node.selector && scrollToElement(node.selector))
   }
 
   return (
@@ -101,7 +59,7 @@ export function A11yIssueList(props: A11yIssueListProps) {
                     ally.impactKey() === impact ? 'all' : impact,
                   )
 
-                  setSelectedIssueId('')
+                  ally.setSelectedIssueId('')
                 }}
               >
                 <div class={styles().summaryCount(impact)}>{count()}</div>
@@ -138,7 +96,7 @@ export function A11yIssueList(props: A11yIssueListProps) {
                     <A11yIssueCard
                       issue={issue}
                       impact={impact}
-                      selected={selectedIssueId() === issue.id}
+                      selected={ally.selectedIssueId() === issue.id}
                       onSelect={() => handleIssueClick(issue.id)}
                       onDisableRule={() =>
                         ally.setConfig((config) => {

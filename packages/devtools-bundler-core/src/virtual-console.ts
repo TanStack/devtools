@@ -1,3 +1,4 @@
+// cspell:ignore sdifoc
 import type { ConsoleLevel } from './types'
 
 // export const VIRTUAL_MODULE_ID = 'virtual:tanstack-devtools-console'
@@ -16,9 +17,11 @@ import type { ConsoleLevel } from './types'
  * SERVER (Nitro/Vinxi runtime):
  * 1. Store original console methods
  * 2. Create batched wrappers that POST to Vite dev server
- * 3. Override global console - original logging still happens, just also pipes to Vite
- *
- * Returns the inline code as a string - no imports needed since we use fetch.
+ * 3. Override global console - original logging still happens, just also pipes to Vite.
+ * @param levels - The console methods to wrap. Others are not piped.
+ * @param viteServerUrl - The origin of the dev server, which code on the server posts to. The
+ * browser uses its own origin instead.
+ * @returns The inline code as a string - no imports needed since we use fetch.
  */
 export function generateConsolePipeCode(
   levels: Array<ConsoleLevel>,
@@ -124,6 +127,18 @@ export function generateConsolePipeCode(
     return '[' + getObjectTypeName(arg) + '(' + length + ')]';
   }
 
+  function formatUnserializable(arg, error) {
+    try {
+      return String(arg);
+    } catch (stringError) {
+      try {
+        return '[Unserializable: ' + String(error || stringError) + ']';
+      } catch (e) {
+        return '[Unserializable]';
+      }
+    }
+  }
+
   function serializeConsoleArg(arg, seen, depth) {
     if (depth === undefined) depth = 0;
     if (arg === undefined) return 'undefined';
@@ -137,101 +152,109 @@ export function generateConsolePipeCode(
     if (argType === 'string') return truncateString(arg);
     if (argType !== 'object') return arg;
 
-    if (!isServer) {
-      if (
-        arg.nodeType === 1 &&
-        typeof arg.tagName === 'string' &&
-        typeof arg.getAttribute === 'function'
-      ) {
-        return formatDomElement(arg);
+    var pushedToSeen = false;
+    try {
+      if (!isServer) {
+        if (
+          arg.nodeType === 1 &&
+          typeof arg.tagName === 'string' &&
+          typeof arg.getAttribute === 'function'
+        ) {
+          return formatDomElement(arg);
+        }
+        if (arg.nodeType === 9) {
+          return '[Document]';
+        }
+        if (typeof Window !== 'undefined' && arg instanceof Window) {
+          return '[Window]';
+        }
+        if (typeof Event !== 'undefined' && arg instanceof Event) {
+          return {
+            type: arg.type,
+            target: serializeConsoleArg(arg.target, seen, depth + 1),
+            currentTarget: serializeConsoleArg(arg.currentTarget, seen, depth + 1),
+            defaultPrevented: arg.defaultPrevented,
+          };
+        }
+        if (typeof Node !== 'undefined' && arg instanceof Node) {
+          return '[Node: ' + arg.nodeName + ']';
+        }
       }
-      if (arg.nodeType === 9) {
-        return '[Document]';
-      }
-      if (typeof Window !== 'undefined' && arg instanceof Window) {
-        return '[Window]';
-      }
-      if (typeof Event !== 'undefined' && arg instanceof Event) {
+
+      if (arg instanceof Error) {
         return {
-          type: arg.type,
-          target: serializeConsoleArg(arg.target, seen, depth + 1),
-          currentTarget: serializeConsoleArg(arg.currentTarget, seen, depth + 1),
-          defaultPrevented: arg.defaultPrevented,
+          name: arg.name,
+          message: truncateString(arg.message),
+          stack: arg.stack ? truncateString(arg.stack) : arg.stack,
         };
       }
-      if (typeof Node !== 'undefined' && arg instanceof Node) {
-        return '[Node: ' + arg.nodeName + ']';
+
+      if (arg instanceof Date) {
+        return arg.toISOString();
+      }
+
+      if (arg instanceof RegExp) {
+        return arg.toString();
+      }
+
+      if (typeof ArrayBuffer !== 'undefined') {
+        if (ArrayBuffer.isView && ArrayBuffer.isView(arg)) {
+          return formatArrayBufferView(arg);
+        }
+        if (arg instanceof ArrayBuffer) {
+          return '[ArrayBuffer(' + arg.byteLength + ')]';
+        }
+      }
+
+      if (typeof SharedArrayBuffer !== 'undefined' && arg instanceof SharedArrayBuffer) {
+        return '[SharedArrayBuffer(' + arg.byteLength + ')]';
+      }
+
+      if (depth >= MAX_DEPTH) {
+        return '[MaxDepth]';
+      }
+
+      if (seen.indexOf(arg) !== -1) {
+        return '[Circular]';
+      }
+
+      seen.push(arg);
+      pushedToSeen = true;
+
+      if (Array.isArray(arg)) {
+        var arrayResult = [];
+        var arrayLength = Math.min(arg.length, MAX_ARRAY_LEN);
+        for (var arrayIndex = 0; arrayIndex < arrayLength; arrayIndex++) {
+          arrayResult.push(serializeConsoleArg(arg[arrayIndex], seen, depth + 1));
+        }
+        if (arg.length > MAX_ARRAY_LEN) {
+          arrayResult.push('... (' + (arg.length - MAX_ARRAY_LEN) + ' more)');
+        }
+        return arrayResult;
+      }
+
+      var objectResult = {};
+      var keys = Object.keys(arg);
+      var keyLength = Math.min(keys.length, MAX_OBJECT_KEYS);
+      for (var keyIndex = 0; keyIndex < keyLength; keyIndex++) {
+        var key = keys[keyIndex];
+        try {
+          objectResult[key] = serializeConsoleArg(arg[key], seen, depth + 1);
+        } catch (error) {
+          objectResult[key] = '[Thrown: ' + String(error) + ']';
+        }
+      }
+      if (keys.length > MAX_OBJECT_KEYS) {
+        objectResult['...'] = '(' + (keys.length - MAX_OBJECT_KEYS) + ' more keys)';
+      }
+      return objectResult;
+    } catch (error) {
+      return formatUnserializable(arg, error);
+    } finally {
+      if (pushedToSeen) {
+        seen.pop();
       }
     }
-
-    if (arg instanceof Error) {
-      return {
-        name: arg.name,
-        message: truncateString(arg.message),
-        stack: arg.stack ? truncateString(arg.stack) : arg.stack,
-      };
-    }
-
-    if (arg instanceof Date) {
-      return arg.toISOString();
-    }
-
-    if (arg instanceof RegExp) {
-      return arg.toString();
-    }
-
-    if (typeof ArrayBuffer !== 'undefined') {
-      if (ArrayBuffer.isView && ArrayBuffer.isView(arg)) {
-        return formatArrayBufferView(arg);
-      }
-      if (arg instanceof ArrayBuffer) {
-        return '[ArrayBuffer(' + arg.byteLength + ')]';
-      }
-    }
-
-    if (typeof SharedArrayBuffer !== 'undefined' && arg instanceof SharedArrayBuffer) {
-      return '[SharedArrayBuffer(' + arg.byteLength + ')]';
-    }
-
-    if (depth >= MAX_DEPTH) {
-      return '[MaxDepth]';
-    }
-
-    if (seen.indexOf(arg) !== -1) {
-      return '[Circular]';
-    }
-
-    seen.push(arg);
-
-    if (Array.isArray(arg)) {
-      var arrayResult = [];
-      var arrayLength = Math.min(arg.length, MAX_ARRAY_LEN);
-      for (var arrayIndex = 0; arrayIndex < arrayLength; arrayIndex++) {
-        arrayResult.push(serializeConsoleArg(arg[arrayIndex], seen, depth + 1));
-      }
-      if (arg.length > MAX_ARRAY_LEN) {
-        arrayResult.push('... (' + (arg.length - MAX_ARRAY_LEN) + ' more)');
-      }
-      seen.pop();
-      return arrayResult;
-    }
-
-    var objectResult = {};
-    var keys = Object.keys(arg);
-    var keyLength = Math.min(keys.length, MAX_OBJECT_KEYS);
-    for (var keyIndex = 0; keyIndex < keyLength; keyIndex++) {
-      var key = keys[keyIndex];
-      try {
-        objectResult[key] = serializeConsoleArg(arg[key], seen, depth + 1);
-      } catch (error) {
-        objectResult[key] = '[Thrown: ' + String(error) + ']';
-      }
-    }
-    if (keys.length > MAX_OBJECT_KEYS) {
-      objectResult['...'] = '(' + (keys.length - MAX_OBJECT_KEYS) + ' more keys)';
-    }
-    seen.pop();
-    return objectResult;
   }
 
   // Override global console methods
@@ -264,7 +287,7 @@ export function generateConsolePipeCode(
           try {
             return serializeConsoleArg(arg, [], 0);
           } catch (e) {
-            return String(arg);
+            return formatUnserializable(arg, e);
           }
         });
 
@@ -283,7 +306,7 @@ export function generateConsolePipeCode(
   // CLIENT ONLY: Listen for server console logs via SSE
   if (!isServer) {
     // Transform server log args - strip ANSI codes and convert source paths to clickable URLs
-    function transformServerLogArgs(args) {
+    function transformServerLogArgs(args, preserveEmptyStrings) {
       var escChar = String.fromCharCode(27);
       var transformed = [];
       
@@ -306,7 +329,7 @@ export function generateConsolePipeCode(
             return window.location.origin + '/__tsd/open-source?source=' + encodeURIComponent(match);
           });
           
-          if (cleaned.trim()) {
+          if (preserveEmptyStrings || cleaned.trim()) {
             transformed.push(cleaned);
           }
         } else {
@@ -317,6 +340,54 @@ export function generateConsolePipeCode(
       return transformed;
     }
 
+    function hasConsoleFormatSubstitution(arg) {
+      return typeof arg === 'string' && /%[sdifocOj%]/.test(arg);
+    }
+
+    // Browser consoles do not support %j and do not reliably collapse %%, so
+    // both become %s with a ready-made value at the same argument position.
+    // Scanning left to right keeps %%s as a literal percent followed by "s".
+    function normalizeServerFormat(format, args) {
+      var normalizedArgs = [];
+      var nextArg = 0;
+      var normalizedFormat = format.replace(/%[sdifocOj%]/g, function(token) {
+        if (token === '%%') {
+          normalizedArgs.push('%');
+          return '%s';
+        }
+        if (nextArg >= args.length) {
+          // Node leaves a substitution with no argument as literal text.
+          normalizedArgs.push(token);
+          return '%s';
+        }
+        var arg = args[nextArg++];
+        if (token === '%j') {
+          normalizedArgs.push(JSON.stringify(arg));
+          return '%s';
+        }
+        normalizedArgs.push(arg);
+        return token;
+      });
+      return { format: normalizedFormat, args: normalizedArgs.concat(args.slice(nextArg)) };
+    }
+
+    function isEnhancedLogPrefix(arg) {
+      return typeof arg === 'string' &&
+        arg.indexOf('LOG') !== -1 &&
+        arg.indexOf(String.fromCharCode(10) + ' ' + String.fromCharCode(8594) + ' ') !== -1;
+    }
+
+    function getConsoleFormatIndex(args) {
+      var index = -1;
+      if (hasConsoleFormatSubstitution(args[0])) {
+        index = 0;
+      } else if (isEnhancedLogPrefix(args[0]) && hasConsoleFormatSubstitution(args[1])) {
+        index = 1;
+      }
+      // With nothing left to substitute, a sequence like 100%c is literal text.
+      return index !== -1 && args.length > index + 1 ? index : -1;
+    }
+
     var eventSource = new EventSource('/__tsd/console-pipe/sse');
     
     eventSource.onmessage = function(event) {
@@ -325,12 +396,22 @@ export function generateConsolePipeCode(
         if (data.entries) {
           for (var m = 0; m < data.entries.length; m++) {
             var entry = data.entries[m];
-            var transformedArgs = transformServerLogArgs(entry.args);
+            var formatIndex = getConsoleFormatIndex(entry.args);
+            var shouldPreserveFormat = formatIndex !== -1;
+            var transformedArgs = transformServerLogArgs(entry.args, shouldPreserveFormat);
             var prefix = '%c[Server]%c';
             var prefixStyle = 'color: #9333ea; font-weight: bold;';
             var resetStyle = 'color: inherit;';
             var logMethod = originalConsole[entry.level] || originalConsole.log;
-            logMethod.apply(console, [prefix, prefixStyle, resetStyle].concat(transformedArgs));
+            if (shouldPreserveFormat) {
+              var normalized = normalizeServerFormat(transformedArgs[formatIndex], transformedArgs.slice(formatIndex + 1));
+              logMethod.apply(
+                console,
+                [prefix + ' ' + transformedArgs.slice(0, formatIndex).join('') + normalized.format, prefixStyle, resetStyle].concat(normalized.args)
+              );
+            } else {
+              logMethod.apply(console, [prefix, prefixStyle, resetStyle].concat(transformedArgs));
+            }
           }
         }
       } catch (err) {

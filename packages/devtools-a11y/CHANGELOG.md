@@ -1,5 +1,16 @@
 # @tanstack/devtools-a11y
 
+## 0.4.1
+
+### Patch Changes
+
+- [#616](https://github.com/TanStack/devtools/pull/616) [`8783d71`](https://github.com/TanStack/devtools/commit/8783d71a14640e304e756c22a4bd0db7551e67d3) - Type the no-op panel and plugin returned by `createAngularPanel` and `createAngularPlugin` with the same render contract as the real ones, so entries that switch between them with `isDevMode()` keep a single type. `TanStackDevtoolsAngularPluginRender` now accepts `null`, as `@tanstack/angular-devtools` does, while the `render` option of `createAngularPlugin` still requires a non-null value, and the panel now returns `TanStackDevtoolsAngularPluginRenderFn`, which can be `null`. The root Angular entry of `@tanstack/devtools-a11y` now has the same types as its `production` entry.
+
+- [#653](https://github.com/TanStack/devtools/pull/653) [`9efa6d5`](https://github.com/TanStack/devtools/commit/9efa6d5913d33710a2c1f1e456fd5cfff200fc41) - Mount the real accessibility core from the `react/production`, `solid/production` and `angular/production` entries. They imported `../../core`, which swaps in the no-op core whenever `NODE_ENV` is not `development`, so the A11y panel rendered empty in production builds.
+
+- Updated dependencies [[`8783d71`](https://github.com/TanStack/devtools/commit/8783d71a14640e304e756c22a4bd0db7551e67d3), [`2e96646`](https://github.com/TanStack/devtools/commit/2e96646f8c56779ae01faf1516c4d65dbdd9bc14), [`00db4b6`](https://github.com/TanStack/devtools/commit/00db4b62380a8776ca2ddcceb5d1c702aeccd23c), [`3c78b96`](https://github.com/TanStack/devtools/commit/3c78b965ce7a6cb6a8719d8998167ccd398651de), [`6d694b4`](https://github.com/TanStack/devtools/commit/6d694b427fa6e20f29a4ccf8cc17547889502d5f)]:
+  - @tanstack/devtools-utils@0.9.0
+
 ## 0.4.0
 
 ### Minor Changes

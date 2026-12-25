@@ -20,6 +20,11 @@ type CollapsibleKeys<T, TPrefix extends string = ''> =
             }[Extract<keyof T, string>]
         : never
 
+/**
+ * The paths of the objects and arrays in `T`, written like `user.tags[0]`. The root is the empty
+ * string, and paths stop at values typed as `any`.
+ * @template T - The type of the value whose paths are listed.
+ */
 export type CollapsiblePaths<T> =
   CollapsibleKeys<Clean<T>> extends infer P
     ? P extends string

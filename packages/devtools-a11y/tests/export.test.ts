@@ -3,7 +3,7 @@ import {
   exportToCsv,
   exportToJson,
   generateSummaryReport,
-} from '../src/core/utils/export-audit.uitls'
+} from '../src/core/utils/export-audit.utils'
 // types
 import type { A11yAuditResult } from '../src/core/types/types'
 

@@ -4,13 +4,29 @@ import { parseWithBigInt, stringifyWithBigInt } from '../utils/json'
 import type { Duplex } from 'node:stream'
 
 // Shared types
+
+/**
+ * The envelope every event travels in, both within a page and between the browser and the dev server.
+ * @template TEventName - The type of the name the event is dispatched under.
+ * @template TPayload - The type of the data sent with the event.
+ */
 export interface TanStackDevtoolsEvent<
   TEventName extends string,
   TPayload = any,
 > {
+  /**
+   * The name the event is dispatched under. Events created by an `EventClient` use `pluginId:eventSuffix`.
+   */
   type: TEventName
+  /**
+   * The data sent with the event. It is serialized to JSON to reach other tabs and the dev server, so
+   * only JSON values and `bigint` arrive there intact.
+   */
   payload: TPayload
-  pluginId?: string // Optional pluginId to filter events by plugin
+  /**
+   * The ID of the plugin that emitted the event, used to filter events by plugin.
+   */
+  pluginId?: string
 }
 // Used so no new server starts up when HMR happens
 declare global {
@@ -26,17 +42,43 @@ declare global {
  * Used so the event bus can piggyback on any compatible server without depending on http2 types directly.
  */
 export interface HttpServerLike {
+  /**
+   * Adds a listener. The event bus listens to `request` and `upgrade`.
+   */
   on: (event: string, listener: (...args: Array<any>) => void) => this
+  /**
+   * Removes a listener added with `on`. Called when the event bus stops.
+   */
   removeListener: (
     event: string,
     listener: (...args: Array<any>) => void,
   ) => this
+  /**
+   * Returns the address the server is bound to, or `null` if it is not listening yet. The event bus
+   * reads its port from here.
+   */
   address: () => ReturnType<http.Server['address']>
 }
 
+/**
+ * Options for {@link ServerEventBus}.
+ */
 export interface ServerEventBusConfig {
+  /**
+   * The port to listen on. If it is already in use, the operating system assigns a free one instead.
+   * Ignored when attached to an `httpServer` that is already listening.
+   * @defaultValue 4206
+   */
   port?: number | undefined
+  /**
+   * The host to listen on. Ignored when `httpServer` is set.
+   * @defaultValue 'localhost'
+   */
   host?: string | undefined
+  /**
+   * Set this to `true` to log connections and events to the console.
+   * @defaultValue false
+   */
   debug?: boolean | undefined
   /**
    * An external HTTP server to attach to instead of creating a standalone one.
@@ -47,6 +89,19 @@ export interface ServerEventBusConfig {
   httpServer?: HttpServerLike | undefined
 }
 
+/**
+ * The `ServerEventBus` connects the devtools in the browser to code running in the dev server. Events
+ * emitted on the server reach the listeners on the server and every connected browser, over WebSocket
+ * or server-sent events. Events received from a browser only reach the listeners on the server.
+ *
+ * Server listeners share one `EventTarget`, stored on `globalThis.__TANSTACK_EVENT_TARGET__`, which
+ * is where an `EventClient` running on the server finds the bus.
+ * @example
+ * ```ts
+ * const bus = new ServerEventBus({ port: 4206 })
+ * const port = await bus.start()
+ * ```
+ */
 export class ServerEventBus {
   #eventTarget: EventTarget
   #clients = new Set<WebSocket>()
@@ -199,6 +254,19 @@ export class ServerEventBus {
     })
   }
 
+  /**
+   * Starts accepting connections, either on a server of its own or on the configured `httpServer`.
+   * Does nothing unless `NODE_ENV` is `development`. It also does nothing if a server already exists,
+   * including one an earlier event bus left on `globalThis`, so that hot reloads do not start another.
+   * @returns The port in use once the bus is listening, or the configured port if nothing was
+   * started. The two differ if the configured port was taken, for example.
+   * @example
+   * ```ts
+   * const bus = new ServerEventBus()
+   *
+   * const port = await bus.start()
+   * ```
+   */
   start(): Promise<number> {
     return new Promise((resolve) => {
       if (process.env.NODE_ENV !== 'development') {
@@ -337,13 +405,18 @@ export class ServerEventBus {
   }
 
   /**
-   * Get the port the server is listening on.
-   * This may differ from the configured port if the original port was in use.
+   * The port the server is listening on, or the configured port before `start` has resolved. The two
+   * may differ if the configured port was in use.
+   * @returns The current port, starting out as the `port` option.
    */
   get port(): number {
     return this.#port
   }
 
+  /**
+   * Stops sending events to browsers and accepting new connections. A server created by the event bus
+   * is closed, while an external `httpServer` keeps running and only loses the handlers added to it.
+   */
   stop() {
     // Only close the server if we own it (standalone mode)
     if (!this.#externalServer) {

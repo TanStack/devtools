@@ -9,11 +9,16 @@ import {
   createStore,
   deep,
   useContext as getContext,
+  onCleanup,
   snapshot,
 } from 'solid-js'
 import { filterIssuesAboveThreshold, runAudit } from '../utils/ally-audit.utils'
 import { mergeConfig, saveConfig } from '../utils/config.utils'
-import { clearHighlights, highlightAllIssues } from '../utils/ui.utils'
+import {
+  clearHighlights,
+  highlightAllIssues,
+  updateOverlayTheme,
+} from '../utils/ui.utils'
 import type { ParentComponent } from 'solid-js'
 // types
 import type {
@@ -26,7 +31,15 @@ import type {
 // context state
 //
 
-function createAllyValue() {
+/**
+ * Creates the state shared by the panel: the saved settings, the last audit and the selected issue.
+ * It also saves the settings when they change and keeps the highlights on the page in line with the
+ * state.
+ * @param props - Whether the devtools are open and the panel is shown. The highlights are removed
+ * while either is `false`.
+ * @returns The state, with the functions that change it.
+ */
+function createAllyValue(props: AllyProviderProps) {
   const { theme } = createTheme()
   const [config, setConfig] =
     createStore<Required<A11yPluginOptions>>(mergeConfig())
@@ -40,14 +53,26 @@ function createAllyValue() {
     'all',
   )
 
+  // The id of the issue picked in the list, or '' when none is.
+  const [selectedIssueId, setSelectedIssueId] = createSignal('')
+
   const triggerAllyScan = async () => {
+    setSelectedIssueId('')
     setAllyResult((result) => {
       result.state = 'scanning'
     })
+    clearHighlights()
     const audit = await runAudit(config)
     setAllyResult((result) => {
       result.audit = audit
       result.state = 'done'
+    })
+  }
+
+  const toggleOverlays = () => {
+    if (config.showOverlays) setSelectedIssueId('')
+    setConfig((c) => {
+      c.showOverlays = !c.showOverlays
     })
   }
 
@@ -70,18 +95,35 @@ function createAllyValue() {
     return results.filter((val) => val.impact === impactKey())
   })
 
-  createEffect(
-    () =>
-      config.showOverlays === false
-        ? null
-        : allyResult.state === 'done'
-          ? { issues: filteredIssues(), theme: theme() }
-          : undefined,
-    (overlay) => {
-      if (overlay === null) clearHighlights()
-      else if (overlay) highlightAllIssues(overlay.issues, overlay.theme)
-    },
+  // A selected issue that the filters hide no longer counts as selected.
+  const selectedIssue = createMemo(() =>
+    filteredIssues().find((issue) => issue.id === selectedIssueId()),
   )
+
+  // Closing devtools, or showing another tab of the same group, keeps the
+  // panel mounted, so the overlays come off the page while it is hidden and
+  // are drawn again from the result when it is shown. A selected issue is
+  // drawn alone, so a redraw keeps it the only highlight. Hiding overlays
+  // clears the selection, but an issue selected after that is still drawn.
+  // A memo, because a theme change can re-run this with the same values, and
+  // an effect applies again even then. That redraw would query every issue
+  // selector again.
+  const overlayIssues = createMemo(() => {
+    if (props.devtoolsOpen === false || props.visible === false) return null
+    // Read before the early return, so showing overlays always redraws.
+    const showOverlays = config.showOverlays
+    const selected = selectedIssue()
+    if (selected) return [selected]
+    if (!showOverlays) return null
+    return allyResult.state === 'done' ? filteredIssues() : undefined
+  })
+  createEffect(overlayIssues, (issues) => {
+    if (issues === null) clearHighlights()
+    else if (issues) highlightAllIssues(issues, theme())
+  })
+
+  // The theme only recolors the overlays that are already drawn.
+  createEffect(theme, updateOverlayTheme)
 
   createEffect(() => snapshot(deep(config)), saveConfig)
 
@@ -91,7 +133,11 @@ function createAllyValue() {
 
     filteredIssues,
 
+    selectedIssueId,
+    setSelectedIssueId,
+
     triggerAllyScan,
+    toggleOverlays,
 
     setConfig,
     config,
@@ -109,14 +155,27 @@ type ContextType = ReturnType<typeof createAllyValue>
 
 const AllyContext = createContext<ContextType>()
 
-type AllyProviderProps = {}
+type AllyProviderProps = {
+  devtoolsOpen: boolean
+  visible?: boolean
+}
 
+/**
+ * Provides the audit state to the panel, and removes the highlights from the page when it unmounts.
+ * @param props - The open and visible state of the panel, and the children that read the context.
+ * @returns The children inside the context.
+ */
 export const AllyProvider: ParentComponent<AllyProviderProps> = (props) => {
-  const value = createAllyValue()
+  const value = createAllyValue(props)
+  onCleanup(clearHighlights)
 
   return <AllyContext value={value}>{props.children}</AllyContext>
 }
 
+/**
+ * Returns the audit state of the closest `AllyProvider`. Solid throws an error if there is none.
+ * @returns The settings, the audit result, the filtered issues and the functions that change them.
+ */
 export function createAllyContext() {
   return getContext(AllyContext)
 }

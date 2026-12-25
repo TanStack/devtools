@@ -77,6 +77,44 @@ describe('TanStackDevtoolsSvelteAdapter', () => {
     expect(recordDestroy).toHaveBeenCalledTimes(1)
   })
 
+  it('unmounts a custom title when its heading is removed', () => {
+    const recordDestroy = vi.fn<() => void>()
+    const recordMount = vi.fn<() => void>()
+    const recordUpdate = vi.fn<(devtoolsOpen: boolean) => void>()
+    const adapter = new TanStackDevtoolsSvelteAdapter()
+    adapter.mount(document.createElement('div'), {
+      plugins: [
+        {
+          id: 'test',
+          name: LifecyclePanel,
+          component: LifecyclePanel,
+          props: { recordDestroy, recordMount, recordUpdate },
+        },
+      ],
+    })
+
+    const plugins = capturePlugins.mock.calls[0]![0]
+    const name = plugins[0]!.name as Exclude<
+      TanStackDevtoolsPlugin['name'],
+      string
+    >
+    const first = document.createElement('h3')
+    const second = document.createElement('h3')
+    name(first, { theme: 'dark', devtoolsOpen: false })
+    name(second, { theme: 'dark', devtoolsOpen: false })
+
+    expect(recordMount).toHaveBeenCalledTimes(2)
+
+    plugins[0]!.destroyTitle!(first)
+
+    expect(first.children).toHaveLength(0)
+    expect(second.children).toHaveLength(1)
+    expect(recordDestroy).toHaveBeenCalledTimes(1)
+
+    adapter.destroy()
+    expect(recordDestroy).toHaveBeenCalledTimes(2)
+  })
+
   it('passes removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', () => {
     const adapter = new TanStackDevtoolsSvelteAdapter()
     adapter.mount(document.createElement('div'), {

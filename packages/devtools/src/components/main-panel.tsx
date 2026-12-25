@@ -11,6 +11,14 @@ import { CollapseToggle } from './workbench-secondary-tabs'
 import type { JSX } from '@solidjs/web'
 import type { Accessor } from 'solid-js'
 
+/**
+ * Renders the outer container of the devtools, attached to the top or bottom of the viewport, or
+ * filling the picture-in-picture window. While closed it stays mounted, but is moved out of view
+ * and inert.
+ * @param props - The content and the open, resizing and folded state. `hasSubheader` decides
+ * whether the fold toggle is shown.
+ * @returns The container element.
+ */
 export const MainPanel = (props: {
   isOpen: Accessor<boolean>
   children: JSX.Element

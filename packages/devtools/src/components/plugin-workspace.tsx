@@ -56,7 +56,12 @@ const insetRect = (rect: Rect, inset: number): Rect => ({
   height: Math.max(rect.height - inset * 2, 0),
 })
 
-/** Widen the splitter so it fills the chrome between two cards. */
+/**
+ * Widens the splitter so it fills the chrome between two cards.
+ * @param handle - The splitter to widen.
+ * @param extra - The pixels to add on each side, across the splitter.
+ * @returns The rect to draw it at.
+ */
 const expandSplitterRect = (handle: SplitterHandle, extra: number): Rect =>
   handle.dir === 'row'
     ? {
@@ -95,14 +100,15 @@ const KEYBOARD_STEP_COARSE = 0.1
 const DRAG_HOLD_MS = 500
 
 /**
- * One group's tab bar. Split out so each bar can own its own `createSortable`
- * binding — the primitive is per-container, and all bars share a `group` so a tab
- * can be carried from one bar to another.
+ * Renders one group's tab bar. Split out so each bar can own its own `createSortable` binding — the
+ * primitive is per-container, and all bars share a `group` so a tab can be carried from one bar to
+ * another.
  *
- * Sortable is data-first: it reports the new order and never moves the DOM
- * itself, so the tree stays the single source of truth and the FLIP animation is
- * purely visual. It is bound to the tab bar, never to a pane, so the heavy
- * plugin-owned nodes are untouched by any of it.
+ * Sortable is data-first: it reports the new order and never moves the DOM itself, so the tree
+ * stays the single source of truth and the FLIP animation is purely visual. It is bound to the tab
+ * bar, never to a pane, so the heavy plugin-owned nodes are untouched by any of it.
+ * @param props - The group to show, its position in the workspace, and the handlers for its tabs.
+ * @returns The tab bar element.
  */
 const GroupTabBar = (props: {
   groupId: string
@@ -201,6 +207,14 @@ const GroupTabBar = (props: {
   )
 }
 
+/**
+ * Renders the area that shows the open plugins in panes, which can be resized, stacked and
+ * rearranged by pointer or keyboard. It calls `render` and `destroy` of each plugin, and logs the
+ * errors they throw so that one plugin cannot break the others.
+ * @param props - Whether the panel is open and whether the workspace is the destination shown in
+ * it.
+ * @returns The workspace element, with a hint in place of the panes when no plugin is open.
+ */
 export const PluginWorkspace = (props: {
   isOpen: boolean
   /** False while another destination is showing; panes stay mounted regardless. */
@@ -233,9 +247,8 @@ export const PluginWorkspace = (props: {
   const moveHintId = 'tsd-pane-move-hint'
 
   /**
-   * The workspace measures itself rather than reading the panel width, because
-   * the gutters and the tab bars come out of this box and nothing else knows
-   * about them.
+   * Measures the workspace itself rather than reading the panel width, because the gutters and the
+   * tab bars come out of this box and nothing else knows about them.
    */
   const measure = () => {
     if (!workspaceEl) return
@@ -313,7 +326,11 @@ export const PluginWorkspace = (props: {
     equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
   })
 
-  /** The rounded card a group sits in, inset from the workspace chrome. */
+  /**
+   * Returns the rect of the rounded card a group sits in, inset from the workspace chrome.
+   * @param groupId - The group to look up in the current layout.
+   * @returns The rect of the card, or `null` if there is no such group.
+   */
   const cardRect = (groupId: string): Rect | null =>
     groupRects()[groupId] ?? null
 
@@ -323,7 +340,11 @@ export const PluginWorkspace = (props: {
     return { ...card, height: PLUGIN_GROUP_TAB_HEIGHT }
   }
 
-  /** Panes sit under their group's tab bar, so the bar's height comes off the top. */
+  /**
+   * Panes sit under their group's tab bar, so the bar's height comes off the top.
+   * @param groupId - The group to look up in the current layout.
+   * @returns The rect of the pane, or `null` if there is no such group.
+   */
   const paneRect = (groupId: string): Rect | null => {
     const card = cardRect(groupId)
     if (!card) return null
@@ -341,6 +362,22 @@ export const PluginWorkspace = (props: {
     return group !== null && group.tabs[group.active] === tabId
   }
 
+  /**
+   * The open plugins whose tab is the one shown in its group. A memo, so that
+   * resizing a split, which replaces the layout, does not render every plugin
+   * again.
+   */
+  const visibleTabs = createMemo(() => activePlugins().filter(isVisibleTab), {
+    equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+  })
+
+  /**
+   * Whether the workspace itself is shown. A memo, because `props.visible` is
+   * worked out from the whole devtools state, and moving between two other
+   * destinations would otherwise render every plugin again.
+   */
+  const workspaceShown = createMemo(() => props.visible)
+
   const pluginById = (id: string) => plugins()?.find((entry) => entry.id === id)
 
   const titleOf = (id: string) => {
@@ -349,21 +386,40 @@ export const PluginWorkspace = (props: {
     return typeof plugin.name === 'string' ? plugin.name : id
   }
 
-  // Hand each plugin its mount node. Re-runs when the theme or open state
-  // changes, which is the documented contract for `render`.
+  // Hand each plugin its mount node. Re-runs when the theme, the open state or
+  // the shown tab of a group changes, which is the documented contract for
+  // `render`. A hidden tab stays mounted, and so does the whole workspace while
+  // another destination is shown, so `visible` is how its plugin learns that it
+  // is out of sight.
   createEffect(
     () => {
-      const renderProps = { theme: theme(), devtoolsOpen: props.isOpen }
+      const shown = workspaceShown() ? visibleTabs() : []
       const refs = pluginRefs()
       return activePlugins().map((pluginId) => ({
+        pluginId,
         render: pluginById(pluginId)?.render,
         ref: refs.get(pluginId),
-        renderProps,
+        renderProps: {
+          theme: theme(),
+          devtoolsOpen: props.isOpen,
+          visible: shown.includes(pluginId),
+        },
       }))
     },
     (mounts) => {
-      for (const { render, ref, renderProps } of mounts) {
-        if (render && ref) render(ref, renderProps)
+      for (const { pluginId, render, ref, renderProps } of mounts) {
+        if (!render || !ref) continue
+        // A throw that escapes this effect halts the whole shell, so one
+        // failing plugin must not stop the others. It is tried again on the
+        // next pass.
+        try {
+          render(ref, renderProps)
+        } catch (error) {
+          console.error(
+            `[TanStack Devtools] Failed to render plugin "${pluginId}"`,
+            error,
+          )
+        }
       }
     },
   )
@@ -392,9 +448,10 @@ export const PluginWorkspace = (props: {
   )
 
   /**
-   * `aria-grabbed` is deprecated, so the state of a move is narrated through a
-   * live region instead. Without this a screen-reader user gets no feedback at
-   * all from picking a pane up.
+   * Announces the state of a move through a live region, since `aria-grabbed` is deprecated.
+   * Without this a screen-reader user gets no feedback at all from picking a pane up.
+   * @param message - The text to read out.
+   * @returns The announced message.
    */
   const announce = (message: string) => setAnnouncement(message)
 
@@ -443,7 +500,11 @@ export const PluginWorkspace = (props: {
     setLayout(next)
   }
 
-  /** Viewport coordinates into the workspace's own space, which the rects use. */
+  /**
+   * Converts viewport coordinates into the workspace's own space, which the rects use.
+   * @param point - The position in the viewport.
+   * @returns The position relative to the top left corner of the workspace.
+   */
   const toLocal = (point: { x: number; y: number }) => {
     const origin = workspaceEl?.getBoundingClientRect()
     return {
@@ -488,7 +549,11 @@ export const PluginWorkspace = (props: {
     document.addEventListener('pointerup', up)
   }
 
-  /** The group under a point, in workspace coordinates. */
+  /**
+   * Finds the group under a point, in workspace coordinates.
+   * @param point - The position to look at.
+   * @returns The group, or `undefined` if the point is between or outside the cards.
+   */
   const groupAt = (point: { x: number; y: number }) =>
     groups().find((entry) => {
       const rect = groupRects()[entry.id]
@@ -505,8 +570,10 @@ export const PluginWorkspace = (props: {
     point.x >= 0 && point.y >= 0 && point.x <= box().w && point.y <= box().h
 
   /**
-   * Resolve a point to a landing place, including the empty workspace, where any
-   * drop makes the pane the only one.
+   * Resolves a point to a landing place, including the empty workspace, where any drop makes the
+   * pane the only one.
+   * @param point - The position in workspace coordinates.
+   * @returns The landing place, or `null` if a drop there does nothing.
    */
   const targetAt = (point: { x: number; y: number }): DropTarget => {
     if (layout() === null) {
@@ -646,10 +713,14 @@ export const PluginWorkspace = (props: {
   }
 
   /**
-   * Keyboard equivalent of the pointer drag: Enter picks a tab up, the arrows
-   * choose a destination, Enter drops it and Escape puts it back. Everything the
-   * mouse can do to the layout is reachable this way, which matters because the
-   * pointer gestures are suppressed while detached into a PiP window.
+   * Handles the keyboard equivalent of the pointer drag: Enter or Space picks a tab up, the arrows
+   * choose a destination, Enter or Space drops it and Escape puts it back. An arrow stacks the tab
+   * into the group in that direction. If there is none, it splits the tab's own group, except that
+   * the up arrow, and any arrow in a group too small to split, keep the tab in that group. This
+   * matters while detached into a PiP window, where the pointer gestures do not work because they
+   * listen on the main document.
+   * @param tabId - The plugin ID of the focused tab.
+   * @param event - The `keydown` event of that tab.
    */
   const moveModeKeys = (tabId: string, event: KeyboardEvent) => {
     const holding = held()?.tabId === tabId
@@ -695,10 +766,10 @@ export const PluginWorkspace = (props: {
     event.preventDefault()
     const group = groupOf(tabId)
     if (group === null) return
-    // Aim at the neighbour in that direction if there is one, otherwise split
+    // Aim at the neighbor in that direction if there is one, otherwise split
     // the tab's own group, which is how a lone pane gets divided by keyboard.
     const rect = groupRects()[group.id]
-    const neighbour = groups().find((entry) => {
+    const neighbor = groups().find((entry) => {
       if (entry.id === group.id) return false
       const other = groupRects()[entry.id]
       if (!other || !rect) return false
@@ -711,8 +782,8 @@ export const PluginWorkspace = (props: {
             : other.top >= rect.top + rect.height - 1
     })
     setDropTarget(
-      neighbour
-        ? { groupId: neighbour.id, zone: 'center', willStack: true }
+      neighbor
+        ? { groupId: neighbor.id, zone: 'center', willStack: true }
         : resolveTarget(group.id, {
             x:
               (rect?.left ?? 0) +
@@ -819,7 +890,14 @@ export const PluginWorkspace = (props: {
               },
             )
             onCleanup(() => {
-              lastPlugin?.destroy?.(pluginId)
+              try {
+                lastPlugin?.destroy?.(pluginId)
+              } catch (error) {
+                console.error(
+                  `[TanStack Devtools] Failed to clean up pane for plugin "${pluginId}"`,
+                  error,
+                )
+              }
               setPluginRefs((previous) => {
                 const next = new Map(previous)
                 next.delete(pluginId)

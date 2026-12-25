@@ -1,2 +1,3 @@
-export * from './panel'
-export * from './plugin'
+export { createReactPanel } from './panel'
+export type { DevtoolsPanelProps } from './panel'
+export { createReactPlugin } from './plugin'

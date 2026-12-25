@@ -1,5 +1,12 @@
 # @tanstack/devtools-rspack
 
+## 0.1.5
+
+### Patch Changes
+
+- Updated dependencies [[`50e2e39`](https://github.com/TanStack/devtools/commit/50e2e39bebe1a4150d00962e5b366b3b19c6506b), [`910316c`](https://github.com/TanStack/devtools/commit/910316c878fea5ab6a75141119eaadfdbc2b9038)]:
+  - @tanstack/devtools-bundler-core@0.1.5
+
 ## 0.1.4
 
 ### Patch Changes
@@ -42,6 +49,7 @@
 ### Patch Changes
 
 - [#484](https://github.com/TanStack/devtools/pull/484) [`d6e9022`](https://github.com/TanStack/devtools/commit/d6e9022a8b59e86c377767d2f518f570d1d74e1b) - Fix Rspack devtools integration on Windows and the plugin marketplace:
+
   - Normalize the module path before stripping `cwd` when building the
     "Go to Source" link and the injected `data-tsd-source` attribute, so
     Rspack's backslash module ids on Windows no longer leak an absolute path

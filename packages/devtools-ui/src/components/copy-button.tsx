@@ -4,9 +4,23 @@ import { hasCustomIterator, treeProperty } from '../utils/tree-entries'
 import { CopiedCopier, Copier, ErrorCopier } from './icons'
 import { createTheme } from './theme'
 
-// Copy data without invoking user-defined toJSON methods.
+/**
+ * Returns the text that is copied for a value: JSON indented by two spaces. Maps become arrays of
+ * entries, sets become arrays, dates become ISO strings, functions become their source, and bigints
+ * become text ending in `n`. Getters and `toJSON` methods are not run.
+ * @param value - The value to copy.
+ * @returns The JSON text.
+ * @throws {TypeError} If the value is circular, contains a custom iterable, or has no JSON form,
+ * such as `undefined`.
+ */
 function serializeTree(value: unknown) {
   const ancestors = new Set<object>()
+  /**
+   * Copies a value into plain data that `JSON.stringify` can write.
+   * @param item - The value to copy.
+   * @returns The plain data.
+   * @throws {TypeError} If the value is circular or a custom iterable.
+   */
   function snapshot(item: unknown): unknown {
     if (typeof item === 'function') {
       if (hasCustomIterator(item))
@@ -50,9 +64,32 @@ function serializeTree(value: unknown) {
   return text
 }
 
+/**
+ * Renders an icon button that copies a value to the clipboard. For 1.5 seconds afterwards, the icon
+ * and a text next to it show whether copying worked.
+ * @param props - The props accepted by `CopyButton`.
+ * @returns The button and its status text.
+ * @example
+ * ```tsx
+ * import { CopyButton } from '@tanstack/devtools-ui'
+ *
+ * <CopyButton value={{ id: 1 }} label="Copy query" />
+ * ```
+ */
 export function CopyButton(props: {
+  /**
+   * The value to copy. It is read when the button is clicked.
+   */
   value: unknown
+  /**
+   * The tooltip and accessible name of the button.
+   * @defaultValue 'Copy object to clipboard'
+   */
   label?: string
+  /**
+   * Turns the value into the copied text, instead of the default indented JSON. If it throws, the
+   * button shows the error state.
+   */
   serialize?: (value: unknown) => string
 }) {
   const styles = createStyles()
@@ -66,6 +103,11 @@ export function CopyButton(props: {
     request++
     clearTimeout(timer)
   })
+  /**
+   * Copies the value and shows the result for 1.5 seconds. The result is not shown if there was
+   * another click or a cleanup meanwhile.
+   * @param button - The clicked button, whose window provides the clipboard.
+   */
   async function copy(button: HTMLButtonElement) {
     const id = ++request
     clearTimeout(timer)

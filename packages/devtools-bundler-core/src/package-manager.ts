@@ -8,7 +8,9 @@ import { readPackageJson, tryParseJson } from './utils'
 import type { OutdatedDeps } from '@tanstack/devtools-client'
 
 /**
- * Gets the outdated command for the detected package manager
+ * Returns the command that lists outdated dependencies as JSON.
+ * @param packageManager - The detected package manager. Unknown ones are treated as npm.
+ * @returns The full command line.
  */
 const getOutdatedCommand = (packageManager: string): string => {
   switch (packageManager) {
@@ -25,7 +27,13 @@ const getOutdatedCommand = (packageManager: string): string => {
 }
 
 /**
- * Adds a plugin to the devtools configuration file
+ * Adds a plugin to the file that sets up the devtools, and logs the result to the terminal.
+ * @param devtoolsFileId - The path of that file, or `null` if it is not known, which is an error.
+ * @param packageName - The package to import the plugin from.
+ * @param pluginName - The `name` shown for the plugin in the devtools.
+ * @param pluginImport - What to import and whether it is a component or a function. Without it
+ * nothing is added.
+ * @returns Whether the file was written, with the reason in `error` if it was not.
  */
 export const addPluginToDevtools = (
   devtoolsFileId: string | null,
@@ -68,7 +76,10 @@ export const addPluginToDevtools = (
   return result
 }
 /**
- * Gets the install command and its arguments for the detected package manager
+ * Returns the command that installs a package as a dev dependency.
+ * @param packageManager - The detected package manager. Unknown ones are treated as npm.
+ * @param packageName - The package to install, with an optional version.
+ * @returns The command and its arguments.
  */
 const getInstallCommand = (
   packageManager: string,
@@ -94,6 +105,14 @@ const getInstallCommand = (
  */
 const PACKAGE_SPEC = /^(@[a-z0-9][\w.~-]*\/)?[a-z0-9][\w.~-]*(@[\w.^~+-]+)?$/i
 
+/**
+ * Installs a package as a dev dependency in the working directory, with the package manager found
+ * by its lock file. Emits `package-json-updated` after a successful install.
+ * @param packageName - The package to install, with an optional version like `name@^1.2.3`.
+ * Anything else is rejected without running a command.
+ * @returns Whether it was installed, with the reason in `error` if it was not. The promise never
+ * rejects because of a failed install.
+ */
 export const installPackage = async (
   packageName: string,
 ): Promise<{
@@ -157,7 +176,9 @@ export const installPackage = async (
 }
 
 /**
- * Detects the package manager used in the project by checking for lock files
+ * Detects the package manager used in the project by checking for lock files in the working
+ * directory.
+ * @returns The first match in the order bun, pnpm, yarn, npm, or `'pnpm'` if there is no lock file.
  */
 const detectPackageManager = (): 'npm' | 'yarn' | 'pnpm' | 'bun' => {
   const cwd = process.cwd()
@@ -180,6 +201,11 @@ const detectPackageManager = (): 'npm' | 'yarn' | 'pnpm' | 'bun' => {
   return 'pnpm'
 }
 
+/**
+ * Looks up outdated dependencies with the package manager and emits them as `outdated-deps-read`.
+ * @returns The outdated dependencies. The promise stays pending if the command prints nothing or
+ * something that is not valid JSON.
+ */
 export const emitOutdatedDeps = async () => {
   return await new Promise<OutdatedDeps | null>((resolve) => {
     const packageManager = detectPackageManager()

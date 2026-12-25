@@ -10,6 +10,13 @@ import {
 } from '../utils/constants'
 import type { JSX } from '@solidjs/web'
 
+/**
+ * Renders the body of the panel, with a handle that resizes it by mouse or keyboard. The handle is
+ * not shown while the devtools are detached, or without `handleDragStart`.
+ * @param props - The content, a `ref` for the panel element, and the resize handlers.
+ * `handleHeightChange` receives the new height in pixels for keyboard resizes only.
+ * @returns The panel element.
+ */
 export const ContentPanel = (props: {
   ref: (el: HTMLDivElement | undefined) => void
   children: JSX.Element

@@ -1,3 +1,4 @@
+// cspell:ignore ncde
 import { describe, expect, it } from 'vitest'
 import { createLocMapper } from '../src/offset-to-loc'
 

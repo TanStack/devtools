@@ -1,4 +1,5 @@
 import { Cogs, PiP, X } from '@tanstack/devtools-ui/icons'
+import { For } from 'solid-js'
 import { createPiPWindow } from '../context/pip-context'
 import { createDevtoolsState } from '../context/use-devtools-context'
 import {
@@ -8,6 +9,13 @@ import {
 import { TanStackEmblem } from './tanstack-emblem'
 import type { Accessor, Setter } from 'solid-js'
 
+/**
+ * Renders the top bar of the panel, with the destinations, the settings button, and the buttons
+ * that detach and close the devtools. The last two are not shown while the devtools are detached.
+ * @param props - The marketplace state, which is kept outside the store, and `toggleOpen` for the
+ * close button.
+ * @returns The `<header>` element.
+ */
 export const WorkbenchHeader = (props: {
   showMarketplace: Accessor<boolean>
   setShowMarketplace: Setter<boolean>
@@ -68,25 +76,27 @@ export const WorkbenchHeader = (props: {
         data-testid="workbench-destinations"
         class={styles().workbenchDestinations}
       >
-        {(['plugins', 'marketplace', 'seo'] as const).map((destination) => {
-          const label =
-            destination === 'seo'
-              ? 'SEO'
-              : destination[0]!.toUpperCase() + destination.slice(1)
-          return (
-            <button
-              type="button"
-              data-testid={`tsd-tab-${destination}`}
-              data-tsd-control
-              class={styles().workbenchNavButton}
-              data-tsd-selected={isSelected(destination) ? 'true' : undefined}
-              aria-current={isSelected(destination) ? 'page' : undefined}
-              onClick={() => selectDestination(destination)}
-            >
-              {label}
-            </button>
-          )
-        })}
+        <For each={['plugins', 'marketplace', 'seo'] as const}>
+          {(destination) => {
+            const label =
+              destination === 'seo'
+                ? 'SEO'
+                : destination[0]!.toUpperCase() + destination.slice(1)
+            return (
+              <button
+                type="button"
+                data-testid={`tsd-tab-${destination}`}
+                data-tsd-control
+                class={styles().workbenchNavButton}
+                data-tsd-selected={isSelected(destination) ? 'true' : undefined}
+                aria-current={isSelected(destination) ? 'page' : undefined}
+                onClick={() => selectDestination(destination)}
+              >
+                {label}
+              </button>
+            )
+          }}
+        </For>
       </nav>
       <span class={styles().workbenchActions}>
         <button

@@ -632,6 +632,31 @@ describe('dragging the trigger off screen', () => {
     expect(storedSettings().triggerEdge).toBe('right')
   })
 
+  it('opens the panel on a click right after a drag docks it', () => {
+    const setIsOpen = vi.fn<(isOpen: boolean) => void>()
+    const { getByLabelText } = render(() => (
+      <DevtoolsProvider
+        config={{ triggerMode: 'floating' } as TanStackDevtoolsConfig}
+      >
+        <Trigger isOpen={() => false} setIsOpen={setIsOpen} />
+      </DevtoolsProvider>
+    ))
+    const button = getByLabelText('Open TanStack Devtools')
+
+    // The drag previews the tab before the release docks it.
+    drag(button, 'pointerdown', 8, 8)
+    drag(button, 'pointermove', 5000, 400)
+    const tab = getByLabelText('Open TanStack Devtools (docked)')
+    fireEvent.click(tab)
+
+    expect(setIsOpen).not.toHaveBeenCalled()
+
+    drag(button, 'pointerup', 5000, 400)
+    fireEvent.click(getByLabelText('Open TanStack Devtools (docked)'))
+
+    expect(setIsOpen).toHaveBeenCalledWith(true)
+  })
+
   it('docks to the edge even when the release is also corner-hot', () => {
     const { container, getByLabelText } = renderTrigger({
       triggerMode: 'floating',
@@ -651,6 +676,34 @@ describe('dragging the trigger off screen', () => {
     expect(storedSettings().triggerEdge).toBe('right')
     expect(storedSettings().triggerCorner).toBeUndefined()
   })
+
+  it.each([
+    { edge: 'right', x: 5000, y: 400 },
+    { edge: 'left', x: -5000, y: 400 },
+    { edge: 'bottom', x: 500, y: 5000 },
+    { edge: 'top', x: 500, y: -5000 },
+  ])(
+    'docks to the $edge edge while the button scale is animating',
+    ({ edge, x, y }) => {
+      const { getByLabelText } = renderTrigger({ triggerMode: 'floating' })
+      const button = getByLabelText('Open TanStack Devtools')
+      vi.spyOn(button, 'offsetWidth', 'get').mockReturnValue(56)
+      vi.spyOn(button, 'offsetHeight', 'get').mockReturnValue(56)
+      // The painted size follows the hover and press scale, the layout size
+      // does not.
+      const rect = vi.spyOn(button, 'getBoundingClientRect')
+      const paintAt = (scale: number) =>
+        rect.mockReturnValue(new DOMRect(0, 0, 56 * scale, 56 * scale))
+
+      drag(button, 'pointerdown', 8, 8)
+      paintAt(1.06)
+      drag(button, 'pointermove', x, y)
+      paintAt(0.98)
+      drag(button, 'pointerup', x, y)
+
+      expect(storedSettings().triggerEdge).toBe(edge)
+    },
+  )
 
   it('keeps the trigger when the release never crosses the edge', () => {
     const { getByLabelText, queryByLabelText } = renderTrigger({

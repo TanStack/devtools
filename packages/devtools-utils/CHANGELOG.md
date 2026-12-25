@@ -1,5 +1,21 @@
 # @tanstack/devtools-utils
 
+## 0.9.0
+
+### Minor Changes
+
+- [#614](https://github.com/TanStack/devtools/pull/614) [`6d694b4`](https://github.com/TanStack/devtools/commit/6d694b427fa6e20f29a4ccf8cc17547889502d5f) - Accept Vue components created with `defineComponent` in `createVuePlugin` and infer the props callers must supply. Callers can omit props with defaults and props supplied by the devtools. Existing calls with an explicit props type still work.
+
+### Patch Changes
+
+- [#616](https://github.com/TanStack/devtools/pull/616) [`8783d71`](https://github.com/TanStack/devtools/commit/8783d71a14640e304e756c22a4bd0db7551e67d3) - Type the no-op panel and plugin returned by `createAngularPanel` and `createAngularPlugin` with the same render contract as the real ones, so entries that switch between them with `isDevMode()` keep a single type. `TanStackDevtoolsAngularPluginRender` now accepts `null`, as `@tanstack/angular-devtools` does, while the `render` option of `createAngularPlugin` still requires a non-null value, and the panel now returns `TanStackDevtoolsAngularPluginRenderFn`, which can be `null`. The root Angular entry of `@tanstack/devtools-a11y` now has the same types as its `production` entry.
+
+- [#644](https://github.com/TanStack/devtools/pull/644) [`2e96646`](https://github.com/TanStack/devtools/commit/2e96646f8c56779ae01faf1516c4d65dbdd9bc14) - Unmount the core devtools when a Vue panel created with `createVuePanel` unmounts. Vue clears the panel's template ref before `onUnmounted` runs, so the ref check always failed and `unmount` was never called. The panel now tracks the mounted instance instead.
+
+- [#336](https://github.com/TanStack/devtools/pull/336) [`00db4b6`](https://github.com/TanStack/devtools/commit/00db4b62380a8776ca2ddcceb5d1c702aeccd23c) - Render Solid panels directly in their mount element so their contents can fill the available height.
+
+- [#533](https://github.com/TanStack/devtools/pull/533) [`3c78b96`](https://github.com/TanStack/devtools/commit/3c78b965ce7a6cb6a8719d8998167ccd398651de) - Unmount the devtools core when React detaches the panel ref before effect cleanup. Allow cleanup after a failed Solid core mount.
+
 ## 0.8.0
 
 ### Minor Changes

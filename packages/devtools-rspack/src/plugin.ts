@@ -44,6 +44,7 @@ const DEFAULT_DEV_SERVER_PORT = 8080
  * tests it runs from `src/plugin.ts` and the sibling is `src/loader.ts`. Try the
  * candidates in order; fall back to the expected built path so the injected rule
  * still carries a `loader` string even before the package is built.
+ * @returns The absolute path of the loader.
  */
 function resolveLoaderPath(): string {
   const candidates = ['loader.js', 'loader.cjs', 'loader.mjs', 'loader.ts']
@@ -57,12 +58,22 @@ function resolveLoaderPath(): string {
   return path.join(DIRNAME, 'loader.js')
 }
 
+/**
+ * The `TanStackDevtoolsRspackPlugin` adds the devtools loader to a compiler and, in development,
+ * connects the devtools to its dev server. The `devtools` function creates one.
+ */
 export class TanStackDevtoolsRspackPlugin {
   private args: TanStackDevtoolsConfig
   constructor(args?: TanStackDevtoolsConfig) {
     this.args = args ?? {}
   }
 
+  /**
+   * Changes the options of the compiler: adds the loader rules, and in development wraps
+   * `devServer.setupMiddlewares`, which starts the event bus when the dev server calls it. Called
+   * by Rspack.
+   * @param compiler - The compiler to change. Its `mode` decides whether this is development.
+   */
   apply(compiler: any) {
     const args = this.args
     const isDev = compiler.options.mode === 'development'
@@ -268,19 +279,19 @@ export class TanStackDevtoolsRspackPlugin {
                     }
                   },
                   onConsolePipeSSE: (
-                    res: ServerResponse,
-                    req: IncomingMessage,
+                    sseRes: ServerResponse,
+                    sseReq: IncomingMessage,
                   ) => {
-                    res.setHeader('Content-Type', 'text/event-stream')
-                    res.setHeader('Cache-Control', 'no-cache')
-                    res.setHeader('Connection', 'keep-alive')
-                    res.setHeader('Access-Control-Allow-Origin', '*')
-                    ;(res as any).flushHeaders?.()
+                    sseRes.setHeader('Content-Type', 'text/event-stream')
+                    sseRes.setHeader('Cache-Control', 'no-cache')
+                    sseRes.setHeader('Connection', 'keep-alive')
+                    sseRes.setHeader('Access-Control-Allow-Origin', '*')
+                    ;(sseRes as any).flushHeaders?.()
 
                     const clientId = ++sseClientId
-                    sseClients.push({ res, id: clientId })
+                    sseClients.push({ res: sseRes, id: clientId })
 
-                    req.on('close', () => {
+                    sseReq.on('close', () => {
                       const index = sseClients.findIndex(
                         (c) => c.id === clientId,
                       )

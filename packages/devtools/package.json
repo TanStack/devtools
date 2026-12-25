@@ -1,6 +1,6 @@
 {
   "name": "@tanstack/devtools",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "description": "TanStack Devtools is a set of tools for building advanced devtools for your application.",
   "author": "Tanner Linsley",
   "license": "MIT",
@@ -80,6 +80,7 @@
     "@solidjs/vite-plugin": "^3.0.0",
     "@solidjs/web": "^2.0.0",
     "@tanstack/devtools-ui": "workspace:*",
+    "eslint-plugin-solid": "^0.20.1",
     "solid-js": "^2.0.0",
     "tsup": "^8.5.0",
     "tsup-preset-solid": "^2.2.0"

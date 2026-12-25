@@ -186,7 +186,7 @@ const stylesFactory = (theme: TanStackDevtoolsTheme) => {
         outline-offset: 2px;
       }
       /* The custom chevron is decorative; let the platform draw its own when
-         the user forces system colours. */
+         the user forces system colors. */
       @media (forced-colors: active) {
         appearance: auto;
         background-image: none;
@@ -726,6 +726,11 @@ const stylesFactory = (theme: TanStackDevtoolsTheme) => {
   }
 }
 
+/**
+ * Creates the class names that the components of this package use, for the current theme. It throws
+ * outside of a `ThemeContextProvider`.
+ * @returns An accessor that returns new class names when the theme changes.
+ */
 export function createStyles() {
   const { theme } = createTheme()
   return createMemo(() => stylesFactory(theme()))

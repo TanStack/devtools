@@ -163,6 +163,58 @@ describe('TanStackDevtools (Preact adapter)', () => {
     expect(pluginEl.textContent).toBe('render fn')
   })
 
+  it('does not render into a container whose id is not found in the document', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'p', name: 'P', render: <span>plugin</span> }]}
+        />,
+        host,
+      )
+    })
+    const detachedEl = document.createElement('div')
+    detachedEl.id = 'plugin-container-p'
+
+    act(() => {
+      getCorePlugins()[0]!.render(detachedEl, props)
+    })
+
+    expect(detachedEl.textContent).toBe('')
+  })
+
+  it('keeps the registered container when the core renders into an element whose id is no longer found in the document', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[
+            {
+              id: 'p',
+              name: 'P',
+              render: (_, { theme }) => <span>{theme}</span>,
+            },
+          ]}
+        />,
+        host,
+      )
+    })
+    const pluginEl = createContainer('div', 'plugin-container-p')
+
+    act(() => {
+      getCorePlugins()[0]!.render(pluginEl, props)
+    })
+
+    pluginEl.remove()
+    const detachedEl = document.createElement('div')
+    detachedEl.id = 'plugin-container-p'
+
+    act(() => {
+      getCorePlugins()[0]!.render(detachedEl, { ...props, theme: 'light' })
+    })
+
+    expect(pluginEl.textContent).toBe('light')
+    expect(detachedEl.textContent).toBe('')
+  })
+
   it('passes a string name through to the core unchanged', () => {
     act(() => {
       render(
@@ -174,6 +226,45 @@ describe('TanStackDevtools (Preact adapter)', () => {
     })
 
     expect(getCorePlugins()[0]!.name).toBe('P')
+  })
+
+  it('retires a renamed title without unmounting its replacement', () => {
+    const cleanup = vi.fn<() => void>()
+    function Title() {
+      useEffect(() => cleanup, [])
+      return <span>title</span>
+    }
+    const name = (heading: HTMLElement) => {
+      heading.id = 'renamed'
+      return <Title />
+    }
+    act(() => {
+      render(
+        <TanStackDevtools plugins={[{ id: 'p', name, render: <div /> }]} />,
+        host,
+      )
+    })
+    const plugin = getCorePlugins()[0]!
+    const renderTitle = plugin.name as Exclude<typeof plugin.name, string>
+    const first = createContainer('h3', 'title-p')
+    act(() => {
+      renderTitle(first, props)
+    })
+    expect(first.textContent).toBe('title')
+    act(() => {
+      first.remove()
+      plugin.destroyTitle?.(first)
+    })
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(first.textContent).toBe('')
+
+    const next = createContainer('h3', 'title-p')
+    act(() => {
+      renderTitle(next, props)
+      plugin.destroyTitle?.(first)
+    })
+    expect(next.textContent).toBe('title')
+    expect(cleanup).toHaveBeenCalledTimes(1)
   })
 
   it('renders an element name into the title container', () => {
@@ -374,6 +465,56 @@ describe('TanStackDevtools (Preact adapter)', () => {
       })
 
       expect(cleanup).toHaveBeenCalledTimes(1)
+      expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(
+        destroy.mock.invocationCallOrder[0]!,
+      )
+    })
+
+    it('unmounts the plugin before the shell detaches its pane when the plugin render changes the pane id', () => {
+      const cleanup = vi.fn<() => void>()
+      const destroy = vi.fn<(pluginId: string) => void>()
+      function Plugin() {
+        useLayoutEffect(() => cleanup, [])
+        return <span>plugin</span>
+      }
+
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[
+              {
+                id: 'p',
+                name: 'P',
+                render: (el) => {
+                  el.id = 'custom-p'
+                  return <Plugin />
+                },
+                destroy,
+              },
+            ]}
+          />,
+          host,
+        )
+      })
+      const [plugin] = getCorePlugins()
+      const pane = createPane('p')
+
+      act(() => {
+        plugin!.render(pane, props)
+      })
+      act(() => {
+        plugin!.render(pane, { ...props, theme: 'light' })
+      })
+      expect(pane.textContent).toBe('plugin')
+
+      act(() => {
+        plugin!.destroy!('p')
+        expect(pane.textContent).toBe('')
+        expect(cleanup).toHaveBeenCalledTimes(1)
+        pane.remove()
+      })
+      expect(pane.textContent).toBe('')
+
       expect(cleanup.mock.invocationCallOrder[0]).toBeLessThan(
         destroy.mock.invocationCallOrder[0]!,
       )

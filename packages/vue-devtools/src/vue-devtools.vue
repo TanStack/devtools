@@ -2,30 +2,49 @@
 import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
 import { onMounted, onScopeDispose, ref, shallowRef, watchEffect } from 'vue'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
-import type { DefineComponent } from 'vue'
+import type { Component, DefineComponent } from 'vue'
 import type {
-  RenderArray,
   TanStackDevtoolsVueInit,
   TanStackDevtoolsVuePlugin,
 } from './types'
 
+/**
+ * A plugin pane, tracked by the element the core mounts it into.
+ *
+ * Panes are teleported to `element` rather than to a `#id` selector: Vue
+ * resolves a selector with the main `document`, which never finds a pane inside
+ * the detached window, and a selector that stays the same is never resolved
+ * again when the core replaces the pane element with a new one carrying the same
+ * id. `key` changes whenever `element` does, so Vue moves the pane into the new
+ * element.
+ */
+type PaneEntry = {
+  key: number
+  id: string
+  element: HTMLElement
+  component: Component
+  props: Record<string, unknown>
+}
+
 const props = defineProps<TanStackDevtoolsVueInit>()
 
-const titlesToRender = shallowRef<RenderArray>([])
-const pluginsToRender = shallowRef<RenderArray>([])
-const div = ref<HTMLElement>()
-
 /**
- * Drop any existing entry for a mount element before adding the new one.
- *
- * `render` and the title callback are called again whenever the theme or the
- * panel's open state changes, and the core reuses the same mount node for the
- * lifetime of a plugin. Appending unconditionally therefore stacked a second copy
- * of the plugin into the same container every time.
+ * Titles are tracked by their heading element, not its id. The strip creates
+ * a new heading with the same id when a plugin returns to it, and a Teleport
+ * whose `to` is unchanged stays in the old, detached heading. A new heading
+ * gets a new key, so its Teleport mounts into it.
  */
-function replaceById(entries: RenderArray, id: string): RenderArray {
-  return entries.filter((entry) => entry.id !== id)
+type TitleEntry = {
+  key: number
+  element: HTMLElement
+  component: Component
+  props: Record<string, unknown>
 }
+let nextTitleKey = 0
+const titlesToRender = shallowRef<Array<TitleEntry>>([])
+const pluginsToRender = shallowRef<Array<PaneEntry>>([])
+let nextPaneKey = 0
+const div = ref<HTMLElement>()
 
 function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
   return {
@@ -33,31 +52,49 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
     name:
       typeof plugin.name === 'string'
         ? plugin.name
-        : (e, props) => {
-            const id = e.getAttribute('id')!
-            titlesToRender.value = [
-              ...replaceById(titlesToRender.value, id),
-              {
-                id,
-                component: plugin.name as DefineComponent<any>,
-                props: { ...props },
-              },
-            ]
+        : (e, titleProps) => {
+            const existing = titlesToRender.value.find(
+              (title) => title.element === e,
+            )
+            const entry: TitleEntry = {
+              key: existing?.key ?? nextTitleKey++,
+              element: e,
+              component: plugin.name as DefineComponent<any>,
+              props: { ...titleProps },
+            }
+            titlesToRender.value = existing
+              ? titlesToRender.value.map((title) =>
+                  title === existing ? entry : title,
+                )
+              : [...titlesToRender.value, entry]
           },
-    render: (e, props) => {
+    destroyTitle: (heading) => {
+      titlesToRender.value = titlesToRender.value.filter(
+        (title) => title.element !== heading,
+      )
+    },
+    render: (e, paneProps) => {
       const id = e.getAttribute('id')!
-      pluginsToRender.value = [
-        ...replaceById(pluginsToRender.value, id),
-        {
-          id,
-          component: plugin.component,
-          props: { ...props, ...plugin.props },
-        },
-      ]
+      // `render` is called again whenever the theme or the panel's open state
+      // changes, so swap the existing entry for this container id in place
+      // instead of appending another pane into the same container.
+      const existing = pluginsToRender.value.find((pane) => pane.id === id)
+      const entry: PaneEntry = {
+        key: existing?.element === e ? existing.key : nextPaneKey++,
+        id,
+        element: e,
+        component: plugin.component,
+        props: { ...paneProps, ...plugin.props },
+      }
+      pluginsToRender.value = existing
+        ? pluginsToRender.value.map((pane) =>
+            pane === existing ? entry : pane,
+          )
+        : [...pluginsToRender.value, entry]
     },
     destroy: (pluginId) => {
       pluginsToRender.value = pluginsToRender.value.filter(
-        (plugin) => plugin.id !== `${PLUGIN_CONTAINER_ID}-${pluginId}`,
+        (pane) => pane.id !== `${PLUGIN_CONTAINER_ID}-${pluginId}`,
       )
     },
   }
@@ -98,20 +135,16 @@ onScopeDispose(() => {
   <div ref="div" />
   <Teleport
     v-for="title in titlesToRender"
-    :key="title.id"
-    :to="'#' + title.id"
+    :key="title.key"
+    :to="title.element"
   >
     <component :is="title.component" v-bind="title.props" />
   </Teleport>
-  <Teleport
-    v-for="plugin in pluginsToRender"
-    :key="plugin.id"
-    :to="'#' + plugin.id"
-  >
+  <Teleport v-for="pane in pluginsToRender" :key="pane.key" :to="pane.element">
     <component
-      :is="plugin.component"
-      :devtools-props="plugin.props"
-      v-bind="plugin.props"
+      :is="pane.component"
+      :devtools-props="pane.props"
+      v-bind="pane.props"
     />
   </Teleport>
 </template>

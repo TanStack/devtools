@@ -1,8 +1,12 @@
+// cspell:ignore cstarted
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateConsolePipeCode } from '../src/virtual-console'
 import type { Mock } from 'vitest'
 
 const TEST_VITE_URL = 'http://localhost:5173'
+const SERVER_PREFIX = '%c[Server]%c'
+const SERVER_PREFIX_STYLE = 'color: #9333ea; font-weight: bold;'
+const SERVER_RESET_STYLE = 'color: inherit;'
 
 type FetchFn = (url: string, init: { body: string }) => Promise<void>
 
@@ -27,11 +31,17 @@ function setupServerErrorConsolePipe() {
   }
 }
 
-function setupWarnConsolePipe() {
-  const originalWarn = console.warn
-  const originalWarnMock = vi.fn<typeof console.warn>()
+function setupConsolePipe(
+  levels: Parameters<typeof generateConsolePipeCode>[0],
+) {
+  const originalConsoleMethods: Partial<Record<string, typeof console.log>> = {}
+  const consoleMocks: Record<string, Mock<typeof console.log>> = {}
   const fetchMock = vi.fn<FetchFn>().mockResolvedValue(undefined)
   const eventSourceUrls: Array<string> = []
+  const eventSources: Array<{
+    onmessage: ((event: MessageEvent) => void) | null
+    onerror: (() => void) | null
+  }> = []
 
   class MockEventSource {
     onmessage: ((event: MessageEvent) => void) | null = null
@@ -39,29 +49,61 @@ function setupWarnConsolePipe() {
 
     constructor(url: string) {
       eventSourceUrls.push(url)
+      eventSources.push(this)
     }
   }
 
-  console.warn = originalWarnMock
+  for (const level of levels) {
+    originalConsoleMethods[level] = console[level]
+    consoleMocks[level] = vi.spyOn(console, level).mockImplementation(() => {})
+    console[level] = consoleMocks[level] as typeof console.log
+  }
+
   vi.stubGlobal('fetch', fetchMock)
   vi.stubGlobal('EventSource', MockEventSource)
 
-  const code = generateConsolePipeCode(['warn'], TEST_VITE_URL)
+  const code = generateConsolePipeCode(levels, TEST_VITE_URL)
   new Function(code)()
 
   return {
+    consoleMocks,
+    eventSources,
     eventSourceUrls,
     fetchMock,
-    originalWarnMock,
     restore: () => {
-      console.warn = originalWarn
+      for (const level of levels) {
+        const original = originalConsoleMethods[level]
+        if (original) {
+          console[level] = original
+        }
+      }
     },
+  }
+}
+
+function setupWarnConsolePipe() {
+  const setup = setupConsolePipe(['warn'])
+
+  return {
+    ...setup,
+    originalWarnMock: setup.consoleMocks.warn,
   }
 }
 
 function getFirstFetchBody(fetchMock: Mock<FetchFn>) {
   const [, init] = fetchMock.mock.calls[0]!
   return JSON.parse(init.body)
+}
+
+function dispatchServerEntries(
+  eventSource: { onmessage: ((event: MessageEvent) => void) | null },
+  entries: Array<{ level: string; args: Array<unknown> }>,
+) {
+  eventSource.onmessage?.(
+    new MessageEvent('message', {
+      data: JSON.stringify({ entries }),
+    }),
+  )
 }
 
 describe('virtual-console', () => {
@@ -91,6 +133,196 @@ describe('virtual-console', () => {
     const code = generateConsolePipeCode(['log'], TEST_VITE_URL)
 
     expect(code).toContain("new EventSource('/__tsd/console-pipe/sse')")
+  })
+
+  it('preserves server log format substitutions', () => {
+    const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
+
+    try {
+      dispatchServerEntries(eventSources[0]!, [
+        {
+          level: 'log',
+          args: ['%s info GET %s %d', 'ts', '/route', 200],
+        },
+      ])
+
+      expect(consoleMocks.log).toHaveBeenCalledWith(
+        SERVER_PREFIX + ' %s info GET %s %d',
+        SERVER_PREFIX_STYLE,
+        SERVER_RESET_STYLE,
+        'ts',
+        '/route',
+        200,
+      )
+    } finally {
+      restore()
+    }
+  })
+
+  it('treats a substitution-like sequence as literal text when no arguments follow it', () => {
+    const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
+
+    try {
+      dispatchServerEntries(eventSources[0]!, [
+        {
+          level: 'log',
+          args: ['CPU at 100%c'],
+        },
+      ])
+
+      expect(consoleMocks.log).toHaveBeenCalledWith(
+        SERVER_PREFIX,
+        SERVER_PREFIX_STYLE,
+        SERVER_RESET_STYLE,
+        'CPU at 100%c',
+      )
+    } finally {
+      restore()
+    }
+  })
+
+  it.each([
+    {
+      name: 'renders %j as JSON through %s',
+      args: ['payload %j done', { ok: true }],
+      format: 'payload %s done',
+      values: ['{"ok":true}'],
+    },
+    {
+      name: 'keeps %j and %d in argument order',
+      args: ['%j took %dms', { id: 1 }, 20],
+      format: '%s took %dms',
+      values: ['{"id":1}', 20],
+    },
+    {
+      name: 'substitutes after an escaped percent pair',
+      args: ['%%%s', 'value'],
+      format: '%s%s',
+      values: ['%', 'value'],
+    },
+    {
+      name: 'keeps %%s as a literal percent followed by s',
+      args: ['%%s %s', 'value'],
+      format: '%ss %s',
+      values: ['%', 'value'],
+    },
+    {
+      name: 'collapses an escaped percent with no substitution',
+      args: ['100%% of', 'jobs'],
+      format: '100%s of',
+      values: ['%', 'jobs'],
+    },
+    {
+      name: 'leaves a substitution with no argument as literal text',
+      args: ['%s %s %%', 'value'],
+      format: '%s %s %s',
+      values: ['value', '%s', '%'],
+    },
+  ])('$name', ({ args, format, values }) => {
+    const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
+
+    try {
+      dispatchServerEntries(eventSources[0]!, [{ level: 'log', args }])
+
+      expect(consoleMocks.log).toHaveBeenCalledWith(
+        SERVER_PREFIX + ' ' + format,
+        SERVER_PREFIX_STYLE,
+        SERVER_RESET_STYLE,
+        ...values,
+      )
+    } finally {
+      restore()
+    }
+  })
+
+  it('preserves server log css format substitutions', () => {
+    const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
+
+    try {
+      dispatchServerEntries(eventSources[0]!, [
+        {
+          level: 'log',
+          args: ['%cstarted', 'color: green'],
+        },
+      ])
+
+      expect(consoleMocks.log).toHaveBeenCalledWith(
+        SERVER_PREFIX + ' %cstarted',
+        SERVER_PREFIX_STYLE,
+        SERVER_RESET_STYLE,
+        'color: green',
+      )
+    } finally {
+      restore()
+    }
+  })
+
+  it('preserves empty server log format substitutions', () => {
+    const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
+
+    try {
+      dispatchServerEntries(eventSources[0]!, [
+        {
+          level: 'log',
+          args: ['%s%s%s', '', ' ', 'ok'],
+        },
+      ])
+
+      expect(consoleMocks.log).toHaveBeenCalledWith(
+        SERVER_PREFIX + ' %s%s%s',
+        SERVER_PREFIX_STYLE,
+        SERVER_RESET_STYLE,
+        '',
+        ' ',
+        'ok',
+      )
+    } finally {
+      restore()
+    }
+  })
+
+  it('keeps plain server log prefix arguments unchanged', () => {
+    const { consoleMocks, eventSources, restore } = setupConsolePipe(['warn'])
+
+    try {
+      dispatchServerEntries(eventSources[0]!, [
+        {
+          level: 'warn',
+          args: ['plain message'],
+        },
+      ])
+
+      expect(consoleMocks.warn).toHaveBeenCalledWith(
+        SERVER_PREFIX,
+        SERVER_PREFIX_STYLE,
+        SERVER_RESET_STYLE,
+        'plain message',
+      )
+    } finally {
+      restore()
+    }
+  })
+
+  it('does not treat non-string first server log args as format strings', () => {
+    const { consoleMocks, eventSources, restore } = setupConsolePipe(['log'])
+
+    try {
+      dispatchServerEntries(eventSources[0]!, [
+        {
+          level: 'log',
+          args: [{ a: 1 }],
+        },
+      ])
+
+      expect(consoleMocks.log).toHaveBeenCalledWith(
+        SERVER_PREFIX,
+        SERVER_PREFIX_STYLE,
+        SERVER_RESET_STYLE,
+        { a: 1 },
+      )
+    } finally {
+      restore()
+    }
   })
 
   it('includes environment detection', () => {
@@ -294,6 +526,55 @@ describe('virtual-console', () => {
         source: 'server',
         args: ['request hit [console.error] detail'],
       })
+    } finally {
+      restore()
+    }
+  })
+
+  it('does not throw when logging a cross-origin Window proxy that throws SecurityError on property access', async () => {
+    vi.useFakeTimers()
+
+    const { fetchMock, originalWarnMock, restore } = setupWarnConsolePipe()
+
+    try {
+      const securityError = new DOMException(
+        'Failed to read a named property from \'Window\': Blocked a frame with origin "http://127.0.0.1:3939" from accessing a cross-origin frame.',
+        'SecurityError',
+      )
+      const crossOriginWindow = new Proxy(
+        {},
+        {
+          get() {
+            throw securityError
+          },
+          getPrototypeOf() {
+            throw securityError
+          },
+          ownKeys() {
+            throw securityError
+          },
+        },
+      )
+
+      expect(() => {
+        console.warn('cross-origin', crossOriginWindow, [
+          'ok',
+          crossOriginWindow,
+        ])
+      }).not.toThrow()
+
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(originalWarnMock).toHaveBeenCalledTimes(1)
+      expect(originalWarnMock?.mock.calls[0]?.[0]).toBe('cross-origin')
+      expect(originalWarnMock?.mock.calls[0]?.[1]).toBe(crossOriginWindow)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      const body = getFirstFetchBody(fetchMock)
+      expect(body.entries[0].args[0]).toBe('cross-origin')
+      expect(body.entries[0].args[1]).toContain('SecurityError')
+      expect(body.entries[0].args[2][0]).toBe('ok')
+      expect(body.entries[0].args[2][1]).toContain('SecurityError')
     } finally {
       restore()
     }
