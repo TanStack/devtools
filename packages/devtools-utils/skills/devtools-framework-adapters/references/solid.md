@@ -27,7 +27,7 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a Solid component and plugin metadat
 ### Signature
 
 ```ts
-function createSolidPlugin(options: {
+declare function createSolidPlugin(options: {
   name: string
   id?: string
   defaultOpen?: boolean
@@ -122,6 +122,8 @@ const [MyPlugin, NoOpPlugin] = createSolidPlugin({
 #### Production Tree-Shaking
 
 ```tsx
+/// <reference types="vite/client" />
+
 const [MyPlugin, NoOpPlugin] = createSolidPlugin({
   name: 'My Store',
   Component: MyStorePanel,
@@ -137,7 +139,7 @@ Wraps a class-based devtools core in a Solid component.
 ### Signature
 
 ```ts
-function createSolidPanel<
+declare function createSolidPanel<
   TComponentProps extends DevtoolsPanelProps | undefined,
 >(CoreClass: ClassType): readonly [Panel, NoOpPanel]
 ```
@@ -216,7 +218,7 @@ Solid has an additional utility for building lazy-loaded devtools cores. Import 
 ### Signature
 
 ```ts
-function constructCoreClass(
+declare function constructCoreClass(
   importFn: () => Promise<{ default: () => JSX.Element }>,
 ): readonly [DevtoolsCore, NoOpDevtoolsCore]
 ```
@@ -259,7 +261,9 @@ const [DevtoolsCore, NoOpDevtoolsCore] = constructCoreClass(
    ```tsx
    // CAUTION -- destructuring may break reactivity tracking
    const Component = ({ theme }: DevtoolsPanelProps) => <div>{theme}</div>
+   ```
 
+   ```tsx
    // PREFERRED -- access via props object
    const Component = (props: DevtoolsPanelProps) => <div>{props.theme}</div>
    ```

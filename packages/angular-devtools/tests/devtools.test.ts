@@ -1,5 +1,12 @@
 import '@angular/compiler'
-import { Component, Input, createComponent, input, signal } from '@angular/core'
+import {
+  Component,
+  Input,
+  createComponent,
+  effect,
+  input,
+  signal,
+} from '@angular/core'
 import { SIGNAL } from '@angular/core/primitives/signals'
 import { createApplication } from '@angular/platform-browser'
 import {
@@ -11,7 +18,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtools } from '../src'
 import type { ApplicationRef, ComponentRef } from '@angular/core'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
-import type { TanStackDevtoolsAngularPlugin } from '../src'
+import type {
+  TanStackDevtoolsAngularFunctionalComponent,
+  TanStackDevtoolsAngularPlugin,
+  TanStackDevtoolsAngularPluginRenderFn,
+} from '../src'
 
 // Components are compiled in JIT mode here, which can't see signal inputs, so
 // the probe declares decorator inputs.
@@ -61,6 +72,7 @@ class RequiredProbe {
 }
 
 const onThrowingProbeCreate = vi.fn<() => void>()
+const onThrowingProbeDestroy = vi.fn<() => void>()
 
 @Component({ template: '' })
 class ThrowingProbe {
@@ -71,7 +83,31 @@ class ThrowingProbe {
   ngOnInit() {
     throw new Error('ThrowingProbe failed')
   }
+
+  ngOnDestroy() {
+    onThrowingProbeDestroy()
+  }
 }
+
+// Mounts a node before it throws, so a host element left behind would show.
+const throwingFunctionalComponent: TanStackDevtoolsAngularFunctionalComponent =
+  (_inputs, hostElement) => {
+    hostElement.append('partial')
+    throw new Error('functional component failed')
+  }
+
+// What a lazy `render` can resolve to, each failing in its first render.
+const throwingLazyResults: Array<
+  [name: string, result: TanStackDevtoolsAngularPluginRenderFn, message: string]
+> = [
+  ['component class', ThrowingProbe, 'ThrowingProbe failed'],
+  ['`default` export', { default: ThrowingProbe }, 'ThrowingProbe failed'],
+  [
+    'functional component',
+    throwingFunctionalComponent,
+    'functional component failed',
+  ],
+]
 
 const onPaneDestroy = vi.fn<() => void>()
 
@@ -785,6 +821,144 @@ describe('TanStackDevtools', () => {
       theme: 'light',
       devtoolsOpen: true,
     })
+  })
+
+  it.each(throwingLazyResults)(
+    'should mount the new plugin component when the first render of a lazy %s threw and the `plugins` input changes its `render` function',
+    async (_name, result, message) => {
+      await renderDevtools([
+        { id: 'probe', name: 'Probe', render: () => Promise.resolve(result) },
+      ])
+
+      const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+      await appRef.whenStable()
+
+      expect(target.childNodes).toHaveLength(0)
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith(
+        `[@tanstack-devtools/angular] Failed to render the pane in "${PLUGIN_CONTAINER_ID}-probe"`,
+        expect.objectContaining({ message }),
+      )
+
+      await setPlugins([
+        {
+          id: 'probe',
+          name: 'Probe',
+          render: () => Promise.resolve(PaneProbe),
+        },
+      ])
+      plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+      await appRef.whenStable()
+
+      expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+      expect(target.children).toHaveLength(1)
+      expect(readProbe(target)).toStrictEqual({
+        theme: 'light',
+        devtoolsOpen: true,
+      })
+      expect(consoleError).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it.each(throwingLazyResults)(
+    'should try a lazy %s once per render and leave no host element while its first render keeps throwing',
+    async (_name, result) => {
+      const render = vi.fn<() => Promise<typeof result>>(() =>
+        Promise.resolve(result),
+      )
+      await renderDevtools([
+        // Wrapped in an arrow function: a mock has a prototype, so it would be
+        // taken for a component class.
+        { id: 'probe', name: 'Probe', render: () => render() },
+      ])
+
+      const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      for (const attempt of [1, 2, 3]) {
+        plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+        await appRef.whenStable()
+
+        expect(render).toHaveBeenCalledTimes(attempt)
+        expect(consoleError).toHaveBeenCalledTimes(attempt)
+        expect(target.childNodes).toHaveLength(0)
+      }
+    },
+  )
+
+  it('should destroy a lazy plugin component once when its first render threw', async () => {
+    onThrowingProbeDestroy.mockClear()
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => Promise.resolve(ThrowingProbe),
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+    plugins[0]!.destroy!('probe')
+
+    expect(onThrowingProbeDestroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should destroy the host element of a functional component once when it threw', async () => {
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => throwingFunctionalComponent,
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const detachView = vi.spyOn(appRef, 'detachView')
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(target.childNodes).toHaveLength(0)
+    expect(detachView).toHaveBeenCalledTimes(1)
+
+    plugins[0]!.destroy!('probe')
+
+    expect(detachView).toHaveBeenCalledTimes(1)
+  })
+
+  it('should destroy the effects that a functional component created before it threw', async () => {
+    const source = signal(0)
+    const onEffect = vi.fn<(value: number) => void>()
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => () => {
+          effect(() => onEffect(source()))
+          throw new Error('functional component failed')
+        },
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const theme of ['dark', 'light'] as const) {
+      plugins[0]!.render(target, { theme, devtoolsOpen: true })
+      await appRef.whenStable()
+    }
+    onEffect.mockClear()
+
+    source.set(1)
+    await appRef.whenStable()
+
+    expect(onEffect).not.toHaveBeenCalled()
   })
 
   it('should spread the core plugin props into the title component', async () => {

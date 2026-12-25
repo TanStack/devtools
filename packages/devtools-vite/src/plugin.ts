@@ -87,6 +87,8 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let devtoolsPort: number | null = null
   let devtoolsHost: string | null = null
   let devtoolsProtocol: 'http' | 'https' | null = null
+  // The directories Vite pre-bundles dependencies into start with this path.
+  let optimizedDepsDir: string | null = null
 
   // Each transform hook has a `filter`, so Vite and Rolldown skip the modules
   // its handler would ignore. The handlers keep their own checks, so Vite
@@ -662,13 +664,17 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       apply(config, { command }) {
         return config.mode === 'development' && command === 'serve'
       },
+      configResolved(config) {
+        optimizedDepsDir = `${config.cacheDir}/deps`
+      },
       transform: {
         filter: {
-          id: /@tanstack\/(?:devtools|event-bus)|\/\.vite\/deps/,
+          // A filter cannot depend on the resolved `cacheDir`, so this accepts
+          // any `/deps` directory and the handler checks for the exact one.
+          id: /@tanstack\/(?:devtools|event-bus)|\/packages\/event-bus\/|\/deps/,
           code: /__TANSTACK_DEVTOOLS_(?:PORT|HOST|PROTOCOL)__/,
         },
         handler(code, id) {
-          // Pre-bundled Vite chunks no longer include the package name.
           const hasPlaceholder =
             code.includes('__TANSTACK_DEVTOOLS_PORT__') ||
             code.includes('__TANSTACK_DEVTOOLS_HOST__') ||
@@ -677,7 +683,10 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           if (
             !id.includes('@tanstack/devtools') &&
             !id.includes('@tanstack/event-bus') &&
-            !id.includes('/.vite/deps')
+            // Vite resolves workspace links to the real path in this repository.
+            !id.includes('/packages/event-bus/') &&
+            // Pre-bundled Vite chunks no longer include the package name.
+            !(optimizedDepsDir && id.startsWith(optimizedDepsDir))
           )
             return
 

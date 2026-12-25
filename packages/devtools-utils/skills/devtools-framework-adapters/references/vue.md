@@ -25,7 +25,7 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a Vue component.
 ### Signature
 
 ```ts
-function createVuePlugin<TComponentProps extends Record<string, any>>(
+declare function createVuePlugin<TComponentProps extends Record<string, any>>(
   name: string,
   component: DefineComponent<TComponentProps, {}, unknown>,
 ): readonly [Plugin, NoOpPlugin]
@@ -118,6 +118,8 @@ const noopPlugin = NoOpPlugin({ theme: 'dark' })
 #### Production Tree-Shaking
 
 ```ts
+/// <reference types="vite/client" />
+
 const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
 
 const ActivePlugin = import.meta.env.DEV ? MyPlugin : NoOpPlugin
@@ -130,7 +132,7 @@ Wraps a class-based devtools core in a Vue `defineComponent`.
 ### Signature
 
 ```ts
-function createVuePanel<
+declare function createVuePanel<
   TComponentProps extends DevtoolsPanelProps,
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, theme?: DevtoolsPanelProps['theme']) => void

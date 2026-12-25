@@ -154,8 +154,6 @@ export function removeDevtools(code: string, id: string) {
       removedElements.add(node)
       pluginRefs.push(...getPluginReferences(opening))
 
-      let end = node.end
-      if (code[end] === '\n') end++
       /**
        * Devtools nodes can be removed safely when nested in JSX.
        * In all other contexts, replace them with `null` to avoid leaving invalid syntax.
@@ -164,9 +162,11 @@ export function removeDevtools(code: string, id: string) {
         parentNode?.type === 'JSXElement' ||
         parentNode?.type === 'JSXFragment'
       ) {
+        let end = node.end
+        if (code[end] === '\n') end++
         s.remove(node.start, end)
       } else {
-        s.overwrite(node.start, end, 'null')
+        s.overwrite(node.start, node.end, 'null')
       }
     })
 
