@@ -41,7 +41,7 @@ declare global {
 
   // The settings each server checks requests with, of the event bus that started last on it
   var __TANSTACK_DEVTOOLS_SERVER_ACCESS__:
-    | WeakMap<object, ServerAccess>
+    | WeakMap<object, ServerAccess & { connections: Set<Connection> }>
     | undefined
 
   var __TANSTACK_EVENT_TARGET__: EventTarget | null
@@ -51,6 +51,12 @@ interface ServerAccess {
   policy: AccessPolicy
   // The refused hosts and origins that were already warned about
   refusals: Set<string>
+}
+
+// An open WebSocket or event stream
+interface Connection {
+  req: http.IncomingMessage
+  close: () => void
 }
 
 // Several event buses can share the event target, for example while Vite restarts, but the listeners
@@ -259,11 +265,39 @@ export class ServerEventBus {
   /**
    * Makes a server check requests with the settings of this bus. The handlers of a server can belong
    * to an earlier bus, as a restart of the dev server reuses the server but may change the settings.
+   * Closes the open connections that these settings refuse.
    * @param server - The standalone or external server.
    */
   private applyAccess(server: object) {
-    globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__ ??= new WeakMap()
-    globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__.set(server, this.#access)
+    const access = (globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__ ??=
+      new WeakMap())
+    const connections = access.get(server)?.connections ?? new Set()
+    access.set(server, { ...this.#access, connections })
+    for (const { req, close } of connections) {
+      if (!this.isAllowed(server, req)) {
+        close()
+      }
+    }
+  }
+
+  /**
+   * Remembers an open connection, so that {@link applyAccess} can close it.
+   * @param server - The server that got the request.
+   * @param req - The request that opened the connection.
+   * @param stream - The connection. It is forgotten once it closes.
+   * @param close - Closes the connection.
+   */
+  private trackConnection(
+    server: object,
+    req: http.IncomingMessage,
+    stream: WebSocket | http.ServerResponse,
+    close: () => void,
+  ) {
+    const connections =
+      globalThis.__TANSTACK_DEVTOOLS_SERVER_ACCESS__?.get(server)?.connections
+    const connection = { req, close }
+    connections?.add(connection)
+    stream.once('close', () => connections?.delete(connection))
   }
 
   /**
@@ -327,6 +361,7 @@ export class ServerEventBus {
       this.debugLog('New SSE client connected')
       this.#sseClients.add(res)
       req.on('close', () => this.#sseClients.delete(res))
+      this.trackConnection(server, req, res, () => res.end())
       return true
     }
 
@@ -380,6 +415,8 @@ export class ServerEventBus {
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
       this.debugLog('WebSocket connection established')
+      // `close` would still deliver messages until the client answers
+      this.trackConnection(server, req, ws, () => ws.terminate())
       wss.emit('connection', ws, req)
     })
     return true
@@ -443,7 +480,8 @@ export class ServerEventBus {
    * left a server of its own on `globalThis` or is attached to the same `httpServer`, so that hot
    * reloads do not start another. If a server on `globalThis` is still starting, this waits for it and
    * starts another one only if it fails. A server that is reused checks requests with the `host`,
-   * `allowedHosts` and `allowedOrigins` of the bus that started last.
+   * `allowedHosts` and `allowedOrigins` of the bus that started last, and closes the open connections
+   * they refuse.
    * @returns The port in use, including that of a server started earlier, or the configured port if
    * no server is listening. The two differ if the configured port was taken, for example.
    * @throws {Error} If the server cannot listen for a reason other than a port in use, such as an unknown
@@ -638,7 +676,7 @@ export class ServerEventBus {
   }
 
   /**
-   * Stops sending events to browsers and accepting new connections. A server created by the event bus
+   * Closes the connections of browsers and stops accepting new ones. A server created by the event bus
    * is closed, while an external `httpServer` keeps running and only loses the handlers added to it.
    */
   stop() {
@@ -673,6 +711,7 @@ export class ServerEventBus {
       this.debugLog('WebSocket server stopped')
     })
     this.debugLog('Clearing all connections')
+    this.#clients.forEach((ws) => ws.terminate())
     this.#clients.clear()
     this.#sseClients.forEach((res) => res.end())
     this.#sseClients.clear()

@@ -727,6 +727,74 @@ describe('ServerEventBus', () => {
       await expect(sendOverWebSocket(refused)).resolves.toBe(403)
     })
 
+    it('should close the connections that new settings refuse', async () => {
+      const startWith = (config: ServerEventBusConfig) =>
+        new ServerEventBus({
+          port: 0,
+          httpServer: externalServer,
+          ...config,
+        }).start()
+      const openWebSocket = async (origin: string) => {
+        const ws = new WebSocket(`ws://localhost:${port}/__devtools/ws`, {
+          origin,
+        })
+        await onceEvent(ws, 'open')
+        return ws
+      }
+      const openStream = async (origin: string) => {
+        const controller = new AbortController()
+        const response = await fetch(
+          `http://localhost:${port}/__devtools/sse`,
+          {
+            headers: { origin },
+            signal: controller.signal,
+          },
+        )
+        const onEnd = vi.fn<() => void>()
+        response.text().then(onEnd, () => {})
+        return { onEnd, abort: () => controller.abort() }
+      }
+
+      await startWith({ allowedOrigins: [refused] })
+      const refusedSocket = await openWebSocket(refused)
+      const allowedSocket = await openWebSocket(allowed)
+      const refusedStream = await openStream(refused)
+      const allowedStream = await openStream(allowed)
+      const onClose = vi.fn<() => void>()
+      refusedSocket.on('close', onClose)
+
+      await startWith({ allowedOrigins: [refused], debug: false })
+      await sendOverWebSocket(allowed)
+      expect(onClose).not.toHaveBeenCalled()
+      expect(refusedStream.onEnd).not.toHaveBeenCalled()
+
+      listener.mockClear()
+      await startWith({})
+      refusedSocket.send(event)
+      await vi.waitFor(() => {
+        expect(onClose).toHaveBeenCalledTimes(1)
+        expect(refusedStream.onEnd).toHaveBeenCalledTimes(1)
+      })
+      expect(listener).not.toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(refused))
+
+      allowedSocket.send(event)
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+      expect(allowedStream.onEnd).not.toHaveBeenCalled()
+      allowedSocket.terminate()
+      allowedStream.abort()
+    })
+
+    it('should close its WebSockets on stop()', async () => {
+      const ws = new WebSocket(`ws://localhost:${port}/__devtools/ws`)
+      await onceEvent(ws, 'open')
+      const closed = onceEvent(ws, 'close')
+      bus.stop()
+      ws.send(event)
+      await closed
+      expect(listener).not.toHaveBeenCalled()
+    })
+
     it('should not use the settings of a bus before it starts', async () => {
       new ServerEventBus({
         port: 0,
