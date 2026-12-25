@@ -278,11 +278,16 @@ export class TanStackDevtoolsRspackPlugin {
       // The app's server runtime may not trust the certificate of the dev server,
       // so with HTTPS it posts its logs to a local HTTP server.
       setConsolePipeUrl(null)
+      consolePipeReady = Promise.resolve()
       if (consolePipeEnabled && server?.isTlsServer) {
         consolePipe = connectConsolePipeServer(onServerConsolePipe)
-        consolePipeReady = consolePipe.then((connection) => {
-          if (connection) setConsolePipeUrl(connection.url)
+        const ready = consolePipe.then((connection) => {
+          // Another dev server may have been set up in the meantime.
+          if (connection && consolePipeReady === ready) {
+            setConsolePipeUrl(connection.url)
+          }
         })
+        consolePipeReady = ready
       }
 
       // Start the event bus once (deferred here rather than in `apply` so unit

@@ -327,6 +327,15 @@ describe('console pipe server', () => {
     expect(getConsolePipeUrl()).toBeNull()
   })
 
+  it('is not used when a dev server with HTTP starts before the connection is there', async () => {
+    const { stop, ready } = setupDevServer(true)
+    stop()
+    await startDevServer(false)
+    await ready
+
+    expect(getConsolePipeUrl()).toBeNull()
+  })
+
   it('is not used when console piping is disabled', async () => {
     await startDevServer(true, false)
     expect(getConsolePipeUrl()).toBeNull()
