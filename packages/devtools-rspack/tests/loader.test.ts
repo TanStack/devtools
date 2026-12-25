@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { setConsolePipeUrl } from '@tanstack/devtools-bundler-core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import tanstackDevtoolsLoader, { runPipeline } from '../src/loader'
 
 const dev = (over = {}) => ({
@@ -178,6 +179,39 @@ describe('tanstackDevtoolsLoader', () => {
     ['const value = __TANSTACK_DEVTOOLS_PORT__', '/proj/src/a.ts'],
   ])('keeps caching %s in %s', (source, resourcePath) => {
     const { cacheable } = load(source, resourcePath)
+    expect(cacheable).not.toHaveBeenCalled()
+  })
+})
+
+describe('console pipe URL', () => {
+  const load = (source: string) => {
+    const cacheable = vi.fn<(flag?: boolean) => void>()
+    const result = tanstackDevtoolsLoader.call(
+      { resourcePath: '/proj/src/a.ts', mode: 'development', cacheable },
+      source,
+    )
+    return { cacheable, result }
+  }
+
+  afterEach(() => {
+    setConsolePipeUrl(null)
+  })
+
+  it('is injected instead of the dev server and never cached', () => {
+    setConsolePipeUrl('http://127.0.0.1:60237')
+    const { cacheable, result } = load('hydrateRoot()')
+    expect(result).toContain('VITE_SERVER_URL = "http://127.0.0.1:60237"')
+    expect(cacheable).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('keeps caching modules it is not injected into', () => {
+    setConsolePipeUrl('http://127.0.0.1:60237')
+    expect(load('export const a = 1').cacheable).not.toHaveBeenCalled()
+  })
+
+  it('keeps caching entry files without it', () => {
+    const { cacheable, result } = load('hydrateRoot()')
+    expect(result).toContain('__tsdConsolePipe')
     expect(cacheable).not.toHaveBeenCalled()
   })
 })

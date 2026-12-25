@@ -4,6 +4,7 @@ import {
   TANSTACK_DEVTOOLS_PACKAGES,
   addPluginToDevtools,
   addSourceToJsx,
+  connectConsolePipeServer,
   detectDevtoolsFile,
   emitOutdatedDeps,
   enhanceConsoleLog,
@@ -95,6 +96,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let devtoolsPort: number | null = null
   let devtoolsHost: string | null = null
   let devtoolsProtocol: 'http' | 'https' | null = null
+  let consolePipeUrl: string | null = null
   // The directories Vite pre-bundles dependencies into start with this path.
   let optimizedDepsDir: string | null = null
   // Disconnects the runtime bridge of a dev server, by its client environment.
@@ -110,6 +112,12 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   const cleanupPackageListeners = (environment: Environment) => {
     packageListenerCleanups.get(environment)?.()
     packageListenerCleanups.delete(environment)
+  }
+  // Disconnects a dev server from the console pipe server, kept the same way.
+  const consolePipeDisconnects = new Map<Environment, () => void>()
+  const disconnectConsolePipe = (environment: Environment) => {
+    consolePipeDisconnects.get(environment)?.()
+    consolePipeDisconnects.delete(environment)
   }
   // Kept between mounts, because looking them up runs the package manager.
   let outdatedDeps: ReturnType<typeof emitOutdatedDeps> = Promise.resolve(null)
@@ -308,6 +316,41 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
         let sseClientId = 0
         const consolePipingEnabled = consolePipingConfig.enabled ?? true
 
+        const onServerConsolePipe = (entries: Array<any>) => {
+          try {
+            const data = JSON.stringify({
+              entries: entries.map((e) => ({
+                level: e.level,
+                args: e.args,
+                source: 'server',
+                timestamp: e.timestamp || Date.now(),
+              })),
+            })
+
+            for (const client of sseClients) {
+              client.res.write(`data: ${data}\n\n`)
+            }
+          } catch {}
+        }
+
+        // The app's server runtime may not trust the certificate of the dev
+        // server, so with HTTPS it posts its logs to a local HTTP server.
+        consolePipeUrl = null
+        if (consolePipingEnabled && server.config.server.https) {
+          const connection = await connectConsolePipeServer(onServerConsolePipe)
+          if (connection) {
+            consolePipeUrl = connection.url
+            if ((server as any).environments) {
+              const { client } = server.environments
+              consolePipeDisconnects.set(client, connection.disconnect)
+              // Vite skips `closeBundle` when the `buildEnd` of any plugin throws.
+              server.httpServer?.once('close', () =>
+                disconnectConsolePipe(client),
+              )
+            }
+          }
+        }
+
         server.middlewares.use((req, res, next) =>
           handleDevToolsRequest(req, res, next, {
             onOpenSource: (parsedData) => {
@@ -356,22 +399,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
                       }
                     })
                   },
-                  onServerConsolePipe: (entries) => {
-                    try {
-                      const data = JSON.stringify({
-                        entries: entries.map((e) => ({
-                          level: e.level,
-                          args: e.args,
-                          source: 'server',
-                          timestamp: e.timestamp || Date.now(),
-                        })),
-                      })
-
-                      for (const client of sseClients) {
-                        client.res.write(`data: ${data}\n\n`)
-                      }
-                    } catch {}
-                  },
+                  onServerConsolePipe,
                 }
               : {}),
           }),
@@ -381,6 +409,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       // middleware mode, where there is no `httpServer` to listen to.
       closeBundle() {
         teardownBridge(this.environment)
+        disconnectConsolePipe(this.environment)
       },
     },
     {
@@ -725,7 +754,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
               code.includes('render('))
 
           if (isRootEntry) {
-            const viteServerUrl = `http://localhost:${port}`
+            const viteServerUrl = consolePipeUrl ?? `http://localhost:${port}`
             const inlineCode = generateConsolePipeCode(
               consolePipingLevels,
               viteServerUrl,

@@ -90,7 +90,7 @@ Controls bidirectional console log piping between client (browser) and server (t
 **Runtime behavior:**
 
 - Client batches entries (max 50, flush after 100ms) and POSTs to `/__tsd/console-pipe`
-- Server batches entries (max 20, flush after 50ms) and POSTs to `<viteServerUrl>/__tsd/console-pipe/server`
+- Server batches entries (max 20, flush after 50ms) and POSTs to `<viteServerUrl>/__tsd/console-pipe/server`, or with `server.https` to a local HTTP server on `127.0.0.1`
 - Browser subscribes to server logs via `EventSource` at `/__tsd/console-pipe/sse`
 - Self-referential log messages (containing `[TSD Console Pipe]` or `[@tanstack/devtools`) are excluded to prevent recursion
 - Flushes remaining batch on `beforeunload` (client only)
