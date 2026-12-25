@@ -137,14 +137,16 @@ export class TanStackDevtoolsRspackPlugin {
       protocol: 'http',
     })
 
-    // The loader writes the dev-server port into user modules, so modules cached
-    // for another port must not be restored from Rspack's persistent cache. Rspack
-    // reads the cache version after the first `beforeCompile`, when
-    // `setupMiddlewares` has already recorded the real port.
+    // The loader writes the dev-server protocol and port into user modules, so
+    // modules cached for another origin must not be restored from Rspack's
+    // persistent cache. Rspack reads the cache version after the first
+    // `beforeCompile`, when `setupMiddlewares` has already recorded the real
+    // protocol and port.
     compiler.hooks.beforeCompile.tap(PLUGIN, () => {
       const cache = compiler.options.experiments?.cache
       if (cache?.type !== 'persistent') return
-      const suffix = `|${PLUGIN}:${getDevServerOrigin()?.port}`
+      const origin = getDevServerOrigin()
+      const suffix = `|${PLUGIN}:${origin?.protocol}:${origin?.port}`
       if (!cache.version.endsWith(suffix)) cache.version += suffix
     })
 

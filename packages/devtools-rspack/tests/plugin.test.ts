@@ -101,18 +101,18 @@ describe('TanStackDevtoolsRspackPlugin', () => {
   })
 
   describe('persistent cache version', () => {
-    function compile(cache: any, configPort: number, realPort?: number) {
+    function compile(
+      cache: any,
+      configPort: number,
+      server?: { options: { port: number }; isTlsServer?: boolean },
+    ) {
       const c = mockCompiler('development')
       c.options.experiments.cache = cache
       c.options.devServer.port = configPort
       new TanStackDevtoolsRspackPlugin({
         eventBusConfig: { enabled: false },
       }).apply(c as any)
-      if (realPort !== undefined) {
-        c.options.devServer.setupMiddlewares([], {
-          options: { port: realPort },
-        })
-      }
+      if (server) c.options.devServer.setupMiddlewares([], server)
       const beforeCompile = c.hooks.beforeCompile.tap.mock.calls[0]![1]
       beforeCompile()
       beforeCompile() // a rebuild must not change the version again
@@ -121,14 +121,22 @@ describe('TanStackDevtoolsRspackPlugin', () => {
     const persistent = () => ({ type: 'persistent', version: 'user' })
 
     it('contains the port the dev server listens on', () => {
-      expect(compile(persistent(), 3100, 3101).version).toBe(
-        'user|@tanstack/devtools-rspack:3101',
-      )
+      expect(
+        compile(persistent(), 3100, { options: { port: 3101 } }).version,
+      ).toBe('user|@tanstack/devtools-rspack:http:3101')
+    })
+
+    it('changes with the protocol of the dev server', () => {
+      const version = (isTlsServer: boolean) =>
+        compile(persistent(), 3100, { options: { port: 3100 }, isTlsServer })
+          .version
+      expect(version(true)).toBe('user|@tanstack/devtools-rspack:https:3100')
+      expect(version(true)).not.toBe(version(false))
     })
 
     it('contains the configured port without a dev server', () => {
       expect(compile(persistent(), 3100).version).toBe(
-        'user|@tanstack/devtools-rspack:3100',
+        'user|@tanstack/devtools-rspack:http:3100',
       )
     })
 
