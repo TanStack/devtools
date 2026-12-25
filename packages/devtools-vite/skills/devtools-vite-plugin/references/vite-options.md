@@ -137,6 +137,8 @@ Controls the AST transform that prepends source location information to `console
  -> <original args>
 ```
 
+The link uses `https` when the dev server does.
+
 **Server output format (chalk):**
 
 ```
