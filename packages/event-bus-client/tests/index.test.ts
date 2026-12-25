@@ -448,6 +448,39 @@ describe('EventClient', () => {
       dispatchSpy.mockRestore()
     })
 
+    it('should connect to a bus that starts after it gave up', async () => {
+      bus.stop()
+      const client = new EventClient({
+        debug: false,
+        pluginId: 'test-late-bus',
+        reconnectEveryMs: 50,
+      })
+      const received = vi.fn<(event: Event) => void>()
+      clientBusEmitTarget.addEventListener('tanstack-dispatch-event', received)
+
+      try {
+        client.emit('event', { foo: 'lost' })
+        await vi.advanceTimersByTimeAsync(400)
+        client.emit('event', { foo: 'also lost' })
+        expect(received).not.toHaveBeenCalled()
+
+        clientBusEmitTarget.dispatchEvent(
+          new CustomEvent('tanstack-connect-success'),
+        )
+        client.emit('event', { foo: 'bar' })
+        expect(received).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            detail: expect.objectContaining({ payload: { foo: 'bar' } }),
+          }),
+        )
+      } finally {
+        clientBusEmitTarget.removeEventListener(
+          'tanstack-dispatch-event',
+          received,
+        )
+      }
+    })
+
     it('should reset connecting flag when connection succeeds and allow new connections', async () => {
       bus.stop()
       await vi.advanceTimersByTimeAsync(50)

@@ -37,6 +37,9 @@ declare global {
   var __TANSTACK_EVENT_TARGET__: EventTarget | null
 }
 
+// How the start of each standalone server went, for the buses that take the server over
+const startups = new WeakMap<http.Server, Promise<number>>()
+
 /**
  * A minimal server interface that both `http.Server` and `http2.Http2SecureServer` satisfy.
  * Used so the event bus can piggyback on any compatible server without depending on http2 types directly.
@@ -127,7 +130,7 @@ export class ServerEventBus {
     this.debugLog(
       'Connection request made to event-bus, replying back with success',
     )
-    this.#eventTarget.dispatchEvent(new CustomEvent('tanstack-connect-success'))
+    this.announce()
   }
   constructor({
     port = 4206,
@@ -184,6 +187,11 @@ export class ServerEventBus {
   private emit(event: TanStackDevtoolsEvent<string>) {
     this.emitEventToClients(event)
     this.emitToServer(event)
+  }
+
+  // Connects the event clients that asked for a bus before this one was running
+  private announce() {
+    this.#eventTarget.dispatchEvent(new CustomEvent('tanstack-connect-success'))
   }
 
   private createSSEServer() {
@@ -258,6 +266,7 @@ export class ServerEventBus {
    * Starts accepting connections, either on a server of its own or on the configured `httpServer`.
    * Does nothing unless `NODE_ENV` is `development`. It also does nothing if a server already exists,
    * including one an earlier event bus left on `globalThis`, so that hot reloads do not start another.
+   * If that server is still starting, this waits for it and starts another one only if it fails.
    * @returns The port in use once the bus is listening, or the configured port if nothing was
    * started. The two differ if the configured port was taken, for example.
    * @throws {Error} If the server cannot listen for a reason other than a port in use, such as an unknown
@@ -270,7 +279,20 @@ export class ServerEventBus {
    * ```
    */
   start(): Promise<number> {
-    return new Promise((resolve, reject) => {
+    const startup = this.#server && startups.get(this.#server)
+    if (startup) {
+      return startup.then(
+        () => this.#port,
+        () => {
+          // The server never came up, so take over a newer one or start one
+          this.#server = globalThis.__TANSTACK_DEVTOOLS_SERVER__ ?? null
+          this.#wssServer = globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ ?? null
+          return this.start()
+        },
+      )
+    }
+
+    const started = new Promise<number>((resolve, reject) => {
       if (process.env.NODE_ENV !== 'development') {
         resolve(this.#port)
         return
@@ -359,6 +381,7 @@ export class ServerEventBus {
           this.#port = address.port
         }
         this.debugLog(`Attached to external server on port ${this.#port}`)
+        this.announce()
         resolve(this.#port)
         return
       }
@@ -383,8 +406,12 @@ export class ServerEventBus {
       // Leaves no global server behind, as later buses would take it for a running one
       const fail = (err: unknown) => {
         this.stop()
-        globalThis.__TANSTACK_DEVTOOLS_SERVER__ = null
-        globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ = null
+        if (globalThis.__TANSTACK_DEVTOOLS_SERVER__ === server) {
+          globalThis.__TANSTACK_DEVTOOLS_SERVER__ = null
+        }
+        if (globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ === wss) {
+          globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ = null
+        }
         reject(err)
       }
 
@@ -396,6 +423,7 @@ export class ServerEventBus {
               this.#port = address.port
             }
             this.debugLog(`Listening on http://${this.#host}:${this.#port}`)
+            this.announce()
             resolve(this.#port)
           })
         } catch (err) {
@@ -424,6 +452,10 @@ export class ServerEventBus {
 
       tryListen(this.#port)
     })
+    if (this.#server) {
+      startups.set(this.#server, started)
+    }
+    return started
   }
 
   /**
