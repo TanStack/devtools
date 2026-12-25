@@ -369,7 +369,11 @@ export class ServerEventBus {
       this.debugLog('New SSE client connected')
       this.#sseClients.add(res)
       req.on('close', () => this.#sseClients.delete(res))
-      this.trackConnection(server, req, res, () => res.end())
+      this.trackConnection(server, req, res, () => {
+        // A stream that has ended takes no more events
+        this.#sseClients.delete(res)
+        res.end()
+      })
       return true
     }
 
@@ -388,6 +392,8 @@ export class ServerEventBus {
     let body = ''
     req.on('data', (chunk) => (body += chunk))
     req.on('end', () => {
+      // The settings may have changed since the request started
+      if (!this.isAllowed(server, req)) return
       try {
         const msg = parseWithBigInt(body)
         this.debugLog('Received event from client', msg)

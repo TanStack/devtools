@@ -785,6 +785,63 @@ describe('ServerEventBus', () => {
       allowedStream.abort()
     })
 
+    it('should send no more events to a stream that new settings refuse', async () => {
+      const config = { port: 0, httpServer: externalServer }
+      await new ServerEventBus({
+        ...config,
+        allowedOrigins: [refused],
+      }).start()
+      const { body } = await fetch(`http://localhost:${port}/__devtools/sse`, {
+        headers: { origin: refused },
+      })
+      const write = vi.spyOn(http.ServerResponse.prototype, 'write')
+
+      const started = new ServerEventBus(config).start()
+      globalThis.__TANSTACK_EVENT_TARGET__!.dispatchEvent(
+        new CustomEvent('tanstack-dispatch-event', {
+          detail: { type: 'test-event' },
+        }),
+      )
+      const writes = write.mock.calls.length
+      write.mockRestore()
+      await started
+
+      expect(writes).toBe(0)
+      await expect(new Response(body).text()).resolves.toBe('\n')
+    })
+
+    it('should ignore a posted event that new settings refuse before it is complete', async () => {
+      const config = { port: 0, httpServer: externalServer }
+      await new ServerEventBus({
+        ...config,
+        allowedOrigins: [refused],
+      }).start()
+      const post = async (origin: string) => {
+        const req = http.request({
+          host: 'localhost',
+          port,
+          path: '/__devtools/send',
+          method: 'POST',
+          headers: { origin },
+        })
+        req.write(event.slice(0, 5))
+        // The answer comes before the rest of the body is sent
+        const [res] = await onceEvent(req, 'response')
+        return async () => {
+          req.end(event.slice(5))
+          res.resume()
+          await onceEvent(res, 'close')
+        }
+      }
+      const finishRefused = await post(refused)
+      const finishAllowed = await post(allowed)
+      await new ServerEventBus(config).start()
+
+      await finishRefused()
+      await finishAllowed()
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+    })
+
     it('should close its WebSockets on stop()', async () => {
       const ws = new WebSocket(`ws://localhost:${port}/__devtools/ws`)
       await onceEvent(ws, 'open')
