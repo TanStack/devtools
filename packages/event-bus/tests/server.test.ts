@@ -123,6 +123,48 @@ describe('ServerEventBus', () => {
       const port = await bus.start()
       expect(port).toBeGreaterThan(0)
     })
+
+    it.each([
+      // An address reserved for documentation, which no machine has
+      ['EADDRNOTAVAIL', { port: 0, host: '192.0.2.1' }],
+      // `listen` throws this one instead of emitting it
+      ['ERR_SOCKET_BAD_PORT', { port: 70000 }],
+    ])(
+      'should reject with %s and leave nothing running',
+      async (code, config) => {
+        bus = new ServerEventBus(config)
+        await expect(bus.start()).rejects.toMatchObject({ code })
+        expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBeNull()
+        expect(globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__).toBeNull()
+
+        const connected = vi.fn<(event: Event) => void>()
+        const target = globalThis.__TANSTACK_EVENT_TARGET__!
+        target.addEventListener('tanstack-connect-success', connected)
+        target.dispatchEvent(new CustomEvent('tanstack-connect'))
+        expect(connected).not.toHaveBeenCalled()
+
+        // A dev server restart creates a new bus, here with a fixed config
+        bus = new ServerEventBus({ port: 0 })
+        await expect(bus.start()).resolves.toBeGreaterThan(0)
+        target.dispatchEvent(new CustomEvent('tanstack-connect'))
+        expect(connected).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it('should keep running on an error after it started listening', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const port = await bus.start()
+      const server = globalThis.__TANSTACK_DEVTOOLS_SERVER__!
+
+      server.emit('error', Object.assign(new Error(), { code: 'EMFILE' }))
+
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBe(server)
+      const response = await fetch(`http://localhost:${port}/__devtools/send`, {
+        method: 'POST',
+        body: '{}',
+      })
+      expect(response.status).toBe(200)
+    })
   })
 
   describe('start() - external httpServer mode', () => {

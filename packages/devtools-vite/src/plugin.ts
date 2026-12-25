@@ -183,7 +183,14 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
               : {}),
           })
           // start() now handles EADDRINUSE and returns the actual port
-          devtoolsPort = await bus.start()
+          // and rejects on other errors, which must not keep Vite from starting
+          devtoolsPort = await bus.start().catch((err) => {
+            console.error(
+              chalk.red('[@tanstack/devtools-vite] event bus failed to start:'),
+              err,
+            )
+            return preferredPort
+          })
           if ((server as any).environments) {
             const teardownBridge = wireRuntimeBridgeChannels(
               server,

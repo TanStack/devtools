@@ -260,6 +260,8 @@ export class ServerEventBus {
    * including one an earlier event bus left on `globalThis`, so that hot reloads do not start another.
    * @returns The port in use once the bus is listening, or the configured port if nothing was
    * started. The two differ if the configured port was taken, for example.
+   * @throws {Error} If the server cannot listen for a reason other than a port in use, such as an unknown
+   * host. Nothing is left running then, so a later `start` tries again.
    * @example
    * ```ts
    * const bus = new ServerEventBus()
@@ -268,7 +270,7 @@ export class ServerEventBus {
    * ```
    */
   start(): Promise<number> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       if (process.env.NODE_ENV !== 'development') {
         resolve(this.#port)
         return
@@ -378,26 +380,46 @@ export class ServerEventBus {
         }
       })
 
+      // Leaves no global server behind, as later buses would take it for a running one
+      const fail = (err: unknown) => {
+        this.stop()
+        globalThis.__TANSTACK_DEVTOOLS_SERVER__ = null
+        globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ = null
+        reject(err)
+      }
+
       const tryListen = (port: number) => {
-        server.listen(port, this.#host, () => {
-          const address = server.address()
-          if (typeof address === 'object' && address) {
-            this.#port = address.port
-          }
-          this.debugLog(`Listening on http://${this.#host}:${this.#port}`)
-          resolve(this.#port)
-        })
+        try {
+          server.listen(port, this.#host, () => {
+            const address = server.address()
+            if (typeof address === 'object' && address) {
+              this.#port = address.port
+            }
+            this.debugLog(`Listening on http://${this.#host}:${this.#port}`)
+            resolve(this.#port)
+          })
+        } catch (err) {
+          // `listen` throws instead of emitting `error` if the port is out of range
+          fail(err)
+        }
       }
 
       // Handle EADDRINUSE by retrying with port 0 (OS-assigned)
       server.on('error', (err: NodeJS.ErrnoException) => {
+        // A server that is already listening keeps running
+        if (server.listening) {
+          this.debugLog('Server error', err)
+          return
+        }
         if (err.code === 'EADDRINUSE') {
           this.debugLog(
             `Port ${this.#port} is in use, trying OS-assigned port...`,
           )
           // Use port 0 to let OS assign an available port
           tryListen(0)
+          return
         }
+        fail(err)
       })
 
       tryListen(this.#port)
