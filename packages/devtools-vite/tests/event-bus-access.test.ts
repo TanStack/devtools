@@ -61,5 +61,24 @@ describe('event bus access', () => {
   it("should pass on 'allowedHosts: true'", async () => {
     const config = await getBusConfig({ allowedHosts: true })
     expect(config.allowedHosts).toBe(true)
+    expect(config.allowedOrigins).toStrictEqual([])
   })
+
+  it.each([
+    [true, ['.named.test']],
+    [['.named.test'], true],
+  ] as const)(
+    'should keep the origins of named hosts for %o and %o',
+    async (devServerHosts, busHosts) => {
+      const config = await getBusConfig(
+        { allowedHosts: devServerHosts },
+        { allowedHosts: busHosts as true | Array<string> },
+      )
+      expect(config.allowedHosts).toBe(true)
+      const isAllowed = (origin: string) =>
+        config.allowedOrigins!.some((entry) => origin.match(entry))
+      expect(isAllowed('https://app.named.test')).toBe(true)
+      expect(isAllowed('https://other.example')).toBe(false)
+    },
+  )
 })

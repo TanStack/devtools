@@ -8,6 +8,7 @@ import {
   emitOutdatedDeps,
   enhanceConsoleLog,
   generateConsolePipeCode,
+  getNamedOrigins,
   handleDevToolsRequest,
   handleOpenSource,
   injectPluginIntoFile,
@@ -200,20 +201,19 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
 
           const { allowedHosts = [], cors } = server.config.server
           const corsOrigin = typeof cors === 'object' ? cors.origin : undefined
+          const hosts = [args?.eventBusConfig?.allowedHosts, allowedHosts]
 
           const bus = new ServerEventBus({
             ...args?.eventBusConfig,
             port: preferredPort,
             host: serverHost,
             httpServer: busHttpServer,
-            allowedHosts: mergeAllowedHosts(
-              args?.eventBusConfig?.allowedHosts,
-              allowedHosts,
-            ),
+            allowedHosts: mergeAllowedHosts(...hosts),
             // Only origins that are listed. `cors: true` lets every website read
             // modules, which must not let it install packages over the event bus.
             allowedOrigins: [
               ...(args?.eventBusConfig?.allowedOrigins ?? []),
+              ...getNamedOrigins(...hosts),
               ...[corsOrigin]
                 .flat()
                 .filter(

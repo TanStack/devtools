@@ -9,7 +9,7 @@ vi.mock(import('@tanstack/devtools-event-bus/server'), async (original) => ({
   }) as any,
 }))
 
-function getAllowedHosts(
+function getBusConfig(
   devServer: Record<string, unknown>,
   allowedHosts?: Array<string>,
 ) {
@@ -24,8 +24,11 @@ function getAllowedHosts(
     compiler,
   )
   compiler.options.devServer.setupMiddlewares([], { options: devServer })
-  return vi.mocked(ServerEventBus).mock.calls[0]![0]!.allowedHosts
+  return vi.mocked(ServerEventBus).mock.calls[0]![0]!
 }
+
+const getAllowedHosts = (...args: Parameters<typeof getBusConfig>) =>
+  getBusConfig(...args).allowedHosts
 
 describe('event bus access', () => {
   beforeEach(() => {
@@ -44,7 +47,24 @@ describe('event bus access', () => {
     expect(getAllowedHosts({ allowedHosts })).toStrictEqual([])
   })
 
-  it("should allow every host for 'all'", () => {
-    expect(getAllowedHosts({ allowedHosts: 'all' })).toBe(true)
+  it("should allow every host but no more origins for 'all'", () => {
+    const config = getBusConfig({ allowedHosts: 'all' })
+    expect(config.allowedHosts).toBe(true)
+    expect(config.allowedOrigins).toStrictEqual([])
+  })
+
+  it("should keep the origins of named hosts for 'all'", () => {
+    const { allowedOrigins } = getBusConfig(
+      {
+        allowedHosts: 'all',
+        host: 'dev.local',
+      },
+      ['bus.test'],
+    )
+    const isAllowed = (origin: string) =>
+      allowedOrigins!.some((entry) => origin.match(entry))
+    expect(isAllowed('https://bus.test')).toBe(true)
+    expect(isAllowed('http://dev.local:3000')).toBe(true)
+    expect(isAllowed('https://other.example')).toBe(false)
   })
 })
