@@ -326,7 +326,9 @@ describe('connection-injection with a custom cacheDir', () => {
     '/repo/node_modules/.vite/apps/web/deps_ssr/chunk-123.js?v=abc',
   ])('runs on %s', (id) => {
     expect(passes(id, code)).toBe(true)
-    expect(handler(code, id)).toBe('const port = 4206')
+    expect(handler(code, id)).toContain(
+      `from 'virtual:tanstack-devtools-connection'`,
+    )
   })
 
   it('leaves a deps directory outside the cacheDir alone', () => {
@@ -335,7 +337,7 @@ describe('connection-injection with a custom cacheDir', () => {
 
   it('leaves a path that only contains the cacheDir alone', () => {
     const hook = connectionInjectionHook('/cache')
-    expect(hook.handler(code, '/cache/deps/port.js')).toBe('const port = 4206')
+    expect(hook.handler(code, '/cache/deps/port.js')).toBeDefined()
     expect(hook.handler(code, '/repo/cache/deps/port.js')).toBeUndefined()
   })
 })
@@ -407,7 +409,7 @@ describe('transform hook filters in a Vite dev server', () => {
     await server!.transformRequest('/node_modules/other/index.js')
 
     expect(app?.code).toContain('data-tsd-source')
-    expect(bus?.code).toContain('4206')
+    expect(bus?.code).toContain('virtual:tanstack-devtools-connection')
     expect(calls['@tanstack/devtools:inject-source']).toStrictEqual([
       '/App.tsx',
     ])

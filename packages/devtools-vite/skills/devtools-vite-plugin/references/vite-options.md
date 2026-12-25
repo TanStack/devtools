@@ -336,9 +336,9 @@ devtools({
 
 ## Connection Placeholders
 
-These are not user-facing config options but are relevant if you work on `@tanstack/devtools` internals. The `connection-injection` sub-plugin replaces these string literals in `@tanstack/devtools*` and `@tanstack/event-bus` source code during dev:
+These are not user-facing config options but are relevant if you work on `@tanstack/devtools` internals. The `connection-injection` sub-plugin imports these names from a virtual module, which the browser does not cache across dev server restarts, in `@tanstack/devtools*` and `@tanstack/event-bus` source code during dev:
 
-| Placeholder                      | Replaced with                       | Fallback      |
+| Placeholder                      | Value                               | Fallback      |
 | -------------------------------- | ----------------------------------- | ------------- |
 | `__TANSTACK_DEVTOOLS_PORT__`     | Actual event bus port (number)      | `4206`        |
 | `__TANSTACK_DEVTOOLS_HOST__`     | Event bus hostname (JSON string)    | `"localhost"` |
