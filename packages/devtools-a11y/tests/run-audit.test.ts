@@ -141,6 +141,7 @@ describe('runAudit', () => {
           disabledRules: allRules.filter((id) => id !== ruleId),
         })
 
+        expect(result.error).toBeUndefined()
         expect(result.noRulesRun).toBeUndefined()
       },
     )
@@ -152,6 +153,7 @@ describe('runAudit', () => {
         disabledRules: allRules.filter((id) => id !== 'image-alt'),
       })
 
+      expect(result.error).toBeUndefined()
       expect(result.noRulesRun).toBeUndefined()
     })
   })
