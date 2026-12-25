@@ -114,6 +114,20 @@ describe('devtools plugin', () => {
       ).toBe(`${code}\n${CONNECTION_IMPORT}`)
     })
 
+    it('should import the connection only once when devtools() is registered twice', () => {
+      const id = 'node_modules/@tanstack/event-bus/dist/client.js'
+      const other = findPlugin(
+        devtools(),
+        '@tanstack/devtools:connection-injection',
+      )!
+      const code = getTransform(connectionPlugin)(
+        'const port = __TANSTACK_DEVTOOLS_PORT__',
+        id,
+      )!
+      expect(code).toContain(CONNECTION_IMPORT)
+      expect(getTransform(other)(code, id)).toBeUndefined()
+    })
+
     it('should export the default connection when the bus is not started', () => {
       expect(loadConnection(connectionPlugin)).toBe(
         [

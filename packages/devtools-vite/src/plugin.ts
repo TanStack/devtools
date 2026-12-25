@@ -783,6 +783,9 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             !(optimizedDepsDir && id.startsWith(optimizedDepsDir))
           )
             return
+          // Another devtools() in the same config already added the import, and
+          // importing the same names twice is a syntax error.
+          if (code.includes(CONNECTION_MODULE_ID)) return
 
           // Import the placeholders instead of replacing them with the values.
           // Browsers cache `?v=` modules as immutable, so a port written into
