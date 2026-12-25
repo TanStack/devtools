@@ -49,6 +49,18 @@ describe('parseOpenSourceParam', () => {
 })
 
 describe('stripEnhancedLogPrefix', () => {
+  it('strips the prefix of a link to an HTTPS dev server', () => {
+    const result = stripEnhancedLogPrefix([
+      '%cLOG%c %cGo to Source: https://localhost:3000/__tsd/open-source?source=%2Fsrc%2Ffile.tsx%3A26%3A13%c \n → ',
+      'color:#A0A',
+      'color:#FFF',
+      'color:#55F',
+      'color:#FFF',
+      'user message',
+    ])
+    expect(result).toStrictEqual(['src/file.tsx:26:13', 'user message'])
+  })
+
   it('returns empty array for empty input', () => {
     const result = stripEnhancedLogPrefix([])
     expect(result).toStrictEqual([])

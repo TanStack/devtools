@@ -202,9 +202,21 @@ const detectPackageManager = (): 'npm' | 'yarn' | 'pnpm' | 'bun' => {
 }
 
 /**
+ * Checks whether the parsed output lists dependencies. npm and Yarn 1 also print errors and
+ * messages as JSON.
+ * @param output - The parsed output of the `outdated` command.
+ * @returns `true` if every entry has a `wanted` version, also if there are no entries. npm prints an
+ * array for a package that is outdated in several places.
+ */
+const isOutdatedDeps = (output: OutdatedDeps): boolean =>
+  Object.values<{ wanted?: string } | null>(output)
+    .flat()
+    .every((dep) => typeof dep?.wanted === 'string')
+
+/**
  * Looks up outdated dependencies with the package manager and emits them as `outdated-deps-read`.
- * @returns The outdated dependencies. The promise stays pending if the command prints nothing or
- * something that is not valid JSON.
+ * @returns The outdated dependencies, or `null` without emitting if the command prints anything
+ * else, like nothing, an error or something that is not valid JSON.
  */
 export const emitOutdatedDeps = async () => {
   return await new Promise<OutdatedDeps | null>((resolve) => {
@@ -213,16 +225,14 @@ export const emitOutdatedDeps = async () => {
 
     exec(outdatedCommand, (_, stdout) => {
       // outdated commands exit with code 1 if there are outdated packages, but still output valid JSON
-      if (stdout) {
-        const newOutdatedDeps = tryParseJson<OutdatedDeps>(stdout)
-        if (!newOutdatedDeps) {
-          return
-        }
-        devtoolsEventClient.emit('outdated-deps-read', {
-          outdatedDeps: newOutdatedDeps,
-        })
-        resolve(newOutdatedDeps)
+      const output = tryParseJson<OutdatedDeps>(stdout)
+      // Always settle, because the bundler plugins await this before they send `package-json-read`
+      if (!output || !isOutdatedDeps(output)) {
+        resolve(null)
+        return
       }
+      devtoolsEventClient.emit('outdated-deps-read', { outdatedDeps: output })
+      resolve(output)
     })
   })
 }

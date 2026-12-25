@@ -44,6 +44,9 @@ declare global {
 // on it must receive each event only once.
 const deliveredEvents = new WeakSet<Event>()
 
+// How the start of each standalone server went, for the buses that take the server over
+const startups = new WeakMap<http.Server, Promise<number>>()
+
 /**
  * A minimal server interface that both `http.Server` and `http2.Http2SecureServer` satisfy.
  * Used so the event bus can piggyback on any compatible server without depending on http2 types directly.
@@ -140,7 +143,7 @@ export class ServerEventBus {
     this.debugLog(
       'Connection request made to event-bus, replying back with success',
     )
-    this.#eventTarget.dispatchEvent(new CustomEvent('tanstack-connect-success'))
+    this.announce()
   }
   constructor({
     port = 4206,
@@ -195,6 +198,11 @@ export class ServerEventBus {
     for (const res of this.#sseClients) {
       res.write(`data: ${json}\n\n`)
     }
+  }
+
+  // Connects the event clients that asked for a bus before this one was running
+  private announce() {
+    this.#eventTarget.dispatchEvent(new CustomEvent('tanstack-connect-success'))
   }
 
   private createSSEServer() {
@@ -278,9 +286,13 @@ export class ServerEventBus {
    * Starts accepting connections, either on a server of its own or on the configured `httpServer`.
    * Does nothing unless `NODE_ENV` is `development`. It also starts nothing if an earlier event bus
    * left a server of its own on `globalThis` or is attached to the same `httpServer`, so that hot
-   * reloads do not start another.
+   * reloads do not start another. If a server on `globalThis` is still starting, this waits for it and
+   * starts another one only if it fails.
    * @returns The port in use, including that of a server started earlier, or the configured port if
    * no server is listening. The two differ if the configured port was taken, for example.
+   * @throws {Error} If the server cannot listen for a reason other than a port in use, such as an unknown
+   * host, or if the bus is stopped before it listens. Nothing is left running then, so a later `start`
+   * tries again.
    * @example
    * ```ts
    * const bus = new ServerEventBus()
@@ -289,7 +301,25 @@ export class ServerEventBus {
    * ```
    */
   start(): Promise<number> {
-    return new Promise((resolve) => {
+    const pending = this.#server
+    const startup = pending && startups.get(pending)
+    if (startup) {
+      return startup.then(
+        (port) => (this.#port = port),
+        (err) => {
+          // This bus was stopped, or is the one that failed
+          if (this.#server !== pending) {
+            throw err
+          }
+          // The server never came up, so take over a newer one or start one
+          this.#server = globalThis.__TANSTACK_DEVTOOLS_SERVER__ ?? null
+          this.#wssServer = globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ ?? null
+          return this.start()
+        },
+      )
+    }
+
+    const started = new Promise<number>((resolve, reject) => {
       if (process.env.NODE_ENV !== 'development') {
         resolve(this.#port)
         return
@@ -330,6 +360,12 @@ export class ServerEventBus {
           req: http.IncomingMessage,
           res: http.ServerResponse,
         ) => {
+          // Another listener of the server already answered, for example to
+          // refuse the request. Answering again would throw and end the process.
+          if (res.headersSent) {
+            return
+          }
+
           if (req.url === '/__devtools/sse') {
             res.writeHead(200, {
               'Content-Type': 'text/event-stream',
@@ -385,6 +421,7 @@ export class ServerEventBus {
 
         this.readPort(this.#externalServer)
         this.debugLog(`Attached to external server on port ${this.#port}`)
+        this.announce()
         resolve(this.#port)
         return
       }
@@ -406,27 +443,70 @@ export class ServerEventBus {
         }
       })
 
+      // Leaves no global server behind, as later buses would take it for a running one
+      const clearGlobals = () => {
+        if (globalThis.__TANSTACK_DEVTOOLS_SERVER__ === server) {
+          globalThis.__TANSTACK_DEVTOOLS_SERVER__ = null
+        }
+        if (globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ === wss) {
+          globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ = null
+        }
+      }
+
+      // Only `stop` closes the server before it listens. The bus may have been started again since,
+      // so this must not stop it.
+      const onEarlyClose = () => {
+        clearGlobals()
+        reject(new Error('The event bus was stopped before it was listening'))
+      }
+      server.once('close', onEarlyClose)
+
+      const fail = (err: unknown) => {
+        server.removeListener('close', onEarlyClose)
+        this.stop()
+        clearGlobals()
+        reject(err)
+      }
+
       const tryListen = (port: number) => {
-        server.listen(port, this.#host, () => {
-          this.readPort(server)
-          this.debugLog(`Listening on http://${this.#host}:${this.#port}`)
-          resolve(this.#port)
-        })
+        try {
+          server.listen(port, this.#host, () => {
+            server.removeListener('close', onEarlyClose)
+            this.readPort(server)
+            this.debugLog(`Listening on http://${this.#host}:${this.#port}`)
+            this.announce()
+            resolve(this.#port)
+          })
+        } catch (err) {
+          // `listen` throws instead of emitting `error` if the port is out of range
+          fail(err)
+        }
       }
 
       // Handle EADDRINUSE by retrying with port 0 (OS-assigned)
       server.on('error', (err: NodeJS.ErrnoException) => {
+        // A server that is already listening keeps running
+        if (server.listening) {
+          this.debugLog('Server error', err)
+          return
+        }
         if (err.code === 'EADDRINUSE') {
           this.debugLog(
             `Port ${this.#port} is in use, trying OS-assigned port...`,
           )
           // Use port 0 to let OS assign an available port
           tryListen(0)
+          return
         }
+        fail(err)
       })
 
       tryListen(this.#port)
     })
+    if (this.#server) {
+      startups.set(this.#server, started)
+    }
+    return started
   }
 
   /**
