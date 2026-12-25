@@ -9,8 +9,10 @@ function mockCompiler(mode: 'development' | 'production') {
       module: { rules: [] as Array<any> },
       devServer: {} as any,
       target: 'web',
+      experiments: {} as any,
     },
     hooks: {
+      beforeCompile: { tap: vi.fn<(name: string, fn: () => void) => void>() },
       watchRun: {
         tapPromise: vi.fn<(name: string, fn: () => Promise<void>) => void>(),
       },
@@ -89,5 +91,46 @@ describe('TanStackDevtoolsRspackPlugin', () => {
     c.options.devServer.port = 3100
     new TanStackDevtoolsRspackPlugin().apply(c as any)
     expect(getDevServerOrigin()?.port).toBe(3100)
+  })
+
+  describe('persistent cache version', () => {
+    function compile(cache: any, configPort: number, realPort?: number) {
+      const c = mockCompiler('development')
+      c.options.experiments.cache = cache
+      c.options.devServer.port = configPort
+      new TanStackDevtoolsRspackPlugin({
+        eventBusConfig: { enabled: false },
+      }).apply(c as any)
+      if (realPort !== undefined) {
+        c.options.devServer.setupMiddlewares([], {
+          options: { port: realPort },
+        })
+      }
+      const beforeCompile = c.hooks.beforeCompile.tap.mock.calls[0]![1]
+      beforeCompile()
+      beforeCompile() // a rebuild must not change the version again
+      return c.options.experiments.cache
+    }
+    const persistent = () => ({ type: 'persistent', version: 'user' })
+
+    it('contains the port the dev server listens on', () => {
+      expect(compile(persistent(), 3100, 3101).version).toBe(
+        'user|@tanstack/devtools-rspack:3101',
+      )
+    })
+
+    it('contains the configured port without a dev server', () => {
+      expect(compile(persistent(), 3100).version).toBe(
+        'user|@tanstack/devtools-rspack:3100',
+      )
+    })
+
+    it.each([true, false, undefined, { type: 'memory' }])(
+      'leaves %o alone',
+      (cache) => {
+        const before = structuredClone(cache)
+        expect(compile(cache, 3100)).toStrictEqual(before)
+      },
+    )
   })
 })

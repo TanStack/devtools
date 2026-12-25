@@ -5,6 +5,7 @@ import {
   DEFAULT_EDITOR_CONFIG,
   addPluginToDevtools,
   emitOutdatedDeps,
+  getDevServerOrigin,
   getDevtoolsFileId,
   handleDevToolsRequest,
   handleOpenSource,
@@ -127,6 +128,17 @@ export class TanStackDevtoolsRspackPlugin {
       port: compiler.options.devServer?.port ?? DEFAULT_DEV_SERVER_PORT,
       host: 'localhost',
       protocol: 'http',
+    })
+
+    // The loader writes the dev-server port into user modules, so modules cached
+    // for another port must not be restored from Rspack's persistent cache. Rspack
+    // reads the cache version after the first `beforeCompile`, when
+    // `setupMiddlewares` has already recorded the real port.
+    compiler.hooks.beforeCompile.tap(PLUGIN, () => {
+      const cache = compiler.options.experiments?.cache
+      if (cache?.type !== 'persistent') return
+      const suffix = `|${PLUGIN}:${getDevServerOrigin()?.port}`
+      if (!cache.version.endsWith(suffix)) cache.version += suffix
     })
 
     const serverBusEnabled = args.eventBusConfig?.enabled ?? true
