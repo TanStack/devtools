@@ -235,7 +235,7 @@ Starts a `ServerEventBus` on the Vite dev server. Also sets up middleware for th
 On production builds, transforms any file that imports from `@tanstack/*-devtools` to remove the devtools imports and JSX usage entirely. This means devtools add zero bytes to your production bundle.
 
 ### Console piping (`@tanstack/devtools:console-pipe-transform`)
-Injects a small runtime into your application's entry file that intercepts `console.log/warn/error/info/debug` calls and forwards them to the Vite dev server via HTTP POST. The server then broadcasts them to connected SSE clients, enabling server-to-browser log forwarding.
+Injects a small runtime into your application's entry file that intercepts `console.log/warn/error/info/debug` calls and forwards them to the Vite dev server via HTTP POST. The server then broadcasts them to connected SSE clients, enabling server-to-browser log forwarding. With `server.https`, server logs go to a separate HTTP server that only listens on `127.0.0.1`, because the server runtime may not trust the certificate of the dev server.
 
 ### Enhanced logging (`@tanstack/devtools:better-console-logs`)
 Transforms `console.*` calls to prepend source location information (file, line, column), making it possible to click a console log and jump directly to the source.

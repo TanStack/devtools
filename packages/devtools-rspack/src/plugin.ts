@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_EDITOR_CONFIG,
   addPluginToDevtools,
+  connectConsolePipeServer,
   emitOutdatedDeps,
   getDevtoolsFileId,
   handleDevToolsRequest,
@@ -11,6 +12,7 @@ import {
   injectPluginIntoFile,
   installPackage,
   readPackageJson,
+  setConsolePipeUrl,
   setDevServerOrigin,
   setDevtoolsConnection,
   stripEnhancedLogPrefix,
@@ -37,6 +39,12 @@ const DEFAULT_LEVELS: Array<ConsoleLevel> = [
 ]
 const PLUGIN = '@tanstack/devtools-rspack'
 const DEFAULT_DEV_SERVER_PORT = 8080
+
+// Settles once the server that receives the logs of the app's server runtime
+// listens.
+// Shared by all compilers, as the dev server only calls the `setupMiddlewares`
+// of one of them.
+let consolePipeReady: Promise<void> = Promise.resolve()
 
 /**
  * Resolves the emitted loader module. At runtime the plugin executes from
@@ -202,6 +210,29 @@ export class TanStackDevtoolsRspackPlugin {
     let sseClientId = 0
     let busStarted = false
 
+    const onServerConsolePipe = (entries: Array<any>) => {
+      try {
+        const data = JSON.stringify({
+          entries: entries.map((e) => ({
+            level: e.level,
+            args: e.args,
+            source: 'server',
+            timestamp: e.timestamp || Date.now(),
+          })),
+        })
+        for (const client of sseClients) {
+          client.res.write(`data: ${data}\n\n`)
+        }
+      } catch {
+        // swallow serialization / write errors
+      }
+    }
+
+    // The loader writes the URL of the console pipe server into the entry files.
+    // Rspack starts the first compilation after `setupMiddlewares` ran, so this
+    // can wait until that URL is known.
+    compiler.hooks.beforeCompile.tapPromise(PLUGIN, () => consolePipeReady)
+
     compiler.options.devServer.setupMiddlewares = (
       middlewares: Array<any>,
       server: any,
@@ -216,6 +247,20 @@ export class TanStackDevtoolsRspackPlugin {
         host: 'localhost',
         protocol: 'http',
       })
+
+      // The app's server runtime may not trust the certificate of the dev server,
+      // so with HTTPS it posts its logs to a local HTTP server.
+      setConsolePipeUrl(null)
+      const devServerType = server?.options?.server?.type ?? 'http'
+      if (consolePipeEnabled && devServerType !== 'http') {
+        consolePipeReady = connectConsolePipeServer(onServerConsolePipe).then(
+          (connection) => {
+            if (!connection) return
+            setConsolePipeUrl(connection.url)
+            server.server?.on('close', connection.disconnect)
+          },
+        )
+      }
 
       // Start the event bus once (deferred here rather than in `apply` so unit
       // tests that never boot a dev server don't open real sockets). The
@@ -298,23 +343,7 @@ export class TanStackDevtoolsRspackPlugin {
                       if (index !== -1) sseClients.splice(index, 1)
                     })
                   },
-                  onServerConsolePipe: (entries: Array<any>) => {
-                    try {
-                      const data = JSON.stringify({
-                        entries: entries.map((e) => ({
-                          level: e.level,
-                          args: e.args,
-                          source: 'server',
-                          timestamp: e.timestamp || Date.now(),
-                        })),
-                      })
-                      for (const client of sseClients) {
-                        client.res.write(`data: ${data}\n\n`)
-                      }
-                    } catch {
-                      // swallow serialization / write errors
-                    }
-                  },
+                  onServerConsolePipe,
                 }
               : {}),
           }),
