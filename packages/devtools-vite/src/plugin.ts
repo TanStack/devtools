@@ -93,6 +93,10 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   // When Vite restarts with the same plugin instances, the new server is set up
   // before the old one closes, so both are in here for a while.
   const bridgeTeardowns = new Map<Environment, () => void>()
+  const teardownBridge = (environment: Environment) => {
+    bridgeTeardowns.get(environment)?.()
+    bridgeTeardowns.delete(environment)
+  }
 
   // Each transform hook has a `filter`, so Vite and Rolldown skip the modules
   // its handler would ignore. The handlers keep their own checks, so Vite
@@ -189,13 +193,16 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           // start() now handles EADDRINUSE and returns the actual port
           devtoolsPort = await bus.start()
           if ((server as any).environments) {
+            const { client } = server.environments
             bridgeTeardowns.set(
-              server.environments.client,
+              client,
               wireRuntimeBridgeChannels(
                 server,
                 () => globalThis.__TANSTACK_EVENT_TARGET__,
               ),
             )
+            // Vite skips `closeBundle` when the `buildEnd` of any plugin throws.
+            server.httpServer?.once('close', () => teardownBridge(client))
           }
         }
 
@@ -309,8 +316,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       // Vite calls this for each environment of a dev server that closes, also in
       // middleware mode, where there is no `httpServer` to listen to.
       closeBundle() {
-        bridgeTeardowns.get(this.environment)?.()
-        bridgeTeardowns.delete(this.environment)
+        teardownBridge(this.environment)
       },
     },
     {
