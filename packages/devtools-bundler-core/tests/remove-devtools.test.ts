@@ -640,6 +640,158 @@ export default function DevtoolsExample() {
     })
   })
 
+  describe('keeping devtools imports that are still used', () => {
+    it.each([
+      [
+        'named',
+        "import { TanStackDevtools } from '@tanstack/vue-devtools'",
+        'TanStackDevtools',
+      ],
+      [
+        'renamed',
+        "import { TanStackDevtools as Devtools } from '@tanstack/vue-devtools'",
+        'Devtools',
+      ],
+      ['default', "import Devtools from '@tanstack/vue-devtools'", 'Devtools'],
+      [
+        'namespace',
+        "import * as Devtools from '@tanstack/vue-devtools'",
+        'Devtools',
+      ],
+    ])(
+      'keeps a %s import used outside the removed element',
+      (_, statement, name) => {
+        const output = removeDevtools(
+          `${statement}
+export const components = [${name}]
+export const App = () => <><${name} /></>
+`,
+          'test.tsx',
+        )
+
+        expect(output!.code).toBe(`${statement}
+export const components = [${name}]
+export const App = () => <></>
+`)
+      },
+    )
+
+    it.each([
+      ['named', "import { TanStackDevtools } from '@tanstack/vue-devtools'"],
+      [
+        'renamed',
+        "import { TanStackDevtools as Devtools } from '@tanstack/vue-devtools'",
+      ],
+      ['default', "import Devtools from '@tanstack/vue-devtools'"],
+      ['namespace', "import * as Devtools from '@tanstack/vue-devtools'"],
+    ])('removes a %s import that is not used', (_, statement) => {
+      const output = removeDevtools(
+        `${statement}
+export const a = 1
+`,
+        'test.tsx',
+      )
+
+      expect(output!.code).toBe('export const a = 1\n')
+    })
+
+    it('removes only the side-effect import of the devtools', () => {
+      const output = removeDevtools(
+        `import './styles.css'
+import '@tanstack/devtools'
+import { TanStackDevtools } from '@tanstack/react-devtools'
+export const a = 1
+`,
+        'test.tsx',
+      )
+
+      expect(output!.code).toBe("import './styles.css'\nexport const a = 1\n")
+    })
+
+    it.each([
+      [
+        'a named specifier',
+        "import { TanStackDevtools, other } from '@tanstack/react-devtools'",
+        "import { other } from '@tanstack/react-devtools'",
+      ],
+      [
+        'a default specifier',
+        "import other, { TanStackDevtools } from '@tanstack/react-devtools'",
+        "import other from '@tanstack/react-devtools'",
+      ],
+      [
+        'a namespace specifier',
+        "import TanStackDevtools, * as other from '@tanstack/react-devtools'",
+        "import * as other from '@tanstack/react-devtools'",
+      ],
+      [
+        'a type specifier',
+        "import type { TanStackDevtools, other } from '@tanstack/react-devtools'",
+        "import type { other } from '@tanstack/react-devtools'",
+      ],
+    ])('keeps only %s that is still used', (_, statement, expected) => {
+      const output = removeDevtools(
+        `${statement}
+export type Other = typeof other
+export const App = () => <><TanStackDevtools /></>
+`,
+        'test.tsx',
+      )
+
+      expect(output!.code).toBe(`${expected}
+export type Other = typeof other
+export const App = () => <></>
+`)
+    })
+
+    it.each([
+      [
+        "a Vue '<script setup>' module that only returns the binding",
+        'App.vue?vue&type=script&setup=true&lang.ts',
+        `import { defineComponent as _defineComponent } from 'vue'
+import { TanStackDevtools } from '@tanstack/vue-devtools'
+
+export default /*@__PURE__*/_defineComponent({
+  setup(__props, { expose: __expose }) {
+    __expose();
+    const __returned__ = { get TanStackDevtools() { return TanStackDevtools } }
+    return __returned__
+  }
+})
+`,
+      ],
+      [
+        "a Vue 'components' option",
+        'App.vue?vue&type=script&lang.ts',
+        `import { defineComponent } from 'vue'
+import { TanStackDevtools } from '@tanstack/vue-devtools'
+
+export default defineComponent({ components: { TanStackDevtools } })
+`,
+      ],
+      [
+        "an Angular component's 'imports'",
+        'app.component.ts',
+        `import { Component } from '@angular/core'
+import { TanStackDevtools } from '@tanstack/angular-devtools'
+
+@Component({ imports: [TanStackDevtools], template: '<tanstack-devtools />' })
+export class App {}
+`,
+      ],
+      [
+        'the core class',
+        'main.ts',
+        `import { TanStackDevtoolsCore } from '@tanstack/devtools'
+
+new TanStackDevtoolsCore({}).mount(document.body)
+`,
+      ],
+    ])('leaves %s unchanged', (_, id, code) => {
+      expect(removeDevtools(code, id)).toBeUndefined()
+    })
+  })
+
   describe('framework devtools package coverage', () => {
     it.each([
       ['@tanstack/preact-devtools'],

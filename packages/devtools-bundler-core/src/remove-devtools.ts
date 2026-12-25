@@ -89,13 +89,13 @@ function getPluginReferences(opening: JSXOpeningElement): Array<string> {
 }
 
 /**
- * Removes the TanStack devtools imports and elements from a module, along with named imports that
- * were only used in their `plugins` prop. Elements that are not direct children of another JSX
- * element or fragment become `null`.
+ * Removes the TanStack devtools elements from a module, along with the devtools imports that are not
+ * used anywhere else and named imports that were only used in their `plugins` prop. Elements that
+ * are not direct children of another JSX element or fragment become `null`.
  * @param code - The code of the module, parsed as TSX.
  * @param id - The module ID. A query is ignored.
  * @returns The new code and its source map, or `undefined` if the module imports nothing from the
- * devtools or cannot be parsed.
+ * devtools, has nothing to remove or cannot be parsed.
  */
 export function removeDevtools(code: string, id: string) {
   const filePath = id.split('?')[0]!
@@ -112,7 +112,7 @@ export function removeDevtools(code: string, id: string) {
     const pluginRefs: Array<string> = []
     const removedElements = new Set<JSXElement>()
 
-    // Pass 1: Collect devtools import names and mark for removal
+    // Pass 1: Collect devtools import names
     walk(result.program, (node) => {
       if (
         node.type === 'ImportDeclaration' &&
@@ -121,9 +121,6 @@ export function removeDevtools(code: string, id: string) {
         for (const spec of node.specifiers) {
           devtoolsNames.add(spec.local.name)
         }
-        let end = node.end
-        if (code[end] === '\n') end++
-        s.remove(node.start, end)
       }
     })
 
@@ -170,62 +167,57 @@ export function removeDevtools(code: string, id: string) {
       }
     })
 
-    // Pass 3: Remove plugin imports that are no longer referenced
-    if (pluginRefs.length > 0) {
-      const retainedNames = new Set<string>()
-      walk(result.program, (node) => {
-        if (node.type === 'ImportDeclaration') return false
-        if (node.type === 'JSXElement' && removedElements.has(node))
-          return false
-        // Keep the import whenever the name might still refer to its binding.
-        if (node.type === 'Identifier' || node.type === 'JSXIdentifier') {
-          retainedNames.add(node.name)
-        }
-        return undefined
-      })
+    // Pass 3: Remove devtools and plugin imports that are no longer referenced
+    const retainedNames = new Set<string>()
+    walk(result.program, (node) => {
+      if (node.type === 'ImportDeclaration') return false
+      if (node.type === 'JSXElement' && removedElements.has(node)) return false
+      // Keep the import whenever the name might still refer to its binding.
+      if (node.type === 'Identifier' || node.type === 'JSXIdentifier') {
+        retainedNames.add(node.name)
+      }
+      return undefined
+    })
 
-      walk(result.program, (node) => {
-        if (node.type !== 'ImportDeclaration') return
-        if (isTanStackDevtoolsImport(node.source.value)) return
+    walk(result.program, (node) => {
+      if (node.type !== 'ImportDeclaration') return
+      const isDevtoolsImport = isTanStackDevtoolsImport(node.source.value)
+      // Keep side-effect imports of other modules.
+      if (!isDevtoolsImport && node.specifiers.length === 0) return
 
-        const toRemove = node.specifiers.filter(
-          (spec) =>
-            spec.type === 'ImportSpecifier' &&
-            pluginRefs.includes(spec.local.name) &&
-            !retainedNames.has(spec.local.name),
-        )
+      const remaining = node.specifiers.filter(
+        (spec) =>
+          retainedNames.has(spec.local.name) ||
+          (!isDevtoolsImport &&
+            (spec.type !== 'ImportSpecifier' ||
+              !pluginRefs.includes(spec.local.name))),
+      )
 
-        if (toRemove.length === 0) return
-
-        const remaining = node.specifiers.filter(
-          (spec) => !toRemove.includes(spec),
-        )
-
-        if (remaining.length === 0) {
-          let end = node.end
-          if (code[end] === '\n') end++
-          s.remove(node.start, end)
-        } else {
-          const specTexts: Array<string> = []
-          const named: Array<string> = []
-          for (const spec of remaining) {
-            const specText = code.slice(spec.start, spec.end)
-            if (spec.type === 'ImportSpecifier') {
-              named.push(specText)
-            } else {
-              specTexts.push(specText)
-            }
+      if (remaining.length === 0) {
+        let end = node.end
+        if (code[end] === '\n') end++
+        s.remove(node.start, end)
+      } else if (remaining.length < node.specifiers.length) {
+        const specTexts: Array<string> = []
+        const named: Array<string> = []
+        for (const spec of remaining) {
+          const specText = code.slice(spec.start, spec.end)
+          if (spec.type === 'ImportSpecifier') {
+            named.push(specText)
+          } else {
+            specTexts.push(specText)
           }
-          if (named.length > 0) specTexts.push(`{ ${named.join(', ')} }`)
-          const sourceText = code.slice(node.source.start, node.end)
-          s.overwrite(
-            node.start,
-            node.end,
-            `import ${specTexts.join(', ')} from ${sourceText}`,
-          )
         }
-      })
-    }
+        if (named.length > 0) specTexts.push(`{ ${named.join(', ')} }`)
+        const keyword = node.importKind === 'type' ? 'import type' : 'import'
+        const sourceText = code.slice(node.source.start, node.end)
+        s.overwrite(
+          node.start,
+          node.end,
+          `${keyword} ${specTexts.join(', ')} from ${sourceText}`,
+        )
+      }
+    })
 
     if (!s.hasChanged()) return
 
