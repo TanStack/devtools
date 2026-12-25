@@ -59,8 +59,11 @@ export interface PluginMetadata {
   /** Plugin import configuration -- enables one-click auto-install */
   pluginImport?: {
     /** The exact export name to import from the package
-     *  (e.g., 'FormDevtoolsPlugin' or 'ReactQueryDevtoolsPanel') */
+     *  (e.g., 'formDevtoolsPlugin' or 'ReactQueryDevtoolsPanel') */
     importName: string
+    /** Subpath to import from, without a leading './', if it is not the package itself
+     *  (e.g., 'react' for '@tanstack/devtools-a11y/react') */
+    subpath?: string
     /** 'jsx' = component rendered via { name, render: <Component /> }
      *  'function' = called directly as FnName() in the plugins array */
     type: 'jsx' | 'function'
@@ -104,7 +107,7 @@ Only two fields are strictly required by the TypeScript interface: `packageName`
 
 ### React Plugin (function-based)
 
-A function-based plugin exports a factory function that returns a plugin object. The auto-injector calls it as `FormDevtoolsPlugin()` inside the `plugins` array:
+A function-based plugin exports a factory function that returns a plugin object. The auto-injector calls it as `formDevtoolsPlugin()` inside the `plugins` array:
 
 ```ts
 // In packages/devtools/src/tabs/plugin-registry.ts
@@ -230,12 +233,12 @@ The auto-install pipeline lives in `packages/devtools-vite/src/inject-plugin.ts`
 1. **Package installation** -- The Vite plugin detects the project's package manager and runs the appropriate install command.
 2. **File detection** -- It scans project files for imports from `@tanstack/react-devtools`, `@tanstack/solid-devtools`, `@tanstack/vue-devtools`, etc.
 3. **AST transformation** -- It parses the file with oxc-parser, finds the `<TanStackDevtools />` JSX element, and modifies the `plugins` prop via MagicString.
-4. **Import insertion** -- It adds `import { <importName> } from '<packageName>'` after the last existing import.
+4. **Import insertion** -- It adds `import { <importName> } from '<packageName>'` after the last existing import, or from `'<packageName>/<subpath>'` if `pluginImport.subpath` is set.
 5. **Plugin injection** -- Based on `pluginImport.type`:
    - `'function'`: Appends `ImportName()` directly to the plugins array
    - `'jsx'`: Appends `{ name: '<title>', render: <ImportName /> }` to the plugins array
 
-If `pluginImport` is missing, step 3-5 are skipped entirely. The package gets installed but the user must manually wire it into the `plugins` prop.
+If `pluginImport` is missing, step 3-5 are skipped entirely. The package gets installed but the user must manually wire it into the `plugins` prop. The card then shows a disabled "Add Manually" button.
 
 ## PR Submission Process
 

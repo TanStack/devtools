@@ -16,6 +16,7 @@ const testTransform = (
   pluginName: string,
   pluginImport: {
     importName: string
+    subpath?: string
     type: 'jsx' | 'function'
   },
 ) => {
@@ -109,6 +110,73 @@ describe('inject-plugin', () => {
 
       expect(result.transformed).toBe(false)
       expect(result.code).toBe(code)
+    })
+  })
+
+  describe('import subpath', () => {
+    const a11yImport = {
+      importName: 'a11yDevtoolsPlugin',
+      subpath: 'react',
+      type: 'function',
+    } as const
+
+    it('should import the plugin from the subpath of the package', () => {
+      const code = `
+        import { TanStackDevtools } from '@tanstack/react-devtools'
+
+        function App() {
+          return <TanStackDevtools plugins={[]} />
+        }
+      `
+
+      const result = testTransform(
+        code,
+        '@tanstack/devtools-a11y',
+        'Accessibility Devtools',
+        a11yImport,
+      )
+
+      expect(result.transformed).toBe(true)
+      expect(removeEmptySpace(result.code)).toBe(
+        removeEmptySpace(`
+          import { TanStackDevtools } from '@tanstack/react-devtools'
+          import { a11yDevtoolsPlugin } from "@tanstack/devtools-a11y/react";
+
+          function App() {
+            return <TanStackDevtools plugins={[a11yDevtoolsPlugin()]} />
+          }
+        `),
+      )
+    })
+
+    it('should not import the plugin again when the subpath import exists', () => {
+      const code = `
+        import { TanStackDevtools } from '@tanstack/react-devtools'
+        import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/react'
+
+        function App() {
+          return <TanStackDevtools plugins={[]} />
+        }
+      `
+
+      const result = testTransform(
+        code,
+        '@tanstack/devtools-a11y',
+        'Accessibility Devtools',
+        a11yImport,
+      )
+
+      expect(result.transformed).toBe(true)
+      expect(removeEmptySpace(result.code)).toBe(
+        removeEmptySpace(`
+          import { TanStackDevtools } from '@tanstack/react-devtools'
+          import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/react'
+
+          function App() {
+            return <TanStackDevtools plugins={[a11yDevtoolsPlugin()]} />
+          }
+        `),
+      )
     })
   })
 

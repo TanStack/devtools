@@ -283,12 +283,12 @@ export class EventClient<TEventMap extends Record<string, any>> {
       )
     }
 
-    if (this.#failedToConnect) {
-      this.debugLog('Previously failed to connect, not emitting to bus')
-      return
-    }
     // wait to connect to the bus
     if (!this.#connected) {
+      if (this.#failedToConnect) {
+        this.debugLog('Previously failed to connect, not emitting to bus')
+        return
+      }
       this.debugLog('Bus not available, will be pushed as soon as connected')
       this.#queuedEvents.push(this.createEventPayload(eventSuffix, payload))
       // start connection to event bus
