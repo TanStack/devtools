@@ -238,7 +238,7 @@ The auto-install pipeline lives in `packages/devtools-vite/src/inject-plugin.ts`
    - `'function'`: Appends `ImportName()` directly to the plugins array
    - `'jsx'`: Appends `{ name: '<title>', render: <ImportName /> }` to the plugins array
 
-If `pluginImport` is missing, step 3-5 are skipped entirely. The package gets installed but the user must manually wire it into the `plugins` prop.
+If `pluginImport` is missing, step 3-5 are skipped entirely. The package gets installed but the user must manually wire it into the `plugins` prop. The card then shows a disabled "Add Manually" button.
 
 ## PR Submission Process
 

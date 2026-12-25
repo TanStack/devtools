@@ -77,7 +77,7 @@ As shown in the example above, the registry is an object with the following stru
   }
   ```
 
-- **`pluginImport`** – An object containing plugin import details *(optional)*
+- **`pluginImport`** – An object containing plugin import details *(optional)*. Without it, users can install your plugin from the marketplace, but have to add it to the devtools themselves
 
 ```ts
 pluginImport?: {

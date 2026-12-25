@@ -309,6 +309,13 @@ export function injectPluginIntoFile(
   filePath: string,
   injection: PluginInjection,
 ): { success: boolean; error?: string } {
+  if (!injection.pluginImport) {
+    return {
+      success: false,
+      error: 'It has to be added to the devtools manually',
+    }
+  }
+
   try {
     const code = readFileSync(filePath, 'utf-8')
 

@@ -460,6 +460,15 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             ),
           )
 
+          // The bump itself worked, so do not report a failure to add the plugin
+          if (!pluginImport) {
+            devtoolsEventClient.emit('devtools-installed', {
+              packageName: devtoolsPackage,
+              success: true,
+            })
+            return
+          }
+
           // Check if we found the devtools file
           if (!devtoolsFileId) {
             console.log(
