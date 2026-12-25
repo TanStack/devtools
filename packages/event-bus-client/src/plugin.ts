@@ -189,7 +189,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
       }
     }
 
-    this.debugLog('Using new EventTarget as fallback')
+    this.debugLog('Using fallback EventTarget')
     return eventTarget
   }
 
@@ -309,7 +309,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
    * @param cb - Called with each event. At runtime its `type` includes the plugin ID.
    * @param options - Set `withEventTarget` to also receive the events this client emits directly, even
    * if no bus is connected. With a bus, `cb` is then called twice for each of them.
-   * @returns A function that removes the listener from the event bus.
+   * @returns A function that removes the listener.
    * @see {@link EventClient#onAllPluginEvents} to listen to every event of this plugin.
    * @example
    * ```ts
@@ -329,20 +329,21 @@ export class EventClient<TEventMap extends Record<string, any>> {
   ) {
     const withEventTarget = options?.withEventTarget ?? false
     const eventName = `${this.#pluginId}:${eventSuffix}` as const
-    if (withEventTarget) {
-      if (!this.#internalEventTarget) {
-        this.#internalEventTarget = new EventTarget()
-      }
-      this.#internalEventTarget.addEventListener(eventName, (e) => {
-        cb((e as CustomEvent).detail)
-      })
-    }
     if (!this.#enabled) {
       this.debugLog(
         'Event bus client is disabled, not registering event',
         eventName,
       )
       return () => {}
+    }
+    const internalHandler = (e: Event) => {
+      cb((e as CustomEvent).detail)
+    }
+    if (withEventTarget) {
+      if (!this.#internalEventTarget) {
+        this.#internalEventTarget = new EventTarget()
+      }
+      this.#internalEventTarget.addEventListener(eventName, internalHandler)
     }
     const handler = (e: Event) => {
       this.debugLog('Received event from bus', (e as CustomEvent).detail)
@@ -352,7 +353,10 @@ export class EventClient<TEventMap extends Record<string, any>> {
     this.debugLog('Registered event to bus', eventName)
     return () => {
       if (withEventTarget) {
-        this.#internalEventTarget?.removeEventListener(eventName, handler)
+        this.#internalEventTarget?.removeEventListener(
+          eventName,
+          internalHandler,
+        )
       }
       this.#eventTarget().removeEventListener(eventName, handler)
     }
