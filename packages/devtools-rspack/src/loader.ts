@@ -136,7 +136,9 @@ export function runPipeline(
       result.includes('StartClient') ||
       result.includes('hydrateRoot') ||
       result.includes('createRoot') ||
-      (result.includes('solid-js/web') && result.includes('render('))
+      // Solid 1 renders from `solid-js/web`, Solid 2 from `@solidjs/web`.
+      ((result.includes('solid-js/web') || result.includes('@solidjs/web')) &&
+        result.includes('render('))
     if (isRootEntry) {
       // The SSR runtime POSTs to `${serverUrl}/__tsd/console-pipe/server`, an
       // endpoint mounted on the DEV SERVER — use the dev-server origin, not the
