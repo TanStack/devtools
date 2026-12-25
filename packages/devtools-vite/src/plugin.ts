@@ -27,7 +27,7 @@ import type {
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { Plugin } from 'vite'
+import type { Environment, Plugin } from 'vite'
 
 export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
 /**
@@ -89,6 +89,10 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let devtoolsProtocol: 'http' | 'https' | null = null
   // The directories Vite pre-bundles dependencies into start with this path.
   let optimizedDepsDir: string | null = null
+  // Disconnects the runtime bridge of a dev server, by its client environment.
+  // When Vite restarts with the same plugin instances, the new server is set up
+  // before the old one closes, so both are in here for a while.
+  const bridgeTeardowns = new Map<Environment, () => void>()
 
   // Each transform hook has a `filter`, so Vite and Rolldown skip the modules
   // its handler would ignore. The handlers keep their own checks, so Vite
@@ -185,11 +189,13 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           // start() now handles EADDRINUSE and returns the actual port
           devtoolsPort = await bus.start()
           if ((server as any).environments) {
-            const teardownBridge = wireRuntimeBridgeChannels(
-              server,
-              () => globalThis.__TANSTACK_EVENT_TARGET__,
+            bridgeTeardowns.set(
+              server.environments.client,
+              wireRuntimeBridgeChannels(
+                server,
+                () => globalThis.__TANSTACK_EVENT_TARGET__,
+              ),
             )
-            server.httpServer?.on('close', teardownBridge)
           }
         }
 
@@ -299,6 +305,12 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
               : {}),
           }),
         )
+      },
+      // Vite calls this for each environment of a dev server that closes, also in
+      // middleware mode, where there is no `httpServer` to listen to.
+      closeBundle() {
+        bridgeTeardowns.get(this.environment)?.()
+        bridgeTeardowns.delete(this.environment)
       },
     },
     {
