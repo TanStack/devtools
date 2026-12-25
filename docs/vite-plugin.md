@@ -99,6 +99,8 @@ export default {
 
 With `server.https`, list origins in `server.cors.origin` instead. The event bus then runs on Vite's server, whose CORS settings decide whether other origins can send events when they fall back from WebSocket to server-sent events.
 
+The same rules apply to the endpoints on the Vite dev server that open source files and pipe console logs, also when `enabled` is `false`. A "Go to Source" link in the browser console asks before it opens the file if your app is not open on `localhost`, because the browser reports it like a link on another website.
+
 ### editor
 
 > [!IMPORTANT] 
