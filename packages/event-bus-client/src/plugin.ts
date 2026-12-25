@@ -309,7 +309,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
    * @param cb - Called with each event. At runtime its `type` includes the plugin ID.
    * @param options - Set `withEventTarget` to also receive the events this client emits directly, even
    * if no bus is connected. With a bus, `cb` is then called twice for each of them.
-   * @returns A function that removes the listener from the event bus.
+   * @returns A function that removes the listener.
    * @see {@link EventClient#onAllPluginEvents} to listen to every event of this plugin.
    * @example
    * ```ts
