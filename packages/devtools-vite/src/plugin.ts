@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import {
   DEFAULT_EDITOR_CONFIG,
   TANSTACK_DEVTOOLS_PACKAGES,
@@ -185,16 +186,24 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             host: serverHost,
             httpServer: busHttpServer,
           })
+          const countUpgradeListeners = () =>
+            busHttpServer instanceof EventEmitter
+              ? busHttpServer.listenerCount('upgrade')
+              : 0
+          const upgradeListeners = countUpgradeListeners()
           // start() now handles EADDRINUSE and returns the actual port
           devtoolsPort = await bus.start()
           // Vite only listens after this hook, so the bus could not read the port
-          // of a server it is attached to yet.
-          busHttpServer?.on('listening', () => {
-            const address = busHttpServer.address()
-            if (typeof address === 'object' && address) {
-              devtoolsPort = address.port
-            }
-          })
+          // of its server yet. start() does not attach the bus to that server if
+          // an earlier bus is still running, so its port is only used if it did.
+          if (countUpgradeListeners() > upgradeListeners) {
+            busHttpServer?.on('listening', () => {
+              const address = busHttpServer.address()
+              if (typeof address === 'object' && address) {
+                devtoolsPort = address.port
+              }
+            })
+          }
           if ((server as any).environments) {
             const teardownBridge = wireRuntimeBridgeChannels(
               server,

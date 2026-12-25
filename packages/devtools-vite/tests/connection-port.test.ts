@@ -130,6 +130,15 @@ describe('injected event bus connection', () => {
     expect(connection()).toStrictEqual(['https', 'localhost', port])
   })
 
+  it('should keep the configured port when the bus does not attach to the server', async () => {
+    // The bus does not start outside development.
+    vi.stubEnv('NODE_ENV', 'test')
+    const connection = await setup({ https: true, httpServer, busPort })
+    await listen(httpServer, 0)
+
+    expect(connection()).toStrictEqual(['https', 'localhost', busPort])
+  })
+
   it('should keep the port of the standalone event bus with HTTP', async () => {
     const connection = await setup({ https: false, httpServer, busPort })
     await listen(httpServer, 0)
