@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import {
   DEFAULT_EDITOR_CONFIG,
   TANSTACK_DEVTOOLS_PACKAGES,
@@ -169,21 +170,40 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
               ? server.config.server.host
               : 'localhost'
 
-          devtoolsProtocol = isHttps ? 'https' : 'http'
+          // When HTTPS is enabled, piggyback on Vite's server
+          // so WebSocket/SSE connections share the same TLS certificate
+          const busHttpServer =
+            (isHttps && server.httpServer) || args?.eventBusConfig?.httpServer
+
+          // Without a server to attach to, as in middleware mode, the bus starts
+          // its own, which only speaks HTTP.
+          devtoolsProtocol = isHttps && busHttpServer ? 'https' : 'http'
           devtoolsHost = serverHost
 
           const bus = new ServerEventBus({
             ...args?.eventBusConfig,
             port: preferredPort,
             host: serverHost,
-            // When HTTPS is enabled, piggyback on Vite's server
-            // so WebSocket/SSE connections share the same TLS certificate
-            ...(isHttps && server.httpServer
-              ? { httpServer: server.httpServer }
-              : {}),
+            httpServer: busHttpServer,
           })
+          const countUpgradeListeners = () =>
+            busHttpServer instanceof EventEmitter
+              ? busHttpServer.listenerCount('upgrade')
+              : 0
+          const upgradeListeners = countUpgradeListeners()
           // start() now handles EADDRINUSE and returns the actual port
           devtoolsPort = await bus.start()
+          // Vite only listens after this hook, so the bus could not read the port
+          // of its server yet. start() does not attach the bus to that server if
+          // an earlier bus is still running, so its port is only used if it did.
+          if (countUpgradeListeners() > upgradeListeners) {
+            busHttpServer?.on('listening', () => {
+              const address = busHttpServer.address()
+              if (typeof address === 'object' && address) {
+                devtoolsPort = address.port
+              }
+            })
+          }
           if ((server as any).environments) {
             const teardownBridge = wireRuntimeBridgeChannels(
               server,
