@@ -158,6 +158,10 @@ describe('devtools plugin', () => {
     })
 
     it('should replace placeholders in Vite pre-bundled dependency chunks', () => {
+      const configResolved = connectionPlugin.configResolved as (config: {
+        cacheDir: string
+      }) => void
+      configResolved({ cacheDir: '/app/node_modules/.vite' })
       const transform = getTransform(connectionPlugin)
       const result = transform(
         'const port = __TANSTACK_DEVTOOLS_PORT__',
