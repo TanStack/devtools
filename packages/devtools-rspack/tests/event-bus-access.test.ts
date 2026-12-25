@@ -58,6 +58,7 @@ describe('event bus access', () => {
       {
         allowedHosts: 'all',
         host: 'dev.local',
+        client: { webSocketURL: { hostname: 'ws.test' } },
       },
       ['bus.test'],
     )
@@ -65,6 +66,29 @@ describe('event bus access', () => {
       allowedOrigins!.some((entry) => origin.match(entry))
     expect(isAllowed('https://bus.test')).toBe(true)
     expect(isAllowed('http://dev.local:3000')).toBe(true)
+    expect(isAllowed('https://ws.test')).toBe(true)
     expect(isAllowed('https://other.example')).toBe(false)
   })
+
+  it.each(['auto', undefined, '.dev.test'])(
+    "should add the host of 'client.webSocketURL' for %o",
+    (allowedHosts) => {
+      for (const webSocketURL of [
+        { hostname: 'ws.test' },
+        'wss://ws.test:8080/ws',
+      ]) {
+        vi.mocked(ServerEventBus).mockClear()
+        expect(
+          getAllowedHosts({ allowedHosts, client: { webSocketURL } }),
+        ).toContain('ws.test')
+      }
+    },
+  )
+
+  it.each([false, {}, { webSocketURL: {} }, { webSocketURL: 'not a url' }])(
+    'should add no hosts for the client %o',
+    (client) => {
+      expect(getAllowedHosts({ client })).toStrictEqual([])
+    },
+  )
 })

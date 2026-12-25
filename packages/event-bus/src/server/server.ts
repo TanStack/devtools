@@ -116,7 +116,8 @@ export interface ServerEventBusConfig {
    * and `host`. None by default. Applies to the `Host` and `Origin` headers of a request. A name that
    * starts with `.` also allows its subdomains. `true` allows every `Host`, which lets any website
    * read events through DNS rebinding, but it does not allow more origins.
-   * The bundler plugins add the `allowedHosts` of the dev server.
+   * The bundler plugins add the `allowedHosts` of the dev server, and the Rspack plugin also adds the
+   * host of `client.webSocketURL`.
    */
   allowedHosts?: Array<string> | true | undefined
   /**

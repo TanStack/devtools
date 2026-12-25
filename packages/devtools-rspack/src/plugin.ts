@@ -67,6 +67,22 @@ function resolveLoaderPath(): string {
 }
 
 /**
+ * Reads the host that the dev server's own client connects to. The dev server allows it in addition
+ * to `allowedHosts`.
+ * @param client - The `client` option of the dev server. Its `webSocketURL` is a URL or an object.
+ * @returns The host name, or `undefined` if none is set.
+ */
+function getWebSocketHost(client: any): string | undefined {
+  const webSocketURL = client?.webSocketURL
+  if (typeof webSocketURL !== 'string') return webSocketURL?.hostname
+  try {
+    return new URL(webSocketURL).hostname
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * The `TanStackDevtoolsRspackPlugin` adds the devtools loader to a compiler and, in development,
  * connects the devtools to its dev server. The `devtools` function creates one.
  */
@@ -246,13 +262,17 @@ export class TanStackDevtoolsRspackPlugin {
       // refine it to the actual bound port and surface any start failure.
       if (serverBusEnabled && !busStarted) {
         busStarted = true
-        const { allowedHosts, host: devServerHost } =
-          server?.options ?? compiler.options.devServer ?? {}
+        const {
+          allowedHosts,
+          client,
+          host: devServerHost,
+        } = server?.options ?? compiler.options.devServer ?? {}
         const hosts = [
           args.eventBusConfig?.allowedHosts,
-          // 'auto', the default, only allows what the event bus allows anyway
+          // 'auto', the default, only allows `host` and the host of `client.webSocketURL`
           allowedHosts === 'all' || (allowedHosts !== 'auto' && allowedHosts),
           devServerHost,
+          getWebSocketHost(client),
         ]
         const bus = new ServerEventBus({
           ...args.eventBusConfig,
