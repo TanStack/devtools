@@ -377,27 +377,37 @@ export class TanStackDevtools {
     // component removes only its own host element.
     container.appendChild(componentRef.location.nativeElement)
 
-    // Inputs that a new plugin no longer passes are reset to `undefined`
-    // instead of keeping the value of the previous one.
-    let setKeys = new Set<string>()
-    const setInputs = (latestInputs: Record<string, unknown>) => {
-      for (const { propName } of mirror.inputs) {
-        if (propName in latestInputs) {
-          componentRef.setInput(propName, latestInputs[propName])
-        } else if (setKeys.has(propName)) {
-          componentRef.setInput(propName, undefined)
+    // The caller stores the component only after this returns, so if setting
+    // the inputs or the first change detection throws, destroy it here:
+    // otherwise its host element would stay in the container.
+    try {
+      // Inputs that a new plugin no longer passes are reset to `undefined`
+      // instead of keeping the value of the previous one.
+      let setKeys = new Set<string>()
+      const setInputs = (latestInputs: Record<string, unknown>) => {
+        for (const { propName } of mirror.inputs) {
+          if (propName in latestInputs) {
+            componentRef.setInput(propName, latestInputs[propName])
+          } else if (setKeys.has(propName)) {
+            componentRef.setInput(propName, undefined)
+          }
         }
+        setKeys = new Set(Object.keys(latestInputs))
       }
-      setKeys = new Set(Object.keys(latestInputs))
+
+      // The effect first runs after `detectChanges` below, so set the inputs
+      // now: otherwise `ngOnInit` and the first render would see them as
+      // `undefined`.
+      setInputs(untracked(inputs))
+      effect(() => setInputs(inputs()), { injector: componentRef.injector })
+
+      this.#appRef.attachView(componentRef.hostView)
+      componentRef.changeDetectorRef.detectChanges()
+    } catch (error) {
+      this.#appRef.detachView(componentRef.hostView)
+      componentRef.destroy()
+      throw error
     }
-
-    // The effect first runs after `detectChanges` below, so set the inputs now:
-    // otherwise `ngOnInit` and the first render would see them as `undefined`.
-    setInputs(untracked(inputs))
-    effect(() => setInputs(inputs()), { injector: componentRef.injector })
-
-    this.#appRef.attachView(componentRef.hostView)
-    componentRef.changeDetectorRef.detectChanges()
   }
 
   #destroyEntry(entry: RenderedEntry) {

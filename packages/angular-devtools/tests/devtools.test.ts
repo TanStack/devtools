@@ -670,6 +670,65 @@ describe('TanStackDevtools', () => {
     expect(onThrowingProbeCreate).toHaveBeenCalledTimes(1)
   })
 
+  it('should leave no host element in its container when the first render of the plugin component threw and the `plugins` input sets its `render` to `null`', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: ThrowingProbe },
+    ])
+
+    const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    expect(() =>
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true }),
+    ).toThrow('ThrowingProbe failed')
+    expect(target.children).toHaveLength(0)
+
+    await setPlugins([{ id: 'probe', name: 'Probe', render: null }])
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(0)
+  })
+
+  it('should mount only the new plugin component in its container when the first render of the previous one threw and the `plugins` input changes its `render` component', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: ThrowingProbe },
+    ])
+
+    const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    expect(() =>
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true }),
+    ).toThrow('ThrowingProbe failed')
+
+    await setPlugins([{ id: 'probe', name: 'Probe', render: PaneProbe }])
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(1)
+    expect(
+      target.firstElementChild!.querySelector('[data-testid="probe"]'),
+    ).not.toBeNull()
+  })
+
+  it('should leave no host element in its heading when the first render of the title component threw', async () => {
+    await renderDevtools([{ id: 'probe', name: ThrowingProbe, render: Probe }])
+
+    const target = createCoreTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const nameOf = () =>
+      plugins[0]!.name as Exclude<TanStackDevtoolsPlugin['name'], string>
+    expect(() =>
+      nameOf()(target, { theme: 'dark', devtoolsOpen: true }),
+    ).toThrow('ThrowingProbe failed')
+    expect(target.children).toHaveLength(0)
+
+    await setPlugins([{ id: 'probe', name: TitleProbe, render: Probe }])
+    nameOf()(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expectCoreTarget(target, `${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(1)
+  })
+
   it('should call an async render function again when it rejected', async () => {
     let calls = 0
     // An arrow function, which has no prototype, so it isn't a component class.
