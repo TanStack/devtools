@@ -12,8 +12,9 @@ const RAINBOW_STOP_3 = '#74DCFF' // semantic-color-exempt: trigger-rainbow-mark
 export const TRIGGER_MARK_GRADIENT = `linear-gradient(to bottom, ${RAINBOW_STOP_0} 0%, ${RAINBOW_STOP_1} 34.4449%, ${RAINBOW_STOP_2} 73.3354%, ${RAINBOW_STOP_3} 100%)` // semantic-color-exempt: trigger-rainbow-mark
 
 /**
- * The default trigger mark: the rainbow palm from the TanStack dark favicon,
- * drawn as a circle. Unlike `TanStackEmblem`, it does not follow `currentColor`.
+ * Renders the default trigger mark: the rainbow palm from the TanStack dark favicon, drawn as a
+ * circle. Unlike `TanStackEmblem`, it does not follow `currentColor`.
+ * @returns The mark as an `<svg>` element, hidden from screen readers.
  */
 export const TanStackTriggerMark = () => {
   const gradientId = `tsd-trigger-mark-${createUniqueId()}`

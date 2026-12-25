@@ -22,46 +22,52 @@ type TriggerRender =
   | JSX.Element
   | ((el: HTMLElement, props: TriggerProps) => JSX.Element)
 
+/**
+ * A plugin for {@link TanStackDevtools}, with its pane and title rendered by Preact.
+ */
 export type TanStackDevtoolsPreactPlugin = Omit<
   TanStackDevtoolsPlugin,
   'render' | 'name'
 > & {
   /**
    * The render function can be a Preact element or a function that returns a Preact element.
-   * If it's a function, it will be called to render the plugin, otherwise it will be rendered directly.
-   *
-   * Example:
-   * ```jsx
-   *   {
-   *     render: () => <CustomPluginComponent />,
-   *   }
+   * A function is called with the mount element and the plugin props, again whenever those props
+   * change. An element is rendered directly, without the props.
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: 'Your Plugin',
+   *   render: (el, props) => <CustomPluginComponent theme={props.theme} />,
+   * }
    * ```
-   * or
-   * ```jsx
-   *   {
-   *     render: <CustomPluginComponent />,
-   *   }
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: 'Your Plugin',
+   *   render: <CustomPluginComponent />,
+   * }
    * ```
    */
   render: PluginRender
   /**
    * Name to be displayed in the devtools UI.
    * If a string, it will be used as the plugin name.
-   * If a function, it will be called with the mount element.
-   *
-   * Example:
-   * ```jsx
-   *   {
-   *     name: "Your Plugin",
-   *     render: () => <CustomPluginComponent />,
-   *   }
+   * If a Preact element, it will be rendered as the title.
+   * If a function, it will be called with the mount element and the plugin props, without
+   * `visible`, and the element it returns will be rendered as the title.
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: 'Your Plugin',
+   *   render: () => <CustomPluginComponent />,
+   * }
    * ```
-   * or
-   * ```jsx
-   *   {
-   *     name:  <h1>Your Plugin title</h1>,
-   *     render: () => <CustomPluginComponent />,
-   *   }
+   * @example
+   * ```tsx
+   * const plugin = {
+   *   name: <h1>Your Plugin title</h1>,
+   *   render: () => <CustomPluginComponent />,
+   * }
    * ```
    */
   name: string | PluginRender
@@ -74,31 +80,32 @@ type TanStackDevtoolsPreactConfig = Omit<
   /**
    * Optional custom trigger component for the devtools.
    * It can be a Preact element or a function that renders one.
-   *
-   * Example:
-   * ```jsx
-   *   {
-   *     customTrigger: <CustomTriggerComponent />,
-   *   }
+   * @example
+   * ```tsx
+   * const config = {
+   *   customTrigger: <CustomTriggerComponent />,
+   * }
    * ```
    */
   customTrigger?: TriggerRender
 }
 
+/**
+ * The props accepted by {@link TanStackDevtools}.
+ */
 export interface TanStackDevtoolsPreactInit {
   /**
    * Array of plugins to be used in the devtools.
-   * Each plugin should have a `render` function that returns a Preact element or a function
-   *
-   * Example:
-   * ```jsx
+   * Each plugin should have a `render` that is a Preact element or a function that returns one.
+   * @example
+   * ```tsx
    * <TanStackDevtools
    *   plugins={[
    *     {
-   *       id: "your-plugin-id",
-   *       name: "Your Plugin",
+   *       id: 'your-plugin-id',
+   *       name: 'Your Plugin',
    *       render: <CustomPluginComponent />,
-   *     }
+   *     },
    *   ]}
    * />
    * ```
@@ -109,17 +116,23 @@ export interface TanStackDevtoolsPreactInit {
    * initial state of the devtools when it is started for the first time. Afterwards,
    * the settings are persisted in local storage and changed through the settings panel.
    *
-   * `customTrigger` and `openSourceUrl` are never persisted, so they keep following
-   * this prop after mount.
+   * The function-valued options, `customTrigger` and `openSourceUrl`, are never
+   * persisted, so they keep following the config after mount.
+   * `hideInAutomation` is always read from this config, even if there are saved settings.
    */
   config?: TanStackDevtoolsPreactConfig
   /**
-   * Configuration for the TanStack Devtools client event bus.
+   * Configuration for the TanStack Devtools client event bus. It is read once, when the devtools
+   * are created, so later changes have no effect.
    */
   eventBusConfig?: ClientEventBusConfig
 }
 
-// Hands the portal's context to the separate root, so plugins can read the app's providers.
+/**
+ * Hands the portal's context to the separate root, so plugins can read the app's providers.
+ * @param props - The context to provide, and the children that can read it.
+ * @returns The `children`, unchanged.
+ */
 function ContextProvider(
   this: { getChildContext?: () => object },
   props: { context: object; children: ComponentChildren },
@@ -128,7 +141,14 @@ function ContextProvider(
   return props.children
 }
 
-// Core `createPortal` only exists in Preact 11, and `preact/compat` patches global options.
+/**
+ * Renders `children` into `container` as a separate root, and clears it on unmount. Used instead of
+ * `createPortal`, because the one in core only exists in Preact 11, and `preact/compat` patches
+ * global options.
+ * @param props - The element to render, and the DOM element to render it into.
+ * @param context - The context of the app, passed on to the separate root.
+ * @returns `null`, since nothing is rendered in place.
+ */
 function Portal(
   {
     children,
@@ -188,6 +208,25 @@ const omitKey = <T,>(record: Record<string, T>, key: string) => {
   return rest
 }
 
+/**
+ * Mounts the devtools and renders each of the `plugins` into them as a separate Preact root. The
+ * context of the app is passed on, so plugins can read it. The devtools mount in an effect, so the
+ * server only renders an empty `<div>`.
+ * @param props - The plugins to show, and the initial configuration of the devtools.
+ * @returns The element that hosts the devtools, and the portals of the plugins.
+ * @example
+ * ```tsx
+ * import { TanStackDevtools } from '@tanstack/preact-devtools'
+ *
+ * function App() {
+ *   return (
+ *     <TanStackDevtools
+ *       plugins={[{ name: 'Your Plugin', render: <CustomPluginComponent /> }]}
+ *     />
+ *   )
+ * }
+ * ```
+ */
 export const TanStackDevtools = ({
   plugins,
   config,

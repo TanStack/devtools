@@ -726,6 +726,11 @@ const stylesFactory = (theme: TanStackDevtoolsTheme) => {
   }
 }
 
+/**
+ * Creates the class names that the components of this package use, for the current theme. It throws
+ * outside of a `ThemeContextProvider`.
+ * @returns An accessor that returns new class names when the theme changes.
+ */
 export function createStyles() {
   const { theme } = createTheme()
   return createMemo(() => stylesFactory(theme()))

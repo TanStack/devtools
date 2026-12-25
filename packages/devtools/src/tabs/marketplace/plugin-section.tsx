@@ -37,6 +37,12 @@ const MailIcon = () => (
   </svg>
 )
 
+/**
+ * Renders a group of plugin cards under a heading that collapses it. The featured section also has
+ * a banner that invites plugin authors to get in touch.
+ * @param props - The section, its collapsed state, and the callbacks for the heading and the cards.
+ * @returns The heading, with the cards below it unless collapsed.
+ */
 export const PluginSectionComponent = (props: PluginSectionComponentProps) => {
   const styles = createStyles()
 

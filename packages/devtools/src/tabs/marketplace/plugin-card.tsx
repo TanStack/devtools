@@ -20,6 +20,12 @@ interface PluginCardComponentProps {
   onAction: (card: PluginCard) => void
 }
 
+/**
+ * Renders a plugin with its state in the project and a button to install or add it. While an action
+ * runs, and after it ends, its status replaces the button.
+ * @param props - The card, and the callback for a click on the button.
+ * @returns The card element.
+ */
 export const PluginCardComponent = (props: PluginCardComponentProps) => {
   const styles = createStyles()
   // `<For>` creates a new component for each new card object

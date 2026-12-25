@@ -16,6 +16,12 @@ interface A11ySettingsOverlayProps {
   onClose: () => void
 }
 
+/**
+ * Renders the settings over the panel. The threshold and disabled rules also change the results
+ * already shown, while the rule set is only used by the next audit.
+ * @param props - The callback of the "Done" button.
+ * @returns The settings view.
+ */
 export function A11ySettingsOverlay(props: A11ySettingsOverlayProps) {
   const { config, setConfig } = createAllyContext()
   const styles = createStyles()

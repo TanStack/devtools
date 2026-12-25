@@ -20,6 +20,12 @@ import type { Accessor } from 'solid-js'
  */
 const DRAG_HOLD_MS = 500
 
+/**
+ * Renders the strip below the header that lists the plugins that are not open. A click opens a
+ * plugin next to the open ones, and a long press picks it up to be dropped into the workspace.
+ * @param props - Whether the panel is open, passed on to `name` functions as `devtoolsOpen`.
+ * @returns The strip, with one tab for each closed plugin.
+ */
 export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
   const { plugins, activePlugins, toggleActivePlugins } = createPlugins()
   const { setState } = createDevtoolsState()
@@ -35,13 +41,15 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
   }
 
   /**
-   * Dragging an entry down into the workspace places its pane where you drop it,
-   * rather than appending it. The strip only announces the drag — the workspace
-   * owns the pane rects, so it does the hit-testing and the commit.
+   * Starts dragging an entry down into the workspace, which places its pane where you drop it
+   * rather than appending it. The strip only announces the drag: the workspace owns the pane rects,
+   * so it does the hit-testing and the commit.
    *
-   * A drag is only declared once the pointer has actually traveled, so a plain
-   * click still toggles the plugin. `suppressClick` swallows the click that
-   * follows a real drag, which would otherwise immediately toggle it back off.
+   * A drag is only declared once the press has been held for `DRAG_HOLD_MS`, so a plain click still
+   * toggles the plugin. `suppressClick` swallows the click that follows a real drag, which would
+   * otherwise immediately toggle it back off.
+   * @param pluginId - The ID of the pressed plugin.
+   * @param event - The `pointerdown` event. Only the main button starts a drag.
    */
   const startStripDrag = (pluginId: string, event: PointerEvent) => {
     // No `canDragToWorkspace()` gate: the workspace registers during its own

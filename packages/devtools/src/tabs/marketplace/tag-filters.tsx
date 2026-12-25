@@ -8,6 +8,11 @@ interface TagFiltersProps {
   onToggleTag: (tag: string) => void
 }
 
+/**
+ * Renders a toggle button for each tag that the marketplace can be filtered by.
+ * @param props - The available tags, the selected ones, and the callback for a click on a tag.
+ * @returns The row of buttons, or nothing if there are no tags.
+ */
 export const TagFilters = (props: TagFiltersProps) => {
   const styles = createStyles()
 

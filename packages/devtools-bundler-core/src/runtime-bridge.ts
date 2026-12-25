@@ -1,5 +1,5 @@
 /**
- * Worker-side bridge for isolated server runtimes (Nitro v3 worker, Cloudflare workerd).
+ * Generates the worker-side bridge for isolated server runtimes (Nitro v3 worker, Cloudflare workerd).
  *
  * Injected into the `@tanstack/devtools-event-client` module ONLY in non-client
  * (server) environments during dev. At module-eval time it gives the isolated
@@ -14,6 +14,7 @@
  *
  * The bridge replicates ServerEventBus's in-process responsibilities so the
  * EventClient protocol is identical across the wire (see design doc).
+ * @returns The code of the bridge, to be appended to the module.
  */
 export function generateRuntimeBridgeCode(): string {
   return `
@@ -43,6 +44,12 @@ export function generateRuntimeBridgeCode(): string {
 `
 }
 
+/**
+ * Checks whether a module is part of the event client package and mentions `EventClient`.
+ * @param id - The module ID, which has to contain `devtools-event-client` or `event-bus-client`.
+ * @param code - The source text to search for `EventClient`.
+ * @returns `true` if the bridge should be added to it.
+ */
 function isEventClientModule(id: string, code: string): boolean {
   const isEventClientPath =
     id.includes('devtools-event-client') || id.includes('event-bus-client')
@@ -51,6 +58,14 @@ function isEventClientModule(id: string, code: string): boolean {
   return isEventClientPath && code.includes('EventClient')
 }
 
+/**
+ * Appends the runtime bridge to the event client module in server environments.
+ * @param code - The code of the module.
+ * @param id - The module ID.
+ * @param environmentName - The name of the environment the module is built for. Nothing is added
+ * for `'client'` or if it is missing.
+ * @returns The code with the bridge, or `undefined` if the module does not need it.
+ */
 export function injectRuntimeBridge(
   code: string,
   id: string,
@@ -73,6 +88,14 @@ interface BridgeServerLike {
   environments: Record<string, { hot?: BridgeHotChannel | null } | undefined>
 }
 
+/**
+ * Connects the event bus to the bridges in isolated server runtimes, over the hot channel of every
+ * environment except `client`. Environments without a usable hot channel are skipped.
+ * @param server - The Vite dev server, or anything with the same `environments`.
+ * @param getTarget - Returns the event target of the event bus. For events going to the runtimes it
+ * is read only once, so the event bus has to exist before this is called.
+ * @returns A function that removes the listeners.
+ */
 export function wireRuntimeBridgeChannels(
   server: BridgeServerLike,
   getTarget: () => EventTarget | null | undefined,

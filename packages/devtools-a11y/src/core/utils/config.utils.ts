@@ -3,7 +3,7 @@ import type { A11yPluginOptions } from '../types/types'
 const STORAGE_KEY = 'tanstack-devtools-a11y-config'
 
 /**
- * Default plugin configuration
+ * The settings used until the user changes them.
  */
 export const DEFAULT_CONFIG: Required<A11yPluginOptions> = {
   threshold: 'serious',
@@ -14,8 +14,10 @@ export const DEFAULT_CONFIG: Required<A11yPluginOptions> = {
 }
 
 /**
- * Merge a partial config over the defaults. The result gets its own
- * `disabledRules` array, so mutating it never changes `DEFAULT_CONFIG`.
+ * Merges a partial config over the defaults. The result gets its own `disabledRules` array, so
+ * mutating it never changes `DEFAULT_CONFIG`.
+ * @param config - The settings that replace the defaults.
+ * @returns The complete settings.
  */
 function withDefaults(
   config: Partial<A11yPluginOptions>,
@@ -25,7 +27,8 @@ function withDefaults(
 }
 
 /**
- * Load configuration from localStorage
+ * Loads the settings saved in `localStorage`. If they cannot be read, a warning is logged.
+ * @returns The saved settings over the defaults, or the defaults if there are none.
  */
 export function loadConfig(): Required<A11yPluginOptions> {
   if (typeof localStorage === 'undefined') {
@@ -49,7 +52,9 @@ export function loadConfig(): Required<A11yPluginOptions> {
 }
 
 /**
- * Save configuration to localStorage
+ * Saves settings to `localStorage`, keeping the saved values of those not given. If this fails, a
+ * warning is logged. It does nothing without `localStorage`.
+ * @param config - The settings to change.
  */
 export function saveConfig(config: Partial<A11yPluginOptions>): void {
   if (typeof localStorage === 'undefined') {
@@ -66,7 +71,10 @@ export function saveConfig(config: Partial<A11yPluginOptions>): void {
 }
 
 /**
- * Merge user options with defaults
+ * Merges options over the saved settings, and those over the defaults.
+ * @param options - The settings that win over the saved ones. With `persistSettings: false`, the
+ * saved settings are ignored.
+ * @returns The complete settings.
  */
 export function mergeConfig(
   options: A11yPluginOptions = {},

@@ -2,6 +2,10 @@ import { computed, effect, signal, untracked } from '@angular/core'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { TanStackDevtoolsAngularPluginRenderFn } from './plugin'
 
+/**
+ * The props accepted by the panels of {@link createAngularPanel}: the theme, and whether the
+ * devtools and the pane are shown.
+ */
 export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {
   [key: string]: any
 }
@@ -24,6 +28,12 @@ type CoreClassConstructor<
 type AngularPanel<TComponentProps extends DevtoolsPanelProps> =
   () => TanStackDevtoolsAngularPluginRenderFn<TComponentProps>
 
+/**
+ * Tells a core class from a function that loads one, by its `prototype`. Arrow functions and async
+ * functions have none.
+ * @param o - The core class, or the function that loads it.
+ * @returns `true` if `o` is the class itself.
+ */
 function isPanelClassConstructor<
   TComponentProps extends DevtoolsPanelProps,
   TCoreDevtoolsClass extends BaseCorePanelClass,
@@ -31,6 +41,30 @@ function isPanelClassConstructor<
   return !!o.prototype
 }
 
+/**
+ * Creates an Angular devtools panel that mounts a class-based devtools core into a `<div>`, and
+ * unmounts it when the pane is removed.
+ *
+ * When an input changes, the inputs go to the `update` method of the core, which keeps its state. A
+ * core without `update`, or one that returns `false` from it, is unmounted, and a new one is
+ * mounted.
+ * @param CoreClass - The class of the devtools core, or an arrow function that loads it each time
+ * the panel is rendered. The constructor and `mount` both get the inputs.
+ * @returns The panel to use as the `render` of a plugin, and a no-op panel that renders nothing,
+ * for production.
+ * @see {@link createAngularPlugin} to turn the panel into a plugin.
+ * @example
+ * ```ts
+ * import { createAngularPanel, createAngularPlugin } from '@tanstack/devtools-utils/angular'
+ *
+ * const [MyPanel, NoOpPanel] = createAngularPanel(MyDevtoolsCore)
+ *
+ * const [MyPlugin, NoOpPlugin] = createAngularPlugin({
+ *   name: 'My Store',
+ *   render: MyPanel,
+ * })
+ * ```
+ */
 export function createAngularPanel<
   TComponentProps extends DevtoolsPanelProps,
   TCoreDevtoolsClass extends BaseCorePanelClass,
@@ -130,6 +164,12 @@ export function createAngularPanel<
   ] as const
 }
 
+/**
+ * Checks whether two objects have the same keys with identical values, compared with `Object.is`.
+ * @param a - The previous props.
+ * @param b - The next props.
+ * @returns `true` if no value changed.
+ */
 function haveSameValues(a: object, b: object) {
   const aKeys = Object.keys(a)
   return (

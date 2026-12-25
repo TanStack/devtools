@@ -15,6 +15,12 @@ interface A11yIssueCardProps {
   onDisableRule: (ruleId: string) => void
 }
 
+/**
+ * Renders an issue as a card that can be selected, with a link to the rule and a button to disable
+ * it. Only the first three WCAG tags are shown.
+ * @param props - The issue, whether it is selected, and the callbacks of the card.
+ * @returns An `article` element.
+ */
 export function A11yIssueCard(props: A11yIssueCardProps) {
   const selector = () => props.issue.nodes[0]?.selector || 'unknown'
   const styles = createStyles()

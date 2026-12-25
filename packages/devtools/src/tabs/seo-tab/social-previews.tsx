@@ -90,6 +90,12 @@ type SocialReport = {
   missing: Array<string>
 }
 
+/**
+ * Renders the card a social network may display for a shared link. Placeholders stand in for a
+ * missing image, title or description, and the address of the page for a missing URL.
+ * @param props - The tags found on the page, and the name and brand color of the network.
+ * @returns The preview card.
+ */
 function SocialPreview(props: {
   meta: SocialMeta
   color: string
@@ -136,10 +142,19 @@ function SocialPreview(props: {
   )
 }
 
+/**
+ * Previews the current page as a shared link on each supported social network, and lists the meta
+ * tags that are missing. It updates when the `<head>` of the page changes.
+ * @returns The section with a preview for each network.
+ */
 export function SocialPreviewsSection() {
   const [reports, setReports] = createSignal<Array<SocialReport>>(analyzeHead())
   const styles = createStyles()
 
+  /**
+   * Looks for the meta tags of each network in the `<head>`. Tags without content count as missing.
+   * @returns One report per network, in the order of `SOCIALS`.
+   */
   function analyzeHead(): Array<SocialReport> {
     const metaTags = Array.from(document.head.querySelectorAll('meta'))
     const nextReports: Array<SocialReport> = []

@@ -4,10 +4,10 @@ import { createStyles } from '../styles/use-styles'
 import { PluginMarketplace } from './plugin-marketplace'
 
 /**
- * The Plugins destination when no plugin is registered at all. The panes
- * themselves are not here: they live in `PluginWorkspace`, which is mounted once
- * above the destination switch so that navigating to Marketplace and back does
- * not detach a plugin's DOM.
+ * Renders the Plugins destination when no plugin is registered at all. The panes themselves are not
+ * here: they live in `PluginWorkspace`, which is mounted once above the destination switch so that
+ * navigating to Marketplace and back does not detach a plugin's DOM.
+ * @returns The marketplace, or nothing once a plugin is registered.
  */
 export const PluginsTab = () => {
   const { plugins } = createPlugins()
