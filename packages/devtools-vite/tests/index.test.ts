@@ -30,6 +30,16 @@ function getTransform(plugin: Plugin) {
   return handler as unknown as (code: string, id: string) => string | undefined
 }
 
+const CONNECTION_IMPORT = `import { __TANSTACK_DEVTOOLS_PORT__, __TANSTACK_DEVTOOLS_HOST__, __TANSTACK_DEVTOOLS_PROTOCOL__ } from 'virtual:tanstack-devtools-connection'`
+
+// Helper to load the virtual module that exports the bus connection
+function loadConnection(plugin: Plugin) {
+  type IdHook = { handler: (id: string) => string | undefined }
+  const { handler: resolveId } = plugin.resolveId as unknown as IdHook
+  const { handler: load } = plugin.load as unknown as IdHook
+  return load(resolveId('virtual:tanstack-devtools-connection')!)
+}
+
 // Helper to create a mock Vite server
 function createMockServer(
   options: {
@@ -92,60 +102,26 @@ describe('devtools plugin', () => {
       expect(apply({ mode: 'development' }, { command: 'build' })).toBe(false)
     })
 
-    it('should replace __TANSTACK_DEVTOOLS_PORT__ in matching modules', () => {
+    it.each([
+      '__TANSTACK_DEVTOOLS_PORT__',
+      '__TANSTACK_DEVTOOLS_HOST__',
+      '__TANSTACK_DEVTOOLS_PROTOCOL__',
+    ])('should import the connection in modules that use %s', (placeholder) => {
       const transform = getTransform(connectionPlugin)
-      const code = 'const port = __TANSTACK_DEVTOOLS_PORT__'
-      const result = transform(
-        code,
-        'node_modules/@tanstack/event-bus/dist/client.js',
-      )
-      expect(result).toBeDefined()
-      expect(result).not.toContain('__TANSTACK_DEVTOOLS_PORT__')
-      // Default port when bus is not started
-      expect(result).toContain('4206')
+      const code = `const value = ${placeholder}`
+      expect(
+        transform(code, 'node_modules/@tanstack/event-bus/dist/client.js'),
+      ).toBe(`${code}\n${CONNECTION_IMPORT}`)
     })
 
-    it('should replace __TANSTACK_DEVTOOLS_HOST__ in matching modules', () => {
-      const transform = getTransform(connectionPlugin)
-      const code = 'const host = __TANSTACK_DEVTOOLS_HOST__'
-      const result = transform(
-        code,
-        'node_modules/@tanstack/devtools/dist/client.js',
+    it('should export the default connection when the bus is not started', () => {
+      expect(loadConnection(connectionPlugin)).toBe(
+        [
+          'export const __TANSTACK_DEVTOOLS_PORT__ = 4206',
+          'export const __TANSTACK_DEVTOOLS_HOST__ = "localhost"',
+          'export const __TANSTACK_DEVTOOLS_PROTOCOL__ = "http"',
+        ].join('\n'),
       )
-      expect(result).toBeDefined()
-      expect(result).not.toContain('__TANSTACK_DEVTOOLS_HOST__')
-      // Default host
-      expect(result).toContain('"localhost"')
-    })
-
-    it('should replace __TANSTACK_DEVTOOLS_PROTOCOL__ in matching modules', () => {
-      const transform = getTransform(connectionPlugin)
-      const code = 'const protocol = __TANSTACK_DEVTOOLS_PROTOCOL__'
-      const result = transform(
-        code,
-        'node_modules/@tanstack/event-bus/dist/client.js',
-      )
-      expect(result).toBeDefined()
-      expect(result).not.toContain('__TANSTACK_DEVTOOLS_PROTOCOL__')
-      // Default protocol
-      expect(result).toContain('"http"')
-    })
-
-    it('should replace all three placeholders in the same code', () => {
-      const transform = getTransform(connectionPlugin)
-      const code = [
-        'const port = __TANSTACK_DEVTOOLS_PORT__;',
-        'const host = __TANSTACK_DEVTOOLS_HOST__;',
-        'const protocol = __TANSTACK_DEVTOOLS_PROTOCOL__;',
-      ].join('\n')
-      const result = transform(
-        code,
-        'node_modules/@tanstack/event-bus/dist/client.js',
-      )
-      expect(result).toBeDefined()
-      expect(result).toContain('4206')
-      expect(result).toContain('"localhost"')
-      expect(result).toContain('"http"')
     })
 
     it('should return undefined for code without any placeholders', () => {
@@ -157,7 +133,7 @@ describe('devtools plugin', () => {
       expect(result).toBeUndefined()
     })
 
-    it('should replace placeholders in Vite pre-bundled dependency chunks', () => {
+    it('should import the connection in Vite pre-bundled dependency chunks', () => {
       const configResolved = connectionPlugin.configResolved as (config: {
         cacheDir: string
       }) => void
@@ -167,7 +143,9 @@ describe('devtools plugin', () => {
         'const port = __TANSTACK_DEVTOOLS_PORT__',
         '/app/node_modules/.vite/deps/BRS44MK7-KeTQTbh5.js?v=1a2b3c',
       )
-      expect(result).toBe('const port = 4206')
+      expect(result).toBe(
+        `const port = __TANSTACK_DEVTOOLS_PORT__\n${CONNECTION_IMPORT}`,
+      )
     })
 
     it('should return undefined for non-tanstack module IDs', () => {
@@ -218,13 +196,9 @@ describe('devtools plugin', () => {
       ) => Promise<void>
       await configureServer(server)
 
-      // Now test the transform to verify protocol was set to 'https'
-      const transform = getTransform(connectionPlugin!)
-      const result = transform(
-        'const protocol = __TANSTACK_DEVTOOLS_PROTOCOL__',
-        'node_modules/@tanstack/event-bus/dist/client.js',
+      expect(loadConnection(connectionPlugin!)).toContain(
+        '__TANSTACK_DEVTOOLS_PROTOCOL__ = "https"',
       )
-      expect(result).toContain('"https"')
     })
 
     it('should set protocol to http when server.https is falsy', async () => {
@@ -250,12 +224,9 @@ describe('devtools plugin', () => {
       ) => Promise<void>
       await configureServer(server)
 
-      const transform = getTransform(connectionPlugin!)
-      const result = transform(
-        'const protocol = __TANSTACK_DEVTOOLS_PROTOCOL__',
-        'node_modules/@tanstack/event-bus/dist/client.js',
+      expect(loadConnection(connectionPlugin!)).toContain(
+        '__TANSTACK_DEVTOOLS_PROTOCOL__ = "http"',
       )
-      expect(result).toContain('"http"')
     })
 
     it('should use server host config for host placeholder', async () => {
@@ -281,12 +252,9 @@ describe('devtools plugin', () => {
       ) => Promise<void>
       await configureServer(server)
 
-      const transform = getTransform(connectionPlugin!)
-      const result = transform(
-        'const host = __TANSTACK_DEVTOOLS_HOST__',
-        'node_modules/@tanstack/event-bus/dist/client.js',
+      expect(loadConnection(connectionPlugin!)).toContain(
+        '__TANSTACK_DEVTOOLS_HOST__ = "my-custom-host.local"',
       )
-      expect(result).toContain('"my-custom-host.local"')
     })
 
     it('should default host to localhost when server.host is boolean true', async () => {
@@ -312,12 +280,9 @@ describe('devtools plugin', () => {
       ) => Promise<void>
       await configureServer(server)
 
-      const transform = getTransform(connectionPlugin!)
-      const result = transform(
-        'const host = __TANSTACK_DEVTOOLS_HOST__',
-        'node_modules/@tanstack/event-bus/dist/client.js',
+      expect(loadConnection(connectionPlugin!)).toContain(
+        '__TANSTACK_DEVTOOLS_HOST__ = "localhost"',
       )
-      expect(result).toContain('"localhost"')
     })
   })
 

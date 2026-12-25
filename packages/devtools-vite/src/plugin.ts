@@ -30,6 +30,12 @@ import type {
 import type { Plugin } from 'vite'
 
 export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
+
+// The virtual module that exports the event bus port, host and protocol.
+const CONNECTION_MODULE_ID = 'virtual:tanstack-devtools-connection'
+const RESOLVED_CONNECTION_MODULE_ID = `\0${CONNECTION_MODULE_ID}`
+const CONNECTION_MODULE_REGEX = /^\0?virtual:tanstack-devtools-connection$/
+
 /**
  * Options for {@link devtools}.
  */
@@ -656,6 +662,25 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       configResolved(config) {
         optimizedDepsDir = `${config.cacheDir}/deps`
       },
+      resolveId: {
+        filter: { id: CONNECTION_MODULE_REGEX },
+        handler(id) {
+          if (id === CONNECTION_MODULE_ID) return RESOLVED_CONNECTION_MODULE_ID
+          return undefined
+        },
+      },
+      // Vite serves this module with `no-cache`, as its URL has no `?v=`.
+      load: {
+        filter: { id: CONNECTION_MODULE_REGEX },
+        handler(id) {
+          if (id !== RESOLVED_CONNECTION_MODULE_ID) return
+          return [
+            `export const __TANSTACK_DEVTOOLS_PORT__ = ${devtoolsPort ?? 4206}`,
+            `export const __TANSTACK_DEVTOOLS_HOST__ = ${JSON.stringify(devtoolsHost ?? 'localhost')}`,
+            `export const __TANSTACK_DEVTOOLS_PROTOCOL__ = ${JSON.stringify(devtoolsProtocol ?? 'http')}`,
+          ].join('\n')
+        },
+      },
       transform: {
         filter: {
           // A filter cannot depend on the resolved `cacheDir`, so this accepts
@@ -679,25 +704,11 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           )
             return
 
-          // Replace placeholders with actual values (or fallback defaults)
-          const portValue = devtoolsPort ?? 4206
-          const hostValue = devtoolsHost ?? 'localhost'
-          const protocolValue = devtoolsProtocol ?? 'http'
-
-          let result = code
-          result = result.replace(
-            /__TANSTACK_DEVTOOLS_PORT__/g,
-            String(portValue),
-          )
-          result = result.replace(
-            /__TANSTACK_DEVTOOLS_HOST__/g,
-            JSON.stringify(hostValue),
-          )
-          result = result.replace(
-            /__TANSTACK_DEVTOOLS_PROTOCOL__/g,
-            JSON.stringify(protocolValue),
-          )
-          return result
+          // Import the placeholders instead of replacing them with the values.
+          // Browsers cache `?v=` modules as immutable, so a port written into
+          // this code would outlive a dev server restart that changes it.
+          // Appended, so the lines of the module stay in place.
+          return `${code}\nimport { __TANSTACK_DEVTOOLS_PORT__, __TANSTACK_DEVTOOLS_HOST__, __TANSTACK_DEVTOOLS_PROTOCOL__ } from '${CONNECTION_MODULE_ID}'`
         },
       },
     },
