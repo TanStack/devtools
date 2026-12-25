@@ -740,6 +740,27 @@ export function DevtoolsProvider() {
     )
   })
 
+  it.each([
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+  ])(
+    'keeps the %s line break after devtools replaced with null',
+    (_, lineBreak) => {
+      const output = removeDevtools(
+        [
+          "import { TanStackDevtools } from '@tanstack/react-devtools'",
+          'const a = <TanStackDevtools />',
+          'const b = 1',
+        ].join(lineBreak),
+        'test.tsx',
+      )
+
+      expect(output!.code.trimStart()).toBe(
+        ['const a = null', 'const b = 1'].join(lineBreak),
+      )
+    },
+  )
+
   it('removes devtools jsx children entirely', () => {
     const output = removeEmptySpace(
       removeDevtools(
