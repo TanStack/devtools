@@ -71,7 +71,7 @@ function isConfigured(hostname: string, policy: AccessPolicy): boolean {
     // Browsers send names in ASCII. Invalid names and IPv6 addresses without brackets have none.
     const name = (
       domainToASCII(configured) || configured.toLowerCase()
-    ).replace(/\.$/, '')
+    ).replace(/^\[|\]$|\.$/g, '')
     return (
       name !== '' &&
       (hostname === name || (isWildcard && hostname.endsWith(`.${name}`)))

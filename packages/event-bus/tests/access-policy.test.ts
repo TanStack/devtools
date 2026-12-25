@@ -147,6 +147,17 @@ describe('checkAccess', () => {
     expect(checkOrigin('https://other.example.')).not.toBeNull()
   })
 
+  it.each(['fd00::1', '[fd00::1]', '[FD00:0::1]'])(
+    'should allow the IPv6 address %s',
+    (name) => {
+      for (const policy of [{ allowedHosts: [name] }, { host: name }]) {
+        expect(checkOrigin('http://[fd00::1]:3000', policy)).toBeNull()
+        expect(check({ host: '[fd00::1]:4206' }, policy)).toBeNull()
+        expect(checkOrigin('http://[fd00::2]:3000', policy)).not.toBeNull()
+      }
+    },
+  )
+
   it.each([
     '',
     '.',
