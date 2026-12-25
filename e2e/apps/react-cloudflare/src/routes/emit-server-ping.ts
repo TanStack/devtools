@@ -11,9 +11,9 @@ import { json } from '@tanstack/react-start'
 export const Route = createFileRoute('/emit-server-ping')({
   server: {
     handlers: {
-      GET: () => {
+      GET: ({ request }) => {
         emitServerPing(1)
-        console.log('server ping emitted')
+        console.log('server ping emitted', new URL(request.url).search)
         return json({ ok: true })
       },
     },

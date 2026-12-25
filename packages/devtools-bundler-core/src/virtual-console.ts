@@ -111,9 +111,17 @@ export function generateConsolePipeCode(
       keepAlive(flushBatch());
     } else if (!batchTimeout && waitUntil) {
       keepAlive(new Promise(function(resolve) {
-        batchTimeout = setTimeout(function() {
-          resolve(flushBatch());
-        }, BATCH_WAIT);
+        try {
+          var timer = setTimeout(function() {
+            // If the batch of this timer was full and already sent, the entries
+            // belong to a newer batch with its own timer.
+            resolve(batchTimeout === timer ? flushBatch() : undefined);
+          }, BATCH_WAIT);
+          batchTimeout = timer;
+        } catch (e) {
+          // Called outside of a request: the next batch sends the entry
+          resolve();
+        }
       }));
     } else if (!batchTimeout) {
       batchTimeout = setTimeout(flushBatch, BATCH_WAIT);

@@ -672,19 +672,68 @@ describe('virtual-console', () => {
     }
   })
 
-  it('does not throw when a Cloudflare Worker logs outside of a request', async () => {
+  it('does not send the next batch early with the timer of a full batch', async () => {
     vi.useFakeTimers()
 
-    mockWaitUntil().mockImplementation(() => {
-      throw new Error('Disallowed operation called within global scope')
-    })
+    const waitUntil = mockWaitUntil()
     const { fetchMock, restore } = setupServerErrorConsolePipe()
 
     try {
-      expect(() => console.error('outside')).not.toThrow()
+      for (let index = 0; index < 20; index++) {
+        console.error(index)
+      }
+      await vi.advanceTimersByTimeAsync(30)
+      console.error('next')
 
-      await vi.advanceTimersByTimeAsync(50)
+      // The timer of the full batch runs here.
+      await vi.advanceTimersByTimeAsync(20)
       expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      console.error('last')
+      await vi.advanceTimersByTimeAsync(30)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(
+        JSON.parse(fetchMock.mock.calls[1]![1].body).entries,
+      ).toMatchObject([{ args: ['next'] }, { args: ['last'] }])
+
+      await Promise.all(waitUntil.mock.calls.map(([promise]) => promise))
+    } finally {
+      restore()
+    }
+  })
+
+  it('keeps logs from outside of a Cloudflare Worker request for the next batch', async () => {
+    vi.useFakeTimers()
+
+    // The global scope of a Worker allows neither `waitUntil` nor timers.
+    let inRequest = false
+    const assertInRequest = () => {
+      if (!inRequest) {
+        throw new Error('Disallowed operation called within global scope')
+      }
+    }
+    const startTimer = setTimeout
+    vi.stubGlobal('setTimeout', (callback: () => void, delay: number) => {
+      assertInRequest()
+      return startTimer(callback, delay)
+    })
+    mockWaitUntil().mockImplementation(assertInRequest)
+    const { fetchMock, originalErrorMock, restore } =
+      setupServerErrorConsolePipe()
+
+    try {
+      expect(() => console.error('outside')).not.toThrow()
+      expect(originalErrorMock).toHaveBeenCalledWith('outside')
+
+      inRequest = true
+      console.error('inside')
+      await vi.advanceTimersByTimeAsync(50)
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(getFirstFetchBody(fetchMock).entries).toMatchObject([
+        { args: ['outside'] },
+        { args: ['inside'] },
+      ])
     } finally {
       restore()
     }

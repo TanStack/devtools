@@ -58,13 +58,15 @@ test('cloudflare: a server log reaches the browser console', async ({
   await new DevtoolsPage(page).goto()
   await connected
 
+  // Tells the log apart from the ones the other tests cause.
+  const id = crypto.randomUUID()
   const serverLog = page.waitForEvent('console', {
     predicate: (message) =>
-      message.text().includes('[Server]') &&
-      message.text().includes('server ping emitted'),
+      message.text().includes('[Server]') && message.text().includes(id),
     timeout: 10_000,
   })
-  // A single request: a full batch is sent right away, without the timer.
-  await page.request.get('/emit-server-ping')
+  // Only request it once. A single log does not fill a batch, so it is the timer that has
+  // to send it. Repeated requests would fill the batch, which is sent without the timer.
+  await page.request.get(`/emit-server-ping?id=${id}`)
   await serverLog
 })
