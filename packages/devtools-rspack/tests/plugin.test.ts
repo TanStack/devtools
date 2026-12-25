@@ -97,6 +97,28 @@ describe('TanStackDevtoolsRspackPlugin', () => {
     new TanStackDevtoolsRspackPlugin().apply(c as any)
     expect(getDevServerOrigin()?.port).toBe(3100)
   })
+
+  it.each([
+    [true, 'https'],
+    [false, 'http'],
+  ])(
+    'records the protocol of the dev server when isTlsServer is %s',
+    (isTlsServer, protocol) => {
+      const c = mockCompiler('development')
+      new TanStackDevtoolsRspackPlugin({
+        eventBusConfig: { enabled: false },
+      }).apply(c as any)
+      c.options.devServer.setupMiddlewares([], {
+        options: { port: 3101 },
+        isTlsServer,
+      })
+      expect(getDevServerOrigin()).toStrictEqual({
+        port: 3101,
+        host: 'localhost',
+        protocol,
+      })
+    },
+  )
 })
 
 describe('waiting for the event bus before compiling', () => {

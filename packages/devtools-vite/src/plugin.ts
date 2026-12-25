@@ -75,6 +75,7 @@ export const defineDevtoolsConfig = (config: TanStackDevtoolsViteConfig) =>
  */
 export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let port = 5173
+  let protocol: 'http' | 'https' = 'http'
   const logging = args?.logging ?? true
   const enhancedLogsConfig = args?.enhancedLogs ?? { enabled: true }
   const injectSourceConfig = args?.injectSource ?? { enabled: true }
@@ -219,8 +220,16 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           if (req.socket.localPort && req.socket.localPort !== port) {
             port = req.socket.localPort
           }
+          // In middleware mode the server is not Vite's own, so `server.https`
+          // does not tell whether it uses TLS.
+          if (req.socket.localPort) {
+            protocol = (req.socket as { encrypted?: boolean }).encrypted
+              ? 'https'
+              : 'http'
+          }
           next()
         })
+        protocol = server.config.server.https ? 'https' : 'http'
         // An event bus attached to Vite's server answers its requests from its own
         // `request` listener, which runs after this one. Wait for it, so that the
         // rest of Vite's middlewares do not answer the same request.
@@ -598,7 +607,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           },
         },
         handler(code, id) {
-          return enhanceConsoleLog(code, id, port)
+          return enhanceConsoleLog(code, id, port, protocol)
         },
       },
     },

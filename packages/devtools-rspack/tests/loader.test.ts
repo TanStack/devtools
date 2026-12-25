@@ -75,6 +75,27 @@ describe('runPipeline', () => {
     expect(out).not.toContain('localhost:4206')
   })
 
+  it.each(['http', 'https'] as const)(
+    'enhanced-log URL uses the %s protocol of the dev server, not of the event bus',
+    (protocol) => {
+      const out = runPipeline(
+        'console.log("x")',
+        '/proj/src/b.ts',
+        dev({
+          devServer: { port: 8080, host: 'localhost', protocol },
+          connection: {
+            port: 4206,
+            host: 'localhost',
+            protocol: protocol === 'http' ? 'https' : 'http',
+          },
+        }),
+      )
+      expect(out).toContain(
+        `Go to Source: ${protocol}://localhost:8080/__tsd/open-source`,
+      )
+    },
+  )
+
   it('console-pipe SSR target uses the dev-server origin, not the event bus', () => {
     const out = runPipeline(
       'createRoot(document.getElementById("root"))',
