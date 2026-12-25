@@ -52,7 +52,7 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
     name:
       typeof plugin.name === 'string'
         ? plugin.name
-        : (e, props) => {
+        : (e, titleProps) => {
             const existing = titlesToRender.value.find(
               (title) => title.element === e,
             )
@@ -60,7 +60,7 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
               key: existing?.key ?? nextTitleKey++,
               element: e,
               component: plugin.name as DefineComponent<any>,
-              props: { ...props },
+              props: { ...titleProps },
             }
             titlesToRender.value = existing
               ? titlesToRender.value.map((title) =>
@@ -73,7 +73,7 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
         (title) => title.element !== heading,
       )
     },
-    render: (e, props) => {
+    render: (e, paneProps) => {
       const id = e.getAttribute('id')!
       // `render` is called again whenever the theme or the panel's open state
       // changes, so swap the existing entry for this container id in place
@@ -84,7 +84,7 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
         id,
         element: e,
         component: plugin.component,
-        props: { ...props, ...plugin.props },
+        props: { ...paneProps, ...plugin.props },
       }
       pluginsToRender.value = existing
         ? pluginsToRender.value.map((pane) =>
@@ -94,7 +94,7 @@ function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
     },
     destroy: (pluginId) => {
       pluginsToRender.value = pluginsToRender.value.filter(
-        (plugin) => plugin.id !== `${PLUGIN_CONTAINER_ID}-${pluginId}`,
+        (pane) => pane.id !== `${PLUGIN_CONTAINER_ID}-${pluginId}`,
       )
     },
   }

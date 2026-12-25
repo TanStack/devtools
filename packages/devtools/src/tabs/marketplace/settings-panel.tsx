@@ -10,6 +10,12 @@ interface SettingsPanelProps {
   setShowActivePlugins: Setter<boolean>
 }
 
+/**
+ * Renders the drawer with the marketplace settings, currently only whether active plugins are
+ * listed.
+ * @param props - The open state, the setting, and the callbacks that change them.
+ * @returns The drawer, or nothing while it is closed.
+ */
 export const SettingsPanel = (props: SettingsPanelProps) => {
   const styles = createStyles()
 
@@ -30,7 +36,7 @@ export const SettingsPanel = (props: SettingsPanelProps) => {
             aria-label="Close marketplace settings"
             data-tsd-control
             class={styles().pluginMarketplaceSettingsPanelClose}
-            onClick={props.onClose}
+            onClick={() => props.onClose()}
           >
             <CloseIcon />
           </button>

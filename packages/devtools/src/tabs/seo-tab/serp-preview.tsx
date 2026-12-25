@@ -81,12 +81,24 @@ const SERP_PREVIEWS: Array<SerpPreview> = [
   },
 ]
 
+/**
+ * Shortens text to a number of characters, ending it with `...` if something was cut.
+ * @param text - The text to shorten.
+ * @param maxChars - The highest length of the result, including the `...`.
+ * @returns The text itself if it fits, or the shortened text.
+ */
 function truncateToChars(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text
   if (maxChars <= ELLIPSIS.length) return ELLIPSIS
   return text.slice(0, maxChars - ELLIPSIS.length) + ELLIPSIS
 }
 
+/**
+ * Reads what a search engine would show from the `<head>` of the current page. The site name falls
+ * back to the hostname without `www.`.
+ * @returns The data for the preview. Missing texts are empty, and `favicon` is `null` without a
+ * valid icon.
+ */
 function getSerpFromHead(): SerpData {
   const title = document.title || ''
   const url = typeof window !== 'undefined' ? window.location.href : ''
@@ -122,6 +134,13 @@ function getSerpFromHead(): SerpData {
   return { title, description, siteName, favicon, url }
 }
 
+/**
+ * Runs the checks of a preview against the data of the page.
+ * @param data - The data read from the page.
+ * @param overflow - Which texts are too long to be shown in full.
+ * @param checks - The checks to run.
+ * @returns The messages of the checks that found an issue.
+ */
 function getSerpIssues(
   data: SerpData,
   overflow: SerpOverflow,
@@ -130,6 +149,11 @@ function getSerpIssues(
   return checks.filter((c) => c.hasIssue(data, overflow)).map((c) => c.message)
 }
 
+/**
+ * Renders one search result as it may look on desktop or mobile, with the issues found below it.
+ * @param props - The page data, the shortened texts, and the label and issues of the preview.
+ * @returns The preview, without the list of issues if there are none.
+ */
 function SerpSnippetPreview(props: {
   data: SerpData
   displayTitle: string
@@ -202,6 +226,11 @@ function SerpSnippetPreview(props: {
   )
 }
 
+/**
+ * Previews the current page as a Google search result, for desktop and mobile. It updates when the
+ * `<head>` of the page changes.
+ * @returns The section with both previews.
+ */
 export function SerpPreviewSection() {
   const [serp, setSerp] = createSignal<SerpData>(getSerpFromHead())
 

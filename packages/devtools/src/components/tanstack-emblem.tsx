@@ -1,9 +1,11 @@
 /**
- * The TanStack palm emblem, inlined as a single vector path.
+ * Renders the TanStack palm emblem, inlined as a single vector path.
  *
- * It paints with `currentColor` so each surface picks the correct mark colour
- * from the semantic theme (near-black ink on cream, cream on near-black)
- * instead of filtering a raster.
+ * It paints with `currentColor` so each surface picks the correct mark color from the semantic
+ * theme (near-black ink on cream, cream on near-black) instead of filtering a raster.
+ * @param props - An optional `title` for screen readers. Without it, the emblem is hidden from
+ * them.
+ * @returns The emblem as an `<svg>` element.
  */
 export const TanStackEmblem = (props: { title?: string }) => (
   <svg

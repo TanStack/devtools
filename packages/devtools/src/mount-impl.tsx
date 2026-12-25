@@ -27,6 +27,14 @@ interface MountResult {
   eventBus: { stop: () => void }
 }
 
+/**
+ * Starts a client event bus and renders the devtools. The shell itself is loaded in a second chunk,
+ * so it appears after this returns.
+ * @param options - The host element, the initial plugins and config, and the callbacks that receive
+ * the functions for updating them later.
+ * @returns A `dispose` function that removes the devtools, and the event bus, which has to be
+ * stopped separately.
+ */
 export function mountDevtools(options: MountOptions): MountResult {
   const { el, plugins, config, eventBusConfig, onSetPlugins, onSetLiveConfig } =
     options

@@ -1,75 +1,93 @@
 import type { ServerEventBusConfig } from '@tanstack/devtools-event-bus/server'
 import type { EditorConfig } from './editor'
 
+/**
+ * A console method that can be piped between the browser and the terminal.
+ */
 export type ConsoleLevel = 'log' | 'warn' | 'error' | 'info' | 'debug'
 
+/**
+ * The options shared by the Vite and Rspack plugins. All features are enabled by default.
+ */
 export type TanStackDevtoolsConfig = {
   /**
-   * Configuration for the editor integration. Defaults to opening in VS code
+   * The editor that source files are opened in. By default `launch-editor` picks it, which looks
+   * for a running editor.
    */
   editor?: EditorConfig
   /**
-   * The configuration options for the server event bus
+   * The options for the server event bus, which connects the devtools in the browser to the dev
+   * server. In Vite, `host` is ignored in favor of `server.host`.
    */
   eventBusConfig?: ServerEventBusConfig & {
     /**
-     * Should the server event bus be enabled or not
-     * @default true
+     * Set this to `false` to not start the server event bus.
+     * @defaultValue true
      */
-    enabled?: boolean // defaults to true
+    enabled?: boolean
   }
   /**
-   * Configuration for enhanced logging.
+   * The options for enhanced logging, which adds the source location to `console.log` and
+   * `console.error` calls in development.
    */
   enhancedLogs?: {
     /**
-     * Whether to enable enhanced logging.
-     * @default true
+     * Set this to `false` to disable enhanced logging.
+     * @defaultValue true
      */
     enabled: boolean
   }
   /**
-   * Whether to remove devtools from the production build.
-   * @default true
+   * Set this to `false` to keep the devtools in the production build.
+   * @defaultValue true
    */
   removeDevtoolsOnBuild?: boolean
 
   /**
-   * Whether to log information to the console.
-   * @default true
+   * Set this to `false` to hide some of the messages in the terminal: in Vite the files that
+   * devtools were removed from, in Rspack the plugins being added and packages being bumped.
+   * @defaultValue true
    */
   logging?: boolean
   /**
-   * Configuration for source injection.
+   * The options for source injection, which adds a `data-tsd-source` attribute to JSX elements in
+   * development, so that the source inspector can open them in the editor.
    */
   injectSource?: {
     /**
-     * Whether to enable source injection via data-tsd-source.
-     * @default true
+     * Set this to `false` to disable source injection.
+     * @defaultValue true
      */
     enabled: boolean
     /**
-     * List of files or patterns to ignore for source injection.
+     * What to leave without the attribute, as glob strings or regular expressions.
      */
     ignore?: {
+      /**
+       * The files to skip. Paths inside the working directory are matched without it but with a
+       * leading slash, such as `/src/app.tsx`.
+       */
       files?: Array<string | RegExp>
+      /**
+       * The element names to skip, such as `div` or `Menu.Item`.
+       */
       components?: Array<string | RegExp>
     }
   }
   /**
-   * Configuration for console piping between client and server.
+   * The options for console piping between client and server in development.
    * When enabled, console logs from the client will appear in the terminal,
    * and server logs will appear in the browser console.
    */
   consolePiping?: {
     /**
-     * Whether to enable console piping.
-     * @default true
+     * Set this to `false` to disable console piping.
+     * @defaultValue true
      */
     enabled?: boolean
     /**
-     * Which console methods to pipe.
-     * @default ['log', 'warn', 'error', 'info', 'debug']
+     * The console methods to pipe.
+     * @defaultValue ['log', 'warn', 'error', 'info', 'debug']
      */
     levels?: Array<ConsoleLevel>
   }

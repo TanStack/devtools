@@ -35,6 +35,31 @@ describe('createAngularPanel', () => {
     expectTypeOf(NoOpPanel).toEqualTypeOf<typeof Panel>()
   })
 
+  it('should accept a core class with an update', () => {
+    class UpdatableCoreClass extends CoreClass {
+      update(_props: TanStackDevtoolsPluginProps) {
+        return true
+      }
+    }
+
+    createAngularPanel<CustomProps, UpdatableCoreClass>(UpdatableCoreClass)
+  })
+
+  it('should accept a core class without an update', () => {
+    createAngularPanel<CustomProps, CoreClass>(CoreClass)
+  })
+
+  it('should reject a core class with an update of another type', () => {
+    class InvalidCoreClass extends CoreClass {
+      update(_props: TanStackDevtoolsPluginProps) {
+        return 'updated'
+      }
+    }
+
+    // @ts-expect-error - 'update' must return a boolean or nothing
+    createAngularPanel<CustomProps, InvalidCoreClass>(InvalidCoreClass)
+  })
+
   it('should accept a lazily imported core class', () => {
     createAngularPanel<CustomProps, CoreClass>(() => Promise.resolve(CoreClass))
   })

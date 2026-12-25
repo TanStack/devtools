@@ -1,5 +1,6 @@
+// cspell:ignore postsproducts productsposts
 import { render } from '@solidjs/web'
-import { createSignal, flush } from 'solid-js'
+import { For, createSignal, flush } from 'solid-js'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   CopyButton,
@@ -77,14 +78,16 @@ describe('Shared panels', () => {
         }
         list={
           <div>
-            {rows().map((id) => (
-              <PanelRow
-                id={id}
-                label={id}
-                selected={selected() === id}
-                onSelect={select}
-              />
-            ))}
+            <For each={rows()}>
+              {(id) => (
+                <PanelRow
+                  id={id}
+                  label={id}
+                  selected={selected() === id}
+                  onSelect={select}
+                />
+              )}
+            </For>
           </div>
         }
         details={
@@ -172,14 +175,16 @@ describe('Shared panels', () => {
             </div>
           ) : (
             <div id="matches">
-              {matches.map((match) => (
-                <PanelRow
-                  id={match.id}
-                  label={'Match ' + match.id}
-                  selected={match.id === id()}
-                  onSelect={select}
-                />
-              ))}
+              <For each={matches}>
+                {(match) => (
+                  <PanelRow
+                    id={match.id}
+                    label={'Match ' + match.id}
+                    selected={match.id === id()}
+                    onSelect={select}
+                  />
+                )}
+              </For>
             </div>
           )
         }

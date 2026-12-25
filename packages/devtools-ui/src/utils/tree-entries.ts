@@ -1,15 +1,61 @@
 ﻿import dayjs from 'dayjs'
 import { createSignal, onCleanup } from 'solid-js'
 
+/**
+ * The property names and indexes that lead from the root of a tree to a value. It is empty for the
+ * root.
+ */
 export type TreePath = ReadonlyArray<string | number>
-export type TreeNode = { path: TreePath; key?: string | number; value: unknown }
+/**
+ * A row of a `JsonTree`, as passed to callbacks such as `filter`, `canEdit` and `renderValue`.
+ */
+export type TreeNode = {
+  /**
+   * The path from the root to the value.
+   */
+  path: TreePath
+  /**
+   * The last part of the path. For maps, sets and other iterables, it is the position of the item.
+   * It is `undefined` for the root.
+   */
+  key?: string | number
+  /**
+   * The value at the path. Accessors are not run and hold the text `[Accessor]`, and missing array
+   * items hold `[Empty]`. A map entry whose key is an object holds both as `{ key, value }`.
+   */
+  value: unknown
+}
+/**
+ * A `TreeNode` with what the tree needs to show it and to read its children.
+ */
 export type Entry = TreeNode & {
+  /**
+   * The text shown as the key of the row. For a `Map`, it is made from the map's key.
+   */
   label: string
+  /**
+   * Whether the path leads to a plain property all the way down. Accessors, missing array items and
+   * the contents of maps, sets and other iterables are not safe, so they get no edit actions.
+   */
   safe: boolean
+  /**
+   * The objects from the root down to the parent, used to detect circular values.
+   */
   ancestors: Array<object>
+  /**
+   * The path written like `user.tags[0]`, which is what `collapsePaths` and `expandPaths` are
+   * compared with.
+   */
   address: string
 }
 
+/**
+ * Returns the text that the tree shows for a value without children. Strings are quoted, bigints
+ * end in `n`, and functions show their source.
+ * @param value - The value to turn into text.
+ * @param format - The Day.js format for dates. Defaults to `DDMMMYY`.
+ * @returns The text, or `undefined` for objects other than dates.
+ */
 export function scalar(value: unknown, format?: string) {
   if (value instanceof Date)
     return dayjs(Date.prototype.getTime.call(value)).format(format || 'DDMMMYY')
@@ -34,6 +80,12 @@ type Cursor = {
   users: number
   limit: number
 }
+/**
+ * Finds a property on an object or its prototypes without running getters.
+ * @param value - The object to start from.
+ * @param key - The property to look for.
+ * @returns The descriptor of the closest match, or `undefined` if there is none.
+ */
 function methodDescriptor(value: object, key: PropertyKey) {
   for (
     let current: object | null = value;
@@ -46,10 +98,23 @@ function methodDescriptor(value: object, key: PropertyKey) {
   return undefined
 }
 
+/**
+ * Checks whether an object has or inherits a method. A getter does not count, because it is not
+ * run.
+ * @param value - The object to check.
+ * @param key - The name of the method.
+ * @returns `true` if the property holds a function.
+ */
 function hasMethod(value: object, key: PropertyKey) {
   return typeof methodDescriptor(value, key)?.value === 'function'
 }
 
+/**
+ * Checks whether an object has or inherits a sync or async iterator. A getter counts, because it
+ * may supply one.
+ * @param value - The object or function to check.
+ * @returns `true` if the value may be iterable, which includes arrays, maps and sets.
+ */
 export function hasCustomIterator(value: object) {
   return [Symbol.iterator, Symbol.asyncIterator].some((key) => {
     const descriptor = methodDescriptor(value, key)
@@ -60,19 +125,44 @@ export function hasCustomIterator(value: object) {
   })
 }
 
+/**
+ * Checks whether an object can be read with a sync iterator.
+ * @param value - The object to check.
+ * @returns `true` if it has a `Symbol.iterator` method.
+ */
 function iterable(value: object): value is Iterable<unknown> {
   return hasMethod(value, Symbol.iterator)
 }
 
-// Check the descriptor first. Read data through the proxy so Solid tracks it.
+/**
+ * Reads an own property without running getters. The value is read through the object itself, so
+ * that Solid tracks it when the object is a store proxy.
+ * @param value - The object to read from.
+ * @param key - The name or index of the property.
+ * @returns The value in a wrapper, or `undefined` if the property is missing or an accessor.
+ */
 export function treeProperty(value: object, key: string | number) {
   const descriptor = Object.getOwnPropertyDescriptor(value, key)
   if (!descriptor || !('value' in descriptor)) return
   return { value: Reflect.get(value, key) as unknown }
 }
 
+/**
+ * Returns the JSON text used to edit a value, indented by two spaces.
+ * @param value - The value to turn into text.
+ * @returns The text, or `undefined` if JSON cannot hold the value exactly. That is the case for
+ * `undefined`, `NaN`, `-0`, class instances, accessors, sparse arrays and objects that appear more
+ * than once.
+ */
 export function editText(value: unknown) {
   const seen = new Set<object>()
+  /**
+   * Writes one value and everything in it.
+   * @param item - The value to write.
+   * @param indent - The indentation of the line the value starts on.
+   * @returns The JSON text.
+   * @throws {TypeError} If JSON cannot hold the value exactly.
+   */
   function snapshot(item: unknown, indent: string): string {
     if (item === null || typeof item === 'string' || typeof item === 'boolean')
       return JSON.stringify(item)
@@ -112,21 +202,60 @@ export function editText(value: unknown) {
   }
 }
 
+/**
+ * The children of a value, as returned by `read` from {@link createReader}.
+ */
 export type TreeEntries = {
+  /**
+   * The number of children. For an iterable, this is how many of the items read so far may be
+   * shown.
+   */
   count: number
+  /**
+   * Whether an iterable threw while it was read. Items read before that are kept.
+   */
   failed: boolean
+  /**
+   * Whether the row uses square brackets instead of braces.
+   */
   list: boolean
+  /**
+   * Whether the value is an array or a plain object, which can be cleared and bulk edited.
+   */
   editable: boolean
+  /**
+   * Returns the children to show. Each call starts again from the first one.
+   */
   children: () => Iterable<Entry>
+  /**
+   * Lets the next page of an iterable be shown. It is `undefined` for other values, and when no
+   * further item has been read.
+   */
   more?: () => void
+  /**
+   * Returns one item of an iterable, reading at most one new item from it. The result is
+   * `undefined` past the current page or the last item. Only iterables have it.
+   */
   step?: (index: number) => Entry | undefined
 }
 
+/**
+ * Creates the functions that a tree uses to read the children of its rows. Items read from an
+ * iterable are kept, so rows and searches that show the same iterable share them.
+ *
+ * Call it inside a Solid owner: cleaning up the owner closes the iterators that are still open.
+ * @returns The `read` function, and `trackSearch`, which keeps iterators open during a search.
+ */
 export function createReader() {
   const cursors = new WeakMap<object, Cursor>()
   const streams = new WeakMap<Iterator<unknown>, Stream>()
   const pending = new Set<Iterator<unknown>>()
   let paused: Set<Stream> | undefined
+  /**
+   * Closes the iterator of a stream that no row or search uses anymore. An iterator that was itself
+   * the value in the tree is left open, because it belongs to the page.
+   * @param stream - The stream to release.
+   */
   function release(stream: Stream) {
     const iterator = stream.iterator
     if (
@@ -137,8 +266,17 @@ export function createReader() {
     )
       close(iterator)
   }
+  /**
+   * Keeps iterators open while a search is paused, because the rest of the search may still reach
+   * them.
+   * @returns A function that takes whether the search has more to do, and returns the same value.
+   * The iterators are released once it gets `false` or the search is cleaned up.
+   */
   function trackSearch() {
     const deferred = new Set<Stream>()
+    /**
+     * Stops keeping iterators open and releases the ones that were kept.
+     */
     function finish() {
       if (paused === deferred) paused = undefined
       if (!deferred.size) return
@@ -156,6 +294,11 @@ export function createReader() {
       return remaining
     }
   }
+  /**
+   * Ends an iterator that has not finished by calling its `return` method. Errors from that method
+   * are ignored.
+   * @param iterator - The iterator to close.
+   */
   function close(iterator: Iterator<unknown>) {
     const stream = streams.get(iterator)
     streams.delete(iterator)
@@ -172,6 +315,15 @@ export function createReader() {
     for (const iterator of pending) close(iterator)
   })
   const [revision, refresh] = createSignal(0)
+  /**
+   * Reads the children of a row.
+   * @param node - The row to read.
+   * @param size - The number of items to read from an iterable at a time. Uses 50 if it is not
+   * finite.
+   * @param searching - Set this to `true` to read iterables only through `step`, instead of reading
+   * a page up front.
+   * @returns The children, or `undefined` if the value is not an object, is a date, or is circular.
+   */
   function read(
     node: Entry,
     size: number,
@@ -187,6 +339,14 @@ export function createReader() {
       return
     const ancestors = [...node.ancestors, value]
     const array = Array.isArray(value)
+    /**
+     * Creates the entry of a child of the row.
+     * @param key - The property name or index that is added to the path.
+     * @param item - The value of the child.
+     * @param label - The text shown as the key. Defaults to `key`.
+     * @param safe - Whether `key` leads to a plain property of the value.
+     * @returns The entry, which is only safe if the row is safe too.
+     */
     function entry(
       key: string | number,
       item: unknown,
@@ -418,5 +578,5 @@ export function createReader() {
             Object.getPrototypeOf(value) === null)),
     }
   }
-  return Object.assign(read, { trackSearch })
+  return { read, trackSearch }
 }

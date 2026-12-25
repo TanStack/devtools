@@ -53,6 +53,24 @@ interface RenderedEntry {
 })
 class TanStackPluginView {}
 
+/**
+ * The `TanStackDevtools` component mounts the devtools into its host element after the first render
+ * in the browser, and renders the `plugins` into them.
+ * @example
+ * ```ts
+ * import { Component } from '@angular/core'
+ * import { TanStackDevtools } from '@tanstack/angular-devtools'
+ *
+ * @Component({
+ *   selector: 'app-root',
+ *   imports: [TanStackDevtools],
+ *   template: `<tanstack-devtools [plugins]="plugins" />`,
+ * })
+ * export class App {
+ *   plugins = [{ name: 'Your Plugin', render: YourPluginPanel }]
+ * }
+ * ```
+ */
 @Component({
   selector: 'tanstack-devtools',
   standalone: true,
@@ -62,8 +80,20 @@ class TanStackPluginView {}
 export class TanStackDevtools {
   readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef)
 
+  /**
+   * The plugins to render inside the devtools, none by default. Changes are applied to the running
+   * devtools.
+   */
   readonly plugins = input<TanStackDevtoolsAngularInit['plugins']>([])
+  /**
+   * Configuration for the devtools shell, used for the initial state of the devtools. Afterwards, the
+   * settings are persisted in local storage and changed through the settings panel.
+   */
   readonly config = input<TanStackDevtoolsAngularInit['config']>()
+  /**
+   * Configuration for the TanStack Devtools client event bus. It is read once, when the devtools are
+   * created, so later changes have no effect.
+   */
   readonly eventBusConfig =
     input<TanStackDevtoolsAngularInit['eventBusConfig']>()
 
@@ -349,11 +379,11 @@ export class TanStackDevtools {
     // instead of keeping the value of the previous one.
     let setKeys = new Set<string>()
     const setInputs = (latestInputs: Record<string, unknown>) => {
-      for (const input of mirror.inputs) {
-        if (input.propName in latestInputs) {
-          componentRef.setInput(input.propName, latestInputs[input.propName])
-        } else if (setKeys.has(input.propName)) {
-          componentRef.setInput(input.propName, undefined)
+      for (const { propName } of mirror.inputs) {
+        if (propName in latestInputs) {
+          componentRef.setInput(propName, latestInputs[propName])
+        } else if (setKeys.has(propName)) {
+          componentRef.setInput(propName, undefined)
         }
       }
       setKeys = new Set(Object.keys(latestInputs))
@@ -382,9 +412,14 @@ export class TanStackDevtools {
   }
 }
 
-// Merges the user inputs over the core props. `inputs` is a signal, so a new
-// plugin passed for the same container updates them, and its value may be a
-// function: read it inside `computed`, so signals it reads update the inputs.
+/**
+ * Merges the user inputs over the core props. `inputs` is a signal, so a new
+ * plugin passed for the same container updates them, and its value may be a
+ * function: read it inside `computed`, so signals it reads update the inputs.
+ * @param props - The latest props from the core.
+ * @param inputs - The latest `inputs` of the plugin.
+ * @returns A signal of the merged inputs.
+ */
 function mergeInputs<T extends object>(
   props: Signal<T>,
   inputs: Signal<TanStackDevtoolsAngularPluginInputs | undefined>,
@@ -398,10 +433,15 @@ function mergeInputs<T extends object>(
   })
 }
 
-// Whether a new `name` or `render` of a plugin renders another component than
-// the entry was created from. A function that loads the component can be a new
-// function each time `plugins` changes, so only a change of component class
-// counts.
+/**
+ * Checks whether a new `name` or `render` of a plugin renders another component
+ * than the entry was created from. A function that loads the component can be a
+ * new function each time `plugins` changes, so only a change of component class
+ * counts.
+ * @param previous - The `name` or `render` the entry was created from.
+ * @param next - The current `name` or `render` of the plugin.
+ * @returns `true` if the entry has to be replaced, `false` if its inputs can be updated in place.
+ */
 function isOtherComponent(previous: unknown, next: unknown) {
   return (
     previous !== next &&
@@ -409,6 +449,12 @@ function isOtherComponent(previous: unknown, next: unknown) {
   )
 }
 
+/**
+ * Checks whether a value is a class, by its `prototype`. Arrow functions and async functions have
+ * none, but a plain `function` does, so it counts as a class too.
+ * @param o - The value to check.
+ * @returns `true` if `o` can be called with `new`.
+ */
 function isClassConstructor<T>(
   o: unknown,
 ): o is new (...args: Array<any>) => T {

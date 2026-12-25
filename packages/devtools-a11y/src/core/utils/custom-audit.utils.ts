@@ -1,5 +1,5 @@
 /**
- * Custom accessibility rules for issues not covered by axe-core
+ * Custom accessibility rules for issues not covered by axe-core.
  *
  * These rules detect common accessibility anti-patterns like:
  * - Click handlers on non-interactive elements
@@ -15,7 +15,7 @@ import type {
 } from '../types/types'
 
 /**
- * Interactive HTML elements that can receive focus and have implicit roles
+ * The tags of elements that count as interactive unless they are disabled.
  */
 const INTERACTIVE_ELEMENTS = new Set([
   'a',
@@ -30,12 +30,13 @@ const INTERACTIVE_ELEMENTS = new Set([
 ])
 
 /**
- * Elements that are interactive when they have an href attribute
+ * The tags of elements that count as interactive if they have an `href`. `a` is also in
+ * `INTERACTIVE_ELEMENTS`, so it counts without one.
  */
 const INTERACTIVE_WITH_HREF = new Set(['a', 'area'])
 
 /**
- * Interactive ARIA roles
+ * The ARIA roles that mark an element as interactive.
  */
 const INTERACTIVE_ROLES = new Set([
   'button',
@@ -65,7 +66,7 @@ const INTERACTIVE_ROLES = new Set([
 ])
 
 /**
- * Mouse-only events that should have keyboard equivalents
+ * The mouse event attributes that need a keyboard equivalent.
  */
 const MOUSE_ONLY_EVENTS = [
   'onclick',
@@ -79,12 +80,12 @@ const MOUSE_ONLY_EVENTS = [
 ]
 
 /**
- * Keyboard events that would make an element accessible
+ * The attributes that count as a keyboard equivalent.
  */
 const KEYBOARD_EVENTS = ['onkeydown', 'onkeyup', 'onkeypress']
 
 /**
- * Selectors for devtools elements to exclude
+ * The devtools and highlight tooltips, which the custom rules always skip.
  */
 const DEVTOOLS_SELECTORS = [
   '[data-testid="tanstack_devtools"]',
@@ -110,9 +111,12 @@ const ROOT_CONTAINER_IDS = new Set([
 ])
 
 /**
- * Check if an element is a root container (framework app mount point).
- * These elements often have React internals attached for event delegation
- * but don't actually have user-defined click handlers.
+ * Checks whether an element is a root container (framework app mount point). These elements often
+ * have React internals attached for event delegation but don't actually have user-defined click
+ * handlers.
+ * @param element - The element to check.
+ * @returns `true` if the element has a common root ID, or is a `div`, `main` or `section` directly
+ * in the body whose React props have children but no `onClick`.
  */
 function isRootContainer(element: Element): boolean {
   // Check by ID
@@ -148,7 +152,9 @@ function isRootContainer(element: Element): boolean {
 }
 
 /**
- * Check if an element is inside devtools
+ * Checks whether an element is part of the devtools or a highlight tooltip.
+ * @param element - The element to check.
+ * @returns `true` if the element or one of its ancestors belongs to them.
  */
 function isInsideDevtools(element: Element): boolean {
   for (const selector of DEVTOOLS_SELECTORS) {
@@ -160,7 +166,10 @@ function isInsideDevtools(element: Element): boolean {
 }
 
 /**
- * Check if element is interactive by nature
+ * Checks whether the tag of an element makes it interactive, without looking at its role.
+ * @param element - The element to check.
+ * @returns `true` if the element is interactive, `false` if it is not or has the `disabled`
+ * attribute.
  */
 function isInteractiveElement(element: Element): boolean {
   const tagName = element.tagName.toLowerCase()
@@ -176,7 +185,9 @@ function isInteractiveElement(element: Element): boolean {
 }
 
 /**
- * Check if element has an interactive ARIA role
+ * Checks whether an element has an interactive ARIA role.
+ * @param element - The element to check.
+ * @returns `true` if its `role` is exactly one of the interactive roles.
  */
 function hasInteractiveRole(element: Element): boolean {
   const role = element.getAttribute('role')
@@ -184,7 +195,9 @@ function hasInteractiveRole(element: Element): boolean {
 }
 
 /**
- * Check if element is focusable (has tabindex)
+ * Checks whether an element can be reached with the Tab key because of its `tabindex`.
+ * @param element - The element to check.
+ * @returns `true` if the `tabindex` is zero or more, `false` if it is negative, invalid or missing.
  */
 function isFocusable(element: Element): boolean {
   const tabindex = element.getAttribute('tabindex')
@@ -196,7 +209,11 @@ function isFocusable(element: Element): boolean {
 }
 
 /**
- * Check if element has click event handlers (via attribute or property)
+ * Checks whether an element handles clicks, through the `onclick` attribute or property, or the
+ * React props for click, mouse down and mouse up. Listeners added with `addEventListener` cannot be
+ * detected.
+ * @param element - The element to check.
+ * @returns `true` if a handler is found.
  */
 function hasClickHandler(element: Element): boolean {
   // Check for onclick attribute
@@ -242,7 +259,10 @@ function hasClickHandler(element: Element): boolean {
 }
 
 /**
- * Check if element has keyboard event handlers
+ * Checks whether an element handles key events, through attributes, properties or React props.
+ * Listeners added with `addEventListener` cannot be detected.
+ * @param element - The element to check.
+ * @returns `true` if a handler is found.
  */
 function hasKeyboardHandler(element: Element): boolean {
   // Check for keyboard event attributes
@@ -283,12 +303,14 @@ function hasKeyboardHandler(element: Element): boolean {
 }
 
 /**
- * Class prefixes to exclude from selectors (devtools overlay classes)
+ * The prefixes of the classes that highlighting adds to elements. They are left out of selectors.
  */
 const EXCLUDED_CLASS_PREFIXES = ['tsd-a11y-']
 
 /**
- * Filter out devtools-injected classes from class list
+ * Removes the classes added by highlighting from a class list.
+ * @param classList - The classes of an element. The list is not changed.
+ * @returns The names of the remaining classes.
  */
 function filterClasses(classList: DOMTokenList): Array<string> {
   return Array.from(classList).filter(
@@ -297,7 +319,11 @@ function filterClasses(classList: DOMTokenList): Array<string> {
 }
 
 /**
- * Get a unique selector for an element
+ * Builds a CSS selector for an element from its ID, or from its path below the closest ancestor
+ * with an ID or below the body. It can match other elements too, and IDs and class names are not
+ * escaped.
+ * @param element - The element that the selector should match.
+ * @returns The path, or `#` and the ID if the element has one.
  */
 function getSelector(element: Element): string {
   // Try to build a unique selector
@@ -328,12 +354,15 @@ function getSelector(element: Element): string {
 }
 
 /**
- * Custom rule: Click handler on non-interactive element
- *
- * This rule detects elements that have click handlers but are not:
+ * Finds elements that have a click handler but are not:
  * - Interactive HTML elements (button, a, input, etc.)
  * - Elements with interactive ARIA roles
- * - Elements with tabindex for keyboard access
+ * - Elements with a keyboard handler
+ *
+ * With a `tabindex` of zero or more, the issue is `moderate` instead of `serious`.
+ * @param context - The document or element to search. The element itself is not checked.
+ * @param threshold - The severity used to set `meetsThreshold` on each issue.
+ * @returns The issues of the `click-handler-on-non-interactive` rule.
  */
 function checkClickHandlerOnNonInteractive(
   context: Document | Element = document,
@@ -423,10 +452,12 @@ function checkClickHandlerOnNonInteractive(
 }
 
 /**
- * Custom rule: Mouse-only event handlers
- *
- * Detects elements that have mouse event handlers (onmouseover, onmousedown, etc.)
- * without corresponding keyboard event handlers.
+ * Finds elements with mouse event attributes (`onmouseover`, `onmousedown`, etc.) that have no
+ * keyboard handler and no `tabindex` of zero or more. Handlers set as properties or by React are
+ * not found.
+ * @param context - The document or element to search. The element itself is not checked.
+ * @param threshold - The severity used to set `meetsThreshold` on each issue.
+ * @returns The issues of the `mouse-only-event-handlers` rule, all `serious`.
  */
 function checkMouseOnlyEvents(
   context: Document | Element = document,
@@ -491,10 +522,12 @@ function checkMouseOnlyEvents(
 }
 
 /**
- * Custom rule: Static element with interactive semantics
- *
- * Detects elements like <div> or <span> that have role="button" but lack
- * proper keyboard handling (tabindex and key events).
+ * Finds elements like `<div>` or `<span>` that have an interactive role but lack keyboard support:
+ * no `tabindex` of zero or more is `serious`, and a click handler without a keyboard handler on a
+ * button, link, menu item or option is `moderate`. An element can have both issues.
+ * @param context - The document or element to search. The element itself is not checked.
+ * @param threshold - The severity used to set `meetsThreshold` on each issue.
+ * @returns The issues of the `static-element-interaction` rule.
  */
 function checkStaticElementInteraction(
   context: Document | Element = document,
@@ -582,7 +615,11 @@ function checkStaticElementInteraction(
 }
 
 /**
- * Run all enabled custom rules
+ * Runs the custom rules that are not turned off.
+ * @param context - The document or element to search. The element itself is not checked.
+ * @param config - The rules to turn off. Those not set here run.
+ * @param threshold - The severity used to set `meetsThreshold` on each issue. No issue is left out.
+ * @returns The issues, grouped by rule. An element can appear under several rules.
  */
 export function runCustomRules(
   context: Document | Element = document,
@@ -613,7 +650,8 @@ export function runCustomRules(
 }
 
 /**
- * Get list of custom rule metadata (for UI display)
+ * Returns the custom rules in the form used for axe-core rules, for the rule list in the settings.
+ * @returns The ID, description and tags of each custom rule.
  */
 export function getCustomRules(): Array<{
   id: string

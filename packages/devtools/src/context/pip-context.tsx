@@ -26,6 +26,12 @@ type PiPContextType = {
 
 const PiPContext = createContext<Accessor<PiPContextType>>()
 
+/**
+ * Provides the picture-in-picture window, a popup the devtools can be moved into. The popup gets a
+ * copy of the page's styles, and is closed when the page unloads.
+ * @param props - The children, and a `disabled` flag that is only passed on through the context.
+ * @returns The children, wrapped in the context provider.
+ */
 export const PiPProvider = (props: PiPProviderProps) => {
   // Expose pipWindow that is currently active
   const [pipWindow, setPipWindow] = createSignal<Window | null>(null)
@@ -159,4 +165,9 @@ export const PiPProvider = (props: PiPProviderProps) => {
   return <PiPContext value={value}>{props.children}</PiPContext>
 }
 
+/**
+ * Reads the picture-in-picture context.
+ * @returns An accessor for the open window, which is `null` while the devtools are attached, and
+ * for the functions that open and close it.
+ */
 export const createPiPWindow = () => getContext(PiPContext)

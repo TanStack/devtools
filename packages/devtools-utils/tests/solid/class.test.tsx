@@ -5,7 +5,13 @@ import { constructCoreClass } from '../../src/solid/class'
 import type { __mountComponent } from '../../src/solid/class-mount-impl'
 
 const disposeMock = vi.fn<() => void>()
-const mountComponentMock = vi.fn<typeof __mountComponent>(() => disposeMock)
+const updateMock = vi.fn<ReturnType<typeof __mountComponent>['update']>(
+  () => true,
+)
+const mountComponentMock = vi.fn<typeof __mountComponent>(() => ({
+  dispose: disposeMock,
+  update: updateMock,
+}))
 
 vi.mock(import('../../src/solid/class-mount-impl'), () => ({
   __mountComponent: mountComponentMock,
@@ -126,6 +132,91 @@ describe('constructCoreClass', () => {
       instance.unmount()
       expect(disposeMock).toHaveBeenCalledWith()
     })
+
+    describe('update', () => {
+      it('should pass new props to the mounted panel', async () => {
+        const [DevtoolsCore] = constructCoreClass(importFn)
+        const instance = new DevtoolsCore()
+        await instance.mount(document.createElement('div'), {
+          theme: 'dark',
+          devtoolsOpen: true,
+        })
+        const next = { theme: 'light' as const, devtoolsOpen: false }
+        expect(instance.update(next)).toBe(true)
+        expect(updateMock).toHaveBeenCalledExactlyOnceWith(next)
+        expect(mountComponentMock).toHaveBeenCalledTimes(1)
+        expect(disposeMock).not.toHaveBeenCalled()
+      })
+
+      it('should mount with the latest props when updated during mounting', async () => {
+        const [DevtoolsCore] = constructCoreClass(importFn)
+        const instance = new DevtoolsCore()
+        const el = document.createElement('div')
+        const mounting = instance.mount(el, {
+          theme: 'dark',
+          devtoolsOpen: true,
+        })
+        const next = { theme: 'light' as const, devtoolsOpen: false }
+        expect(instance.update(next)).toBe(true)
+        await mounting
+        expect(mountComponentMock).toHaveBeenCalledExactlyOnceWith(
+          el,
+          next,
+          importFn,
+        )
+        expect(updateMock).not.toHaveBeenCalled()
+      })
+
+      it('should return false when it is not mounted', async () => {
+        const [DevtoolsCore] = constructCoreClass(importFn)
+        const instance = new DevtoolsCore()
+        const props = { theme: 'dark' as const, devtoolsOpen: true }
+        expect(instance.update(props)).toBe(false)
+
+        await instance.mount(document.createElement('div'), props)
+        instance.unmount()
+        expect(instance.update(props)).toBe(false)
+        expect(updateMock).not.toHaveBeenCalled()
+      })
+
+      it('should return false when mounting was aborted', async () => {
+        const [DevtoolsCore] = constructCoreClass(importFn)
+        const instance = new DevtoolsCore()
+        const props = { theme: 'dark' as const, devtoolsOpen: true }
+        const mounting = instance.mount(document.createElement('div'), props)
+        instance.unmount()
+        expect(instance.update(props)).toBe(false)
+        await mounting
+        expect(mountComponentMock).not.toHaveBeenCalled()
+      })
+
+      it('should return false after a failed mount so the panel can be mounted again', async () => {
+        const [DevtoolsCore] = constructCoreClass(importFn)
+        const instance = new DevtoolsCore()
+        const props = { theme: 'dark' as const, devtoolsOpen: true }
+        mountComponentMock.mockImplementationOnce(() => {
+          throw new Error('Failed to render panel')
+        })
+        const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+        try {
+          await instance.mount(document.createElement('div'), props)
+        } finally {
+          report.mockRestore()
+        }
+        expect(instance.update(props)).toBe(false)
+        expect(updateMock).not.toHaveBeenCalled()
+      })
+
+      it('should return false when the panel failed to load', async () => {
+        const [DevtoolsCore] = constructCoreClass(importFn)
+        const instance = new DevtoolsCore()
+        const props = { theme: 'dark' as const, devtoolsOpen: true }
+        await instance.mount(document.createElement('div'), props)
+        updateMock.mockReturnValueOnce(false)
+        expect(instance.update(props)).toBe(false)
+        expect(updateMock).toHaveBeenCalledExactlyOnceWith(props)
+      })
+    })
   })
 
   describe('NoOpDevtoolsCore', () => {
@@ -168,6 +259,15 @@ describe('constructCoreClass', () => {
         devtoolsOpen: true,
       })
       expect(() => noOpInstance.unmount()).not.toThrow()
+    })
+
+    it('should ignore updates', async () => {
+      const [, NoOpDevtoolsCore] = constructCoreClass(importFn)
+      const noOpInstance = new NoOpDevtoolsCore()
+      const props = { theme: 'dark' as const, devtoolsOpen: true }
+      await noOpInstance.mount(document.createElement('div'), props)
+      expect(noOpInstance.update(props)).toBe(true)
+      expect(updateMock).not.toHaveBeenCalled()
     })
   })
 })

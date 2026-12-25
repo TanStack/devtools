@@ -6,36 +6,43 @@ import type {
 } from './context/devtools-context'
 import type { LiveConfig } from './context/devtools-store'
 
+/**
+ * Options for {@link TanStackDevtoolsCore}.
+ */
 export interface TanStackDevtoolsInit {
   /**
-   * Configuration for the devtools shell. These configuration options are used to set the
-   * initial state of the devtools when it is started for the first time. Afterwards,
-   * the settings are persisted in local storage and changed through the settings panel.
+   * The initial settings of the devtools. The user can change most of them in the settings panel.
+   * They are saved in local storage once the user opens the devtools or changes something, and from
+   * then on the saved settings win over the ones given here.
    *
-   * The function-valued options, `customTrigger` and `openSourceUrl`, are never
-   * persisted, so they keep following the config after mount.
+   * The exceptions are `hideInAutomation`, which always comes from this config, and the
+   * function-valued `customTrigger` and `openSourceUrl`, which are never saved and keep following
+   * the config after mount.
    */
   config?: Partial<TanStackDevtoolsConfig>
   /**
-   * Array of plugins to be used in the devtools.
-   * Each plugin has a `render` function that gives you the dom node to mount into
-   *
-   * Example:
+   * The plugins to show in the devtools. Each one has a `render` function that receives the DOM
+   * element to mount into.
+   * @example
    * ```ts
-   *  const devtools = new TanStackDevtoolsCore({
-   *    plugins: [
-   *      {
-   *        id: "your-plugin-id",
-   *        name: "Your Plugin",
-   *        render: (el) => {
-   *          // Your render logic here
-   *        },
-   *      },
-   *    ],
-   *  })
+   * const devtools = new TanStackDevtoolsCore({
+   *   plugins: [
+   *     {
+   *       id: 'your-plugin-id',
+   *       name: 'Your Plugin',
+   *       render: (el) => {
+   *         el.textContent = 'Hello from your plugin'
+   *       },
+   *     },
+   *   ],
+   * })
    * ```
    */
   plugins?: Array<TanStackDevtoolsPlugin>
+  /**
+   * Options for the client event bus that is started on mount. They are read by the constructor
+   * only, so `setConfig` does not change them.
+   */
   eventBusConfig?: ClientEventBusConfig
 }
 
@@ -53,6 +60,27 @@ const pickLiveConfig = (
   return liveConfig
 }
 
+/**
+ * The `TanStackDevtoolsCore` mounts the devtools into a page and keeps their plugins and config up
+ * to date. It does not depend on a framework; the framework adapters are built on top of it.
+ * @example
+ * ```ts
+ * const devtools = new TanStackDevtoolsCore({
+ *   config: { position: 'bottom-left' },
+ *   plugins: [
+ *     {
+ *       id: 'your-plugin-id',
+ *       name: 'Your Plugin',
+ *       render: (el) => {
+ *         el.textContent = 'Hello from your plugin'
+ *       },
+ *     },
+ *   ],
+ * })
+ *
+ * devtools.mount(document.getElementById('devtools')!)
+ * ```
+ */
 export class TanStackDevtoolsCore {
   #config: TanStackDevtoolsConfig = {
     ...initialState.settings,
@@ -75,6 +103,18 @@ export class TanStackDevtoolsCore {
     }
   }
 
+  /**
+   * Starts the client event bus and renders the devtools. The code is loaded on demand, so they
+   * appear some time after this returns. Does nothing when there is no `document`, such as on the
+   * server.
+   * @param el - The host element of the devtools. The trigger and the panel themselves are added to
+   * `document.body`.
+   * @throws {Error} If the devtools are already mounted or mounting.
+   * @example
+   * ```ts
+   * devtools.mount(document.getElementById('devtools')!)
+   * ```
+   */
   mount<T extends HTMLElement>(el: T) {
     if (typeof document === 'undefined') return
 
@@ -116,6 +156,15 @@ export class TanStackDevtoolsCore {
       })
   }
 
+  /**
+   * Removes the devtools from the page and stops the client event bus. If they are still loading,
+   * the mount is canceled. The devtools can be mounted again afterwards.
+   * @throws {Error} If the devtools are not mounted.
+   * @example
+   * ```ts
+   * devtools.unmount()
+   * ```
+   */
   unmount() {
     if (this.#state === 'unmounted') {
       throw new Error('Devtools is not mounted')
@@ -139,12 +188,25 @@ export class TanStackDevtoolsCore {
   }
 
   /**
-   * Update the init options. `plugins` also updates a mounted shell. Of
-   * `config`, only the function-valued `customTrigger` and `openSourceUrl`
-   * update a mounted shell: a key passed as `undefined` clears it, a key left
-   * out keeps its value. The other `config` settings are persisted in local
-   * storage, so they only take effect if the devtools have not mounted yet.
-   * `eventBusConfig` is read from the constructor only.
+   * Updates the options given to the constructor.
+   *
+   * - `plugins` replaces the whole list, also while the devtools are mounted. The panes of plugins
+   *   that are no longer in it are closed.
+   * - `config` is merged into the current config. While the devtools are mounted, only the
+   *   function-valued `customTrigger` and `openSourceUrl` change them: a key passed as `undefined`
+   *   clears it, a key left out keeps its value. The other settings are only read on mount, so they
+   *   take effect the next time the devtools are mounted, and only if there is no saved value. The
+   *   saved value of `hideInAutomation` is always ignored.
+   * - `eventBusConfig` is ignored, since it is read by the constructor only.
+   * @param init - The options to update.
+   * @example
+   * ```ts
+   * devtools.setConfig({
+   *   config: {
+   *     openSourceUrl: (source) => `/api/open-editor?at=${encodeURIComponent(source)}`,
+   *   },
+   * })
+   * ```
    */
   setConfig({ config, plugins }: Partial<TanStackDevtoolsInit>) {
     this.#config = {

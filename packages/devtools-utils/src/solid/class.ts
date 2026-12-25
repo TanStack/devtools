@@ -2,13 +2,23 @@ import type { JSX } from '@solidjs/web'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 
 /**
- * Constructs the core class for the Devtools.
- * This utility is used to construct a lazy loaded Solid component for the Devtools.
- * It returns a tuple containing the main DevtoolsCore class and a NoOpDevtoolsCore class.
- * The NoOpDevtoolsCore class is a no-op implementation that can be used for production if you want to explicitly exclude
- * the Devtools from your application.
- * @param importFn A function that returns a dynamic import of the Solid component
- * @returns Tuple containing the DevtoolsCore class and a NoOpDevtoolsCore class
+ * Constructs a devtools core class from a Solid component, which is only loaded when the core
+ * mounts. The second class it returns has the same methods, which do nothing. Use it in production
+ * to exclude the devtools from your application.
+ *
+ * `mount` logs a loading error to the console instead of rejecting with it. It rejects if the core
+ * is already mounted.
+ * @param importFn - A function that returns a dynamic import of the Solid component.
+ * @returns The core class, and the no-op core class.
+ * @see {@link createSolidPanel} to mount the core class in a Solid component.
+ * @example
+ * ```ts
+ * import { constructCoreClass } from '@tanstack/devtools-utils/solid'
+ *
+ * const [MyDevtoolsCore, NoOpMyDevtoolsCore] = constructCoreClass(
+ *   () => import('./MyDevtools'),
+ * )
+ * ```
  */
 export function constructCoreClass(
   importFn: () => Promise<{
@@ -20,7 +30,9 @@ export function constructCoreClass(
     #isMounting = false
     #mountFailed = false
     #abortMount = false
+    #props?: TanStackDevtoolsPluginProps
     #dispose?: () => void
+    #update?: (props: TanStackDevtoolsPluginProps) => boolean
 
     constructor() {}
 
@@ -34,6 +46,7 @@ export function constructCoreClass(
       this.#isMounting = true
       this.#mountFailed = false
       this.#abortMount = false
+      this.#props = props
 
       try {
         const { __mountComponent } = await import('./class-mount-impl')
@@ -43,7 +56,10 @@ export function constructCoreClass(
           return
         }
 
-        this.#dispose = __mountComponent(el, props, importFn)
+        // `update` may have replaced the props while the module loaded.
+        const mounted = __mountComponent(el, this.#props ?? props, importFn)
+        this.#dispose = mounted.dispose
+        this.#update = mounted.update
         this.#isMounted = true
         this.#isMounting = false
       } catch (err) {
@@ -72,6 +88,23 @@ export function constructCoreClass(
       this.#dispose?.()
       this.#isMounted = false
     }
+
+    /**
+     * Passes new props to the mounted panel, which keeps its state. While the
+     * panel is still mounting, it mounts with these props instead.
+     * @param props - The new props, which replace all the previous ones.
+     * @returns `false` when the props were not applied: the core is not
+     * mounted, or its last mount or the panel failed to load. Mount it again
+     * to show them.
+     */
+    update(props: TanStackDevtoolsPluginProps): boolean {
+      if (this.#isMounting) {
+        this.#props = props
+        return true
+      }
+      if (!this.#isMounted) return false
+      return this.#update?.(props) ?? true
+    }
   }
 
   class NoOpDevtoolsCore extends DevtoolsCore {
@@ -83,9 +116,16 @@ export function constructCoreClass(
       _props: TanStackDevtoolsPluginProps,
     ) {}
     unmount() {}
+    update(_props: TanStackDevtoolsPluginProps): boolean {
+      return true
+    }
   }
 
   return [DevtoolsCore, NoOpDevtoolsCore] as const
 }
 
+/**
+ * The type of the core class returned by {@link constructCoreClass}, as `createSolidPanel` takes
+ * it.
+ */
 export type ClassType = ReturnType<typeof constructCoreClass>[0]

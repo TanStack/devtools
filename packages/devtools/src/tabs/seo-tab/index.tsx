@@ -10,6 +10,11 @@ import { SocialPreviewsSection } from './social-previews'
 
 type SeoSubView = 'social-previews' | 'serp-preview'
 
+/**
+ * Previews how the current page looks when shared or found in a search, starting with social
+ * networks.
+ * @returns The SEO page, with a switch between the social and the search result previews.
+ */
 export const SeoTab = () => {
   const [activeView, setActiveView] =
     createSignal<SeoSubView>('social-previews')

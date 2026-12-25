@@ -5,6 +5,12 @@ import { createEffect, createMemo, createSignal, createStore } from 'solid-js'
 import { createDevtoolsSettings } from '../context/use-devtools-context'
 import { isHotkeyCombinationPressed } from '../utils/hotkey'
 
+/**
+ * Highlights the hovered element while the inspect hotkey is held, and opens its source or copies
+ * its path on click. Only elements with a `data-tsd-source` attribute can be inspected. The click
+ * does not reach the page.
+ * @returns The highlight box and the label with the source path.
+ */
 export const SourceInspector = () => {
   const { settings } = createDevtoolsSettings()
   const highlightStateInit = () => ({

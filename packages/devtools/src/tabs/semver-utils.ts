@@ -1,6 +1,6 @@
 /**
- * Simple semver utilities for version comparison
- * Handles basic semver format: major.minor.patch
+ * Simple semver utilities for version comparison.
+ * Handles the basic semver format `major.minor.patch`.
  */
 
 interface ParsedVersion {
@@ -11,7 +11,11 @@ interface ParsedVersion {
 }
 
 /**
- * Parse a semver string into components
+ * Parses a version into numbers. One leading `v`, `^` or `~` is dropped, and so are prerelease and
+ * build suffixes. A missing patch counts as `0`.
+ * @param version - The version or simple range, for example `^5.1.0`.
+ * @returns The parsed version, or `null` if it is empty, has no minor part, or has a part that does
+ * not start with a number, as in `>=5.0.0` or `5.x`.
  */
 export function parseVersion(version: string): ParsedVersion | null {
   if (!version) return null
@@ -45,8 +49,11 @@ export function parseVersion(version: string): ParsedVersion | null {
 }
 
 /**
- * Compare two versions
- * Returns: -1 if v1 < v2, 0 if equal, 1 if v1 > v2
+ * Compares two versions by major, then minor, then patch.
+ * @param v1 - The version to compare.
+ * @param v2 - The version to compare it with.
+ * @returns A negative number if `v1` is lower, `0` if they are equal, or a positive number if `v1`
+ * is higher.
  */
 export function compareVersions(v1: ParsedVersion, v2: ParsedVersion): number {
   if (v1.major !== v2.major) return v1.major - v2.major
@@ -55,7 +62,10 @@ export function compareVersions(v1: ParsedVersion, v2: ParsedVersion): number {
 }
 
 /**
- * Check if a version satisfies a minimum requirement
+ * Checks whether a version is at least the minimum.
+ * @param currentVersion - The version to check, usually as written in `package.json`.
+ * @param minVersion - The lowest version that is accepted.
+ * @returns `true` if the version is high enough, or if either version cannot be parsed.
  */
 export function satisfiesMinVersion(
   currentVersion: string,
@@ -70,7 +80,10 @@ export function satisfiesMinVersion(
 }
 
 /**
- * Check if a version is below a maximum requirement
+ * Checks whether a version is at most the maximum.
+ * @param currentVersion - The version to check, usually as written in `package.json`.
+ * @param maxVersion - The highest version that is accepted.
+ * @returns `true` if the version is low enough, or if either version cannot be parsed.
  */
 export function satisfiesMaxVersion(
   currentVersion: string,
@@ -85,7 +98,12 @@ export function satisfiesMaxVersion(
 }
 
 /**
- * Check if a version satisfies both min and max requirements
+ * Checks a version against an optional minimum and maximum, both inclusive.
+ * @param currentVersion - The version to check, usually as written in `package.json`.
+ * @param minVersion - The lowest version that is accepted. Leave it out for no lower limit.
+ * @param maxVersion - The highest version that is accepted. Leave it out for no upper limit.
+ * @returns Whether the version is accepted and, if not, a `reason` to show to the user. Versions
+ * that cannot be parsed are accepted.
  */
 export function satisfiesVersionRange(
   currentVersion: string,

@@ -508,14 +508,6 @@ describe('workbench', { timeout: 30_000 }, () => {
     mountWorkbench([plugin('one')])
     const toggle = () =>
       document.querySelector('[data-testid="workbench-collapse-toggle"]')
-    const click = (label: string) =>
-      [...document.querySelectorAll<HTMLButtonElement>('button')]
-        .find(
-          (button) =>
-            button.textContent.trim() === label ||
-            button.getAttribute('aria-label') === label,
-        )!
-        .click()
 
     expect(toggle()).not.toBeNull()
     click('Marketplace')
@@ -790,7 +782,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     )!
 
     // The palm emblem is inline SVG so it stays sharp and inherits the mark
-    // colour from the theme instead of being a filtered raster.
+    // color from the theme instead of being a filtered raster.
     expect(logo.querySelector('svg')).not.toBeNull()
     expect(logo.querySelector('img')).toBeNull()
     expect(settings).toHaveAttribute('title', 'Settings')
@@ -922,7 +914,7 @@ describe('workbench', { timeout: 30_000 }, () => {
     }
     // The active destination is a pressed chip sitting on the brand band — a
     // translucent overlay, so it reads as raised rather than painting the
-    // strip's own colour.
+    // strip's own color.
     expect(getComputedStyle(plugins).backgroundColor).not.toBe(
       'rgba(0, 0, 0, 0)',
     )
@@ -1584,17 +1576,6 @@ describe('workbench', { timeout: 30_000 }, () => {
     ).toBe(true)
   })
 
-  it('surfaces a plugin title callback failure during mount', () => {
-    const bad = plugin('bad')
-    bad.name = () => {
-      throw new Error('name boom')
-    }
-    // Two plugins, so neither auto-opens and both stay in the strip — that is
-    // where a title callback runs. A lone plugin opens on mount and never gets a
-    // strip entry.
-    expect(() => mountWorkbench([bad, plugin('other')])).toThrow('name boom')
-  })
-
   it('moves among Marketplace and core destinations without plugin destruction', () => {
     mountWorkbench([plugin('one')])
     const activeBefore = flattenTabs(
@@ -1649,6 +1630,140 @@ describe('workbench', { timeout: 30_000 }, () => {
     ).toStrictEqual(['one'])
     expect(events).toContain('render:one:dark:false')
     expect(events).not.toContain('destroy:one')
+  })
+
+  it('renders a plugin again with visible false when another tab of its group is shown', () => {
+    localStorage.setItem(
+      TANSTACK_DEVTOOLS_STATE,
+      JSON.stringify({
+        activeTab: 'plugins',
+        activePlugins: ['one', 'two'],
+        layout: { kind: 'group', id: 'g0', tabs: ['one', 'two'], active: 0 },
+        height: 400,
+        persistOpen: true,
+      }),
+    )
+    const renders: Array<string> = []
+    const tracked = (id: string): TanStackDevtoolsPlugin => ({
+      ...plugin(id),
+      render: (mount, props) => {
+        renders.push(`${id}:${props.visible}:${props.devtoolsOpen}`)
+        mount.textContent = id
+      },
+    })
+    mountWorkbench([tracked('one'), tracked('two')])
+    expect(renders).toStrictEqual(['one:true:true', 'two:false:true'])
+
+    renders.length = 0
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="plugin-tab-two"]')!
+      .click()
+    expect(renders).toStrictEqual(['one:false:true', 'two:true:true'])
+
+    // Closing devtools leaves the shown tab as it is.
+    renders.length = 0
+    click('Close TanStack Devtools')
+    expect(renders).toStrictEqual(['one:false:false', 'two:true:false'])
+  })
+
+  it('renders plugins again with visible false while another destination is shown', () => {
+    localStorage.setItem(
+      TANSTACK_DEVTOOLS_STATE,
+      JSON.stringify({
+        activeTab: 'plugins',
+        activePlugins: ['one', 'two'],
+        layout: { kind: 'group', id: 'g0', tabs: ['one', 'two'], active: 0 },
+        height: 400,
+        persistOpen: true,
+      }),
+    )
+    const renders: Array<string> = []
+    const tracked = (id: string): TanStackDevtoolsPlugin => ({
+      ...plugin(id),
+      render: (mount, props) => {
+        renders.push(`${id}:${props.visible}:${props.devtoolsOpen}`)
+        mount.textContent = id
+      },
+    })
+    mountWorkbench([tracked('one'), tracked('two')])
+
+    // The workspace stays mounted behind another destination, so its plugins
+    // are told they are out of sight rather than destroyed.
+    for (const destination of ['SEO', 'Settings', 'Marketplace']) {
+      renders.length = 0
+      click(destination)
+      expect(renders).toStrictEqual(['one:false:true', 'two:false:true'])
+
+      renders.length = 0
+      click('Plugins')
+      expect(renders).toStrictEqual(['one:true:true', 'two:false:true'])
+    }
+  })
+
+  it('does not render plugins again when moving between other destinations', () => {
+    const renders: Array<string> = []
+    const tracked = (id: string): TanStackDevtoolsPlugin => ({
+      ...plugin(id),
+      render: (mount, props) => {
+        renders.push(`${id}:${props.visible}`)
+        mount.textContent = id
+      },
+    })
+    mountWorkbench([tracked('one'), tracked('two')])
+    click('Plugin one')
+    click('Settings')
+    expect(renders.at(-1)).toBe('one:false')
+
+    // The workspace stays hidden, so `visible` does not change.
+    renders.length = 0
+    click('SEO')
+    click('Marketplace')
+    click('Settings')
+    expect(renders).toStrictEqual([])
+  })
+
+  it('renders every pane of a split with visible false while another destination is shown', () => {
+    const renders: Array<string> = []
+    const tracked = (id: string): TanStackDevtoolsPlugin => ({
+      ...plugin(id),
+      render: (mount, props) => {
+        renders.push(`${id}:${props.visible}`)
+        mount.textContent = id
+      },
+    })
+    mountWorkbench([tracked('one'), tracked('two')])
+    click('Plugin one')
+    click('Plugin two')
+    expect(
+      JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout.kind,
+    ).toBe('split')
+
+    renders.length = 0
+    click('Settings')
+    expect(renders).toStrictEqual(['one:false', 'two:false'])
+
+    renders.length = 0
+    click('Plugins')
+    expect(renders).toStrictEqual(['one:true', 'two:true'])
+  })
+
+  it('does not render plugins again when a split is resized', () => {
+    mountWorkbench([plugin('one'), plugin('two')])
+    click('Plugin one')
+    click('Plugin two')
+    const stored = () =>
+      JSON.parse(localStorage.getItem(TANSTACK_DEVTOOLS_STATE)!).layout
+    expect(stored().kind).toBe('split')
+    const sizesBefore = stored().sizes
+
+    events.length = 0
+    document
+      .querySelector<HTMLElement>('[data-testid="plugin-splitter"]')!
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      )
+    expect(stored().sizes).not.toStrictEqual(sizesBefore)
+    expect(events).toStrictEqual([])
   })
 
   it('gives three active plugins equal shares and a draggable gutter between each', () => {
@@ -1752,12 +1867,79 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(wrapper.className).not.toBe('')
   })
 
-  it('surfaces an auto-active plugin render failure during mount', () => {
+  it('isolates a throwing plugin render so other panes keep rendering and it is retried', () => {
+    const error = new Error('render boom')
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let attempts = 0
+    let badMount: HTMLElement | undefined
+    const bad = plugin('bad')
+    bad.render = (mount) => {
+      attempts++
+      if (attempts === 1) throw error
+      badMount = mount
+      mount.textContent = 'bad'
+    }
+    mountWorkbench([bad, plugin('one'), plugin('two')])
+    click('Plugin bad')
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('bad'), error)
+
+    click('Plugin one')
+    expect(events).toContain('render:one:light:true')
+    // The failed plugin is rendered again on the next pass.
+    expect(attempts).toBe(2)
+    expect(badMount).toHaveTextContent('bad')
+
+    closePane('one')
+    expect(events).toContain('destroy:one')
+    click('Plugin two')
+    expect(events).toContain('render:two:light:true')
+  })
+
+  it('isolates a throwing plugin render from later plugins in the same pass', () => {
+    const error = new Error('render boom')
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {})
     const bad = plugin('bad')
     bad.render = () => {
-      throw new Error('render boom')
+      throw error
     }
-    expect(() => mountWorkbench([bad])).toThrow('render boom')
+    // Both open on mount, so both render in the same pass with 'bad' first.
+    expect(() =>
+      mountWorkbench(
+        [bad, plugin('one')].map((entry) => ({ ...entry, defaultOpen: true })),
+      ),
+    ).not.toThrow()
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('bad'), error)
+    expect(events).toContain('render:one:light:true')
+  })
+
+  it('isolates a throwing plugin title callback and retries it on the next pass', () => {
+    const error = new Error('name boom')
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let attempts = 0
+    const bad = plugin('bad')
+    bad.name = (heading) => {
+      attempts++
+      if (attempts === 1) throw error
+      // Appends rather than replaces, so a fallback left in the heading would
+      // still show.
+      heading.append('Plugin bad')
+    }
+    // Two plugins, so neither auto-opens and both stay in the strip, which is
+    // where a title callback runs.
+    expect(() => mountWorkbench([bad, plugin('other')])).not.toThrow()
+    expect(report).toHaveBeenCalledWith(expect.stringContaining('bad'), error)
+    // The heading is the entry's only label, so the plugin id stands in.
+    expect(
+      document.querySelector('#plugin-title-container-bad'),
+    ).toHaveTextContent(/^bad$/)
+    expect(
+      document.querySelector('#plugin-title-container-other'),
+    ).toHaveTextContent('Plugin other')
+    click('Close TanStack Devtools')
+    expect(attempts).toBe(2)
+    expect(
+      document.querySelector('#plugin-title-container-bad'),
+    ).toHaveTextContent(/^Plugin bad$/)
   })
 
   it('preserves the resize handle tab stop when the panel opens', () => {
