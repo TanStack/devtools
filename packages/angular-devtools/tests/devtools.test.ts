@@ -1124,6 +1124,38 @@ describe('TanStackDevtools', () => {
     expect(target.isConnected).toBe(true)
   })
 
+  it('should let the host element of a functional component fill a container in another document', async () => {
+    const hostElements: Array<HTMLElement> = []
+
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => (_inputs, hostElement) => {
+          hostElements.push(hostElement)
+          return () => {}
+        },
+      },
+    ])
+
+    // The detached devtools render into a popup document, which only has the
+    // styles copied into it when it opened.
+    const frame = document.createElement('iframe')
+    document.body.appendChild(frame)
+    const popupDocument = frame.contentDocument!
+    const target = popupDocument.createElement('div')
+    target.id = `${PLUGIN_CONTAINER_ID}-probe`
+    popupDocument.body.appendChild(target)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(hostElements[0]!.parentElement).toBe(target)
+    const hostStyle = frame.contentWindow!.getComputedStyle(hostElements[0]!)
+    expect(hostStyle.display).toBe('block')
+    expect(hostStyle.height).toBe('100%')
+  })
+
   it('should pass removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', async () => {
     await renderDevtools([])
 

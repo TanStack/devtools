@@ -44,11 +44,13 @@ interface RenderedEntry {
 }
 
 // The host element a functional component mounts into. It fills the pane, so
-// the UI mounted into it can size itself against it.
+// the UI mounted into it can size itself against it. The style is inline, not
+// in `styles`: the detached devtools render into a popup document, which only
+// has the stylesheets that existed when it opened.
 @Component({
   standalone: true,
   template: '<ng-content></ng-content>',
-  styles: ':host { display: block; height: 100%; }',
+  host: { style: 'display: block; height: 100%' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class TanStackPluginView {}
