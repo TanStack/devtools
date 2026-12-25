@@ -248,6 +248,10 @@ describe('transform hook filters', () => {
         '/app/node_modules/@tanstack/devtools-event-client/dist/esm/index.js',
         'const protocol = __TANSTACK_DEVTOOLS_PROTOCOL__',
       ],
+      [
+        '/repo/packages/event-bus/dist/esm/client/client.js',
+        'const port = __TANSTACK_DEVTOOLS_PORT__',
+      ],
     ])('runs on %s', (id, code) => {
       expect(handler(code, id)).toBeDefined()
       expect(passes(id, code)).toBe(true)
@@ -300,6 +304,35 @@ describe('transform hook filters', () => {
       expect(handler.call(ssr, code, id)).toBeUndefined()
       expect(passes(id, code)).toBe(false)
     })
+  })
+})
+
+describe('connection-injection with a custom cacheDir', () => {
+  const { passes, handler } = (() => {
+    const customPlugins = devtools({ logging: false })
+    const { configResolved } = customPlugins.find(
+      (p) => p.name === '@tanstack/devtools:connection-injection',
+    )!
+    ;(configResolved as (config: { cacheDir: string }) => void)({
+      cacheDir: '/repo/node_modules/.vite/apps/web',
+    })
+    return transformHook(
+      customPlugins,
+      '@tanstack/devtools:connection-injection',
+    )
+  })()
+  const code = 'const port = __TANSTACK_DEVTOOLS_PORT__'
+
+  it.each([
+    '/repo/node_modules/.vite/apps/web/deps/chunk-123.js?v=abc',
+    '/repo/node_modules/.vite/apps/web/deps_ssr/chunk-123.js?v=abc',
+  ])('runs on %s', (id) => {
+    expect(passes(id, code)).toBe(true)
+    expect(handler(code, id)).toBe('const port = 4206')
+  })
+
+  it('leaves a deps directory outside the cacheDir alone', () => {
+    expect(handler(code, '/repo/apps/web/src/deps/port.js')).toBeUndefined()
   })
 })
 
