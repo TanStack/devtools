@@ -29,12 +29,13 @@ export function Shell() {
   const [displaySettings, setDisplaySettings] = createSignal<boolean>(false)
 
   const handleExport = (format: 'json' | 'csv') => {
-    if (allyResult.audit) return
+    const audit = allyResult.audit
+    if (!audit) return
     // Keep export logic in runtime via event -> overlay? export is still a direct helper.
     // We keep this import local to avoid pulling export code into the runtime module.
 
     void import('../utils/export-audit.utils').then((m) =>
-      m.exportAuditResults(allyResult.audit!, { format }),
+      m.exportAuditResults(audit, { format }),
     )
   }
 
