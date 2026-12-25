@@ -1,5 +1,9 @@
-import { getDevServerOrigin } from '@tanstack/devtools-bundler-core'
-import { describe, expect, it, vi } from 'vitest'
+import {
+  getDevServerOrigin,
+  getDevtoolsConnection,
+} from '@tanstack/devtools-bundler-core'
+import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtoolsRspackPlugin } from '../src/plugin'
 
 function mockCompiler(mode: 'development' | 'production') {
@@ -9,8 +13,13 @@ function mockCompiler(mode: 'development' | 'production') {
       module: { rules: [] as Array<any> },
       devServer: {} as any,
       target: 'web',
+      experiments: {} as any,
     },
     hooks: {
+      beforeCompile: {
+        tap: vi.fn<(name: string, fn: () => void) => void>(),
+        tapPromise: vi.fn<(name: string, fn: () => Promise<unknown>) => void>(),
+      },
       watchRun: {
         tapPromise: vi.fn<(name: string, fn: () => Promise<void>) => void>(),
       },
@@ -89,5 +98,124 @@ describe('TanStackDevtoolsRspackPlugin', () => {
     c.options.devServer.port = 3100
     new TanStackDevtoolsRspackPlugin().apply(c as any)
     expect(getDevServerOrigin()?.port).toBe(3100)
+  })
+
+  describe('persistent cache version', () => {
+    function compile(
+      cache: any,
+      configPort: number,
+      server?: { options: { port: number }; isTlsServer?: boolean },
+    ) {
+      const c = mockCompiler('development')
+      c.options.experiments.cache = cache
+      c.options.devServer.port = configPort
+      new TanStackDevtoolsRspackPlugin({
+        eventBusConfig: { enabled: false },
+      }).apply(c as any)
+      if (server) c.options.devServer.setupMiddlewares([], server)
+      const beforeCompile = c.hooks.beforeCompile.tap.mock.calls[0]![1]
+      beforeCompile()
+      beforeCompile() // a rebuild must not change the version again
+      return c.options.experiments.cache
+    }
+    const persistent = () => ({ type: 'persistent', version: 'user' })
+
+    it('contains the port the dev server listens on', () => {
+      expect(
+        compile(persistent(), 3100, { options: { port: 3101 } }).version,
+      ).toBe('user|@tanstack/devtools-rspack:http:3101')
+    })
+
+    it('changes with the protocol of the dev server', () => {
+      const version = (isTlsServer: boolean) =>
+        compile(persistent(), 3100, { options: { port: 3100 }, isTlsServer })
+          .version
+      expect(version(true)).toBe('user|@tanstack/devtools-rspack:https:3100')
+      expect(version(true)).not.toBe(version(false))
+    })
+
+    it('contains the configured port without a dev server', () => {
+      expect(compile(persistent(), 3100).version).toBe(
+        'user|@tanstack/devtools-rspack:http:3100',
+      )
+    })
+
+    it.each([true, false, undefined, { type: 'memory' }])(
+      'leaves %o alone',
+      (cache) => {
+        const before = structuredClone(cache)
+        expect(compile(cache, 3100)).toStrictEqual(before)
+      },
+    )
+  })
+
+  it.each([
+    [true, 'https'],
+    [false, 'http'],
+  ])(
+    'records the protocol of the dev server when isTlsServer is %s',
+    (isTlsServer, protocol) => {
+      const c = mockCompiler('development')
+      new TanStackDevtoolsRspackPlugin({
+        eventBusConfig: { enabled: false },
+      }).apply(c as any)
+      c.options.devServer.setupMiddlewares([], {
+        options: { port: 3101 },
+        isTlsServer,
+      })
+      expect(getDevServerOrigin()).toStrictEqual({
+        port: 3101,
+        host: 'localhost',
+        protocol,
+      })
+    },
+  )
+})
+
+describe('waiting for the event bus before compiling', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  function startDevServer(start: () => Promise<number>) {
+    vi.spyOn(ServerEventBus.prototype, 'start').mockImplementation(start)
+    const c = mockCompiler('development')
+    new TanStackDevtoolsRspackPlugin({ eventBusConfig: { port: 4777 } }).apply(
+      c as any,
+    )
+    c.options.devServer.setupMiddlewares([], {})
+    const compiled = vi.fn<() => void>()
+    void c.hooks.beforeCompile.tapPromise.mock.calls[0]![1]().then(compiled)
+    return compiled
+  }
+
+  it('compiles once the connection holds the bound port', async () => {
+    const compiled = startDevServer(
+      () => new Promise((resolve) => setTimeout(() => resolve(60237), 100)),
+    )
+
+    await vi.advanceTimersByTimeAsync(99)
+    expect(compiled).not.toHaveBeenCalled()
+    expect(getDevtoolsConnection().port).toBe(4777)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(compiled).toHaveBeenCalledTimes(1)
+    expect(getDevtoolsConnection().port).toBe(60237)
+  })
+
+  it('compiles with the configured port if the bus never starts', async () => {
+    const compiled = startDevServer(() => new Promise(() => {}))
+
+    await vi.advanceTimersByTimeAsync(999)
+    expect(compiled).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(compiled).toHaveBeenCalledTimes(1)
+    expect(getDevtoolsConnection().port).toBe(4777)
   })
 })

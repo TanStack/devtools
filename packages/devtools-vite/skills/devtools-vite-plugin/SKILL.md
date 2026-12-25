@@ -7,13 +7,14 @@ description: >
   HTTPS), production stripping (removeDevtoolsOnBuild), editor integration
   (launch-editor, custom editor.open). Must be FIRST plugin in Vite config.
   Vite ^6 || ^7 only.
-type: core
-library: tanstack-devtools
-library_version: '0.10.12'
 sources:
   - 'TanStack/devtools:docs/vite-plugin.md'
   - 'TanStack/devtools:docs/source-inspector.md'
   - 'TanStack/devtools:packages/devtools-vite/src/plugin.ts'
+metadata:
+  type: core
+  library: tanstack-devtools
+  library_version: '0.10.12'
 ---
 
 Configure @tanstack/devtools-vite -- the Vite plugin that enhances TanStack Devtools with source inspection, console piping, enhanced logging, a server event bus, production stripping, editor integration, and a plugin marketplace. The plugin returns an array of sub-plugins, all using `enforce: 'pre'`, so it must be the FIRST plugin in the Vite config.
@@ -244,7 +245,9 @@ export default {
     devtools(), // too late -- react() already transformed JSX
   ],
 }
+```
 
+```ts
 // CORRECT
 export default {
   plugins: [devtools(), react()],
@@ -310,3 +313,7 @@ These are registered on the Vite dev server (not the event bus server):
 - `packages/devtools-vite/src/utils.ts` -- Middleware request handling and helpers
 - `packages/devtools-vite/src/matcher.ts` -- Picomatch/RegExp pattern matcher
 - `packages/event-bus/src/server/server.ts` -- ServerEventBus implementation (WebSocket + SSE + EADDRINUSE fallback)
+
+## References
+
+- [Full configuration options](references/vite-options.md)

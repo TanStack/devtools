@@ -10,6 +10,7 @@ export type ActionType =
   | 'install'
   | 'install-devtools'
   | 'add-to-devtools'
+  | 'add-manually'
   | 'requires-package'
   | 'wrong-framework'
   | 'already-installed'

@@ -1,5 +1,12 @@
 import '@angular/compiler'
-import { Component, Input, createComponent, input, signal } from '@angular/core'
+import {
+  Component,
+  Input,
+  createComponent,
+  effect,
+  input,
+  signal,
+} from '@angular/core'
 import { SIGNAL } from '@angular/core/primitives/signals'
 import { createApplication } from '@angular/platform-browser'
 import {
@@ -11,7 +18,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtools } from '../src'
 import type { ApplicationRef, ComponentRef } from '@angular/core'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
-import type { TanStackDevtoolsAngularPlugin } from '../src'
+import type {
+  TanStackDevtoolsAngularFunctionalComponent,
+  TanStackDevtoolsAngularPlugin,
+  TanStackDevtoolsAngularPluginRenderFn,
+} from '../src'
 
 // Components are compiled in JIT mode here, which can't see signal inputs, so
 // the probe declares decorator inputs.
@@ -61,6 +72,7 @@ class RequiredProbe {
 }
 
 const onThrowingProbeCreate = vi.fn<() => void>()
+const onThrowingProbeDestroy = vi.fn<() => void>()
 
 @Component({ template: '' })
 class ThrowingProbe {
@@ -71,7 +83,31 @@ class ThrowingProbe {
   ngOnInit() {
     throw new Error('ThrowingProbe failed')
   }
+
+  ngOnDestroy() {
+    onThrowingProbeDestroy()
+  }
 }
+
+// Mounts a node before it throws, so a host element left behind would show.
+const throwingFunctionalComponent: TanStackDevtoolsAngularFunctionalComponent =
+  (_inputs, hostElement) => {
+    hostElement.append('partial')
+    throw new Error('functional component failed')
+  }
+
+// What a lazy `render` can resolve to, each failing in its first render.
+const throwingLazyResults: Array<
+  [name: string, result: TanStackDevtoolsAngularPluginRenderFn, message: string]
+> = [
+  ['component class', ThrowingProbe, 'ThrowingProbe failed'],
+  ['`default` export', { default: ThrowingProbe }, 'ThrowingProbe failed'],
+  [
+    'functional component',
+    throwingFunctionalComponent,
+    'functional component failed',
+  ],
+]
 
 const onPaneDestroy = vi.fn<() => void>()
 
@@ -95,7 +131,7 @@ class TitleProbe extends Probe {
   }
 }
 
-// Plugins can set their own host element id, which is the container itself.
+// Plugins can set their own host element id.
 @Component({
   template: '<span data-testid="probe">{{ state }}</span>',
   host: { id: 'custom-pane-id' },
@@ -108,11 +144,39 @@ class CustomIdPaneProbe extends PaneProbe {}
 })
 class CustomIdTitleProbe extends TitleProbe {}
 
+// Host bindings that would overwrite the core's container if it were the host.
+@Component({
+  template: '<span data-testid="probe">{{ state }}</span>',
+  host: { class: 'host-probe', style: 'display: none', 'data-host-probe': '' },
+})
+class HostBindingPaneProbe extends PaneProbe {}
+
+@Component({
+  template: '<span data-testid="probe">{{ state }}</span>',
+  host: { class: 'host-probe', style: 'display: none', 'data-host-probe': '' },
+})
+class HostBindingTitleProbe extends TitleProbe {}
+
 function createTarget(id: string) {
   const el = document.createElement('div')
   el.setAttribute('id', id)
   document.body.appendChild(el)
   return el
+}
+
+// A container with the attributes the core gives it.
+function createCoreTarget(id: string) {
+  const el = createTarget(id)
+  el.className = 'core-container'
+  el.style.position = 'absolute'
+  return el
+}
+
+// Compares the container's own attributes, without its children.
+function expectCoreTarget(el: HTMLElement, id: string) {
+  expect((el.cloneNode(false) as HTMLElement).outerHTML).toBe(
+    `<div id="${id}" class="core-container" style="position: absolute;"></div>`,
+  )
 }
 
 function readProbe(el: HTMLElement) {
@@ -433,7 +497,7 @@ describe('TanStackDevtools', () => {
     expect(onPaneDestroy).toHaveBeenCalledTimes(1)
   })
 
-  it('should update and destroy the plugin component when it changes the id of its host element', async () => {
+  it('should keep the container id and update and destroy the plugin component when it sets the id of its host element', async () => {
     await renderDevtools([
       { id: 'probe', name: 'Probe', render: CustomIdPaneProbe },
     ])
@@ -442,7 +506,9 @@ describe('TanStackDevtools', () => {
 
     plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
 
-    expect(target.id).toBe('custom-pane-id')
+    // The host element is mounted inside the container, so its id is its own.
+    expect(target.id).toBe(`${PLUGIN_CONTAINER_ID}-probe`)
+    expect(target.firstElementChild!.id).toBe('custom-pane-id')
 
     plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
     await appRef.whenStable()
@@ -458,7 +524,7 @@ describe('TanStackDevtools', () => {
     expect(onPaneDestroy).toHaveBeenCalledTimes(1)
   })
 
-  it('should unmount a functional component when it changes the id of its host element', async () => {
+  it('should keep the container id and unmount a functional component when it sets the id of its host element', async () => {
     const mount = vi.fn<() => void>()
     const unmount = vi.fn<() => void>()
 
@@ -479,7 +545,9 @@ describe('TanStackDevtools', () => {
     plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
     await appRef.whenStable()
 
-    expect(target.id).toBe('custom-pane-id')
+    // The host element is mounted inside the container, so its id is its own.
+    expect(target.id).toBe(`${PLUGIN_CONTAINER_ID}-probe`)
+    expect(target.firstElementChild!.id).toBe('custom-pane-id')
 
     plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
     await appRef.whenStable()
@@ -492,7 +560,7 @@ describe('TanStackDevtools', () => {
     expect(unmount).toHaveBeenCalledTimes(1)
   })
 
-  it('should destroy the previous plugin component that changed the id of its host element when the plugin is rendered into a new container', async () => {
+  it('should destroy the previous plugin component that set the id of its host element when the plugin is rendered into a new container', async () => {
     await renderDevtools([
       { id: 'probe', name: 'Probe', render: CustomIdPaneProbe },
     ])
@@ -638,6 +706,65 @@ describe('TanStackDevtools', () => {
     expect(onThrowingProbeCreate).toHaveBeenCalledTimes(1)
   })
 
+  it('should leave no host element in its container when the first render of the plugin component threw and the `plugins` input sets its `render` to `null`', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: ThrowingProbe },
+    ])
+
+    const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    expect(() =>
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true }),
+    ).toThrow('ThrowingProbe failed')
+    expect(target.children).toHaveLength(0)
+
+    await setPlugins([{ id: 'probe', name: 'Probe', render: null }])
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(0)
+  })
+
+  it('should mount only the new plugin component in its container when the first render of the previous one threw and the `plugins` input changes its `render` component', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: ThrowingProbe },
+    ])
+
+    const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    expect(() =>
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true }),
+    ).toThrow('ThrowingProbe failed')
+
+    await setPlugins([{ id: 'probe', name: 'Probe', render: PaneProbe }])
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(1)
+    expect(
+      target.firstElementChild!.querySelector('[data-testid="probe"]'),
+    ).not.toBeNull()
+  })
+
+  it('should leave no host element in its heading when the first render of the title component threw', async () => {
+    await renderDevtools([{ id: 'probe', name: ThrowingProbe, render: Probe }])
+
+    const target = createCoreTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const nameOf = () =>
+      plugins[0]!.name as Exclude<TanStackDevtoolsPlugin['name'], string>
+    expect(() =>
+      nameOf()(target, { theme: 'dark', devtoolsOpen: true }),
+    ).toThrow('ThrowingProbe failed')
+    expect(target.children).toHaveLength(0)
+
+    await setPlugins([{ id: 'probe', name: TitleProbe, render: Probe }])
+    nameOf()(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expectCoreTarget(target, `${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(1)
+  })
+
   it('should call an async render function again when it rejected', async () => {
     let calls = 0
     // An arrow function, which has no prototype, so it isn't a component class.
@@ -694,6 +821,144 @@ describe('TanStackDevtools', () => {
       theme: 'light',
       devtoolsOpen: true,
     })
+  })
+
+  it.each(throwingLazyResults)(
+    'should mount the new plugin component when the first render of a lazy %s threw and the `plugins` input changes its `render` function',
+    async (_name, result, message) => {
+      await renderDevtools([
+        { id: 'probe', name: 'Probe', render: () => Promise.resolve(result) },
+      ])
+
+      const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+      await appRef.whenStable()
+
+      expect(target.childNodes).toHaveLength(0)
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalledWith(
+        `[@tanstack-devtools/angular] Failed to render the pane in "${PLUGIN_CONTAINER_ID}-probe"`,
+        expect.objectContaining({ message }),
+      )
+
+      await setPlugins([
+        {
+          id: 'probe',
+          name: 'Probe',
+          render: () => Promise.resolve(PaneProbe),
+        },
+      ])
+      plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+      await appRef.whenStable()
+
+      expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+      expect(target.children).toHaveLength(1)
+      expect(readProbe(target)).toStrictEqual({
+        theme: 'light',
+        devtoolsOpen: true,
+      })
+      expect(consoleError).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it.each(throwingLazyResults)(
+    'should try a lazy %s once per render and leave no host element while its first render keeps throwing',
+    async (_name, result) => {
+      const render = vi.fn<() => Promise<typeof result>>(() =>
+        Promise.resolve(result),
+      )
+      await renderDevtools([
+        // Wrapped in an arrow function: a mock has a prototype, so it would be
+        // taken for a component class.
+        { id: 'probe', name: 'Probe', render: () => render() },
+      ])
+
+      const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      for (const attempt of [1, 2, 3]) {
+        plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+        await appRef.whenStable()
+
+        expect(render).toHaveBeenCalledTimes(attempt)
+        expect(consoleError).toHaveBeenCalledTimes(attempt)
+        expect(target.childNodes).toHaveLength(0)
+      }
+    },
+  )
+
+  it('should destroy a lazy plugin component once when its first render threw', async () => {
+    onThrowingProbeDestroy.mockClear()
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => Promise.resolve(ThrowingProbe),
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+    plugins[0]!.destroy!('probe')
+
+    expect(onThrowingProbeDestroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('should destroy the host element of a functional component once when it threw', async () => {
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => throwingFunctionalComponent,
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const detachView = vi.spyOn(appRef, 'detachView')
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(target.childNodes).toHaveLength(0)
+    expect(detachView).toHaveBeenCalledTimes(1)
+
+    plugins[0]!.destroy!('probe')
+
+    expect(detachView).toHaveBeenCalledTimes(1)
+  })
+
+  it('should destroy the effects that a functional component created before it threw', async () => {
+    const source = signal(0)
+    const onEffect = vi.fn<(value: number) => void>()
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => () => {
+          effect(() => onEffect(source()))
+          throw new Error('functional component failed')
+        },
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const theme of ['dark', 'light'] as const) {
+      plugins[0]!.render(target, { theme, devtoolsOpen: true })
+      await appRef.whenStable()
+    }
+    onEffect.mockClear()
+
+    source.set(1)
+    await appRef.whenStable()
+
+    expect(onEffect).not.toHaveBeenCalled()
   })
 
   it('should spread the core plugin props into the title component', async () => {
@@ -872,7 +1137,7 @@ describe('TanStackDevtools', () => {
     })
   })
 
-  it('should update and destroy the title component when it changes the id of its host element', async () => {
+  it('should keep the heading id and update and destroy the title component when it sets the id of its host element', async () => {
     await renderDevtools([
       { id: 'probe', name: CustomIdTitleProbe, render: Probe },
     ])
@@ -885,7 +1150,9 @@ describe('TanStackDevtools', () => {
 
     name(target, { theme: 'dark', devtoolsOpen: false })
 
-    expect(target.id).toBe('custom-title-id')
+    // The host element is mounted inside the heading, so its id is its own.
+    expect(target.id).toBe(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    expect(target.firstElementChild!.id).toBe('custom-title-id')
 
     name(target, { theme: 'light', devtoolsOpen: true })
     await appRef.whenStable()
@@ -964,6 +1231,162 @@ describe('TanStackDevtools', () => {
       theme: 'light',
       devtoolsOpen: true,
     })
+  })
+
+  it('should mount the plugin component inside its container without applying its host bindings to the container', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: HostBindingPaneProbe },
+    ])
+
+    const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(1)
+    expect(target.firstElementChild!.classList).toContain('host-probe')
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'dark',
+      devtoolsOpen: true,
+    })
+
+    plugins[0]!.destroy!('probe')
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+    expect(target.isConnected).toBe(true)
+    expect(target.children).toHaveLength(0)
+    expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+  })
+
+  it('should leave no host bindings of the previous plugin component on its container when the `plugins` input changes its `render` component', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: HostBindingPaneProbe },
+    ])
+
+    const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    await setPlugins([{ id: 'probe', name: 'Probe', render: Probe }])
+    plugins[0]!.render(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+    expect(target.isConnected).toBe(true)
+    expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(1)
+    expect(target.querySelector('.host-probe')).toBeNull()
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should leave no host bindings of the previous plugin component on its container when the `plugins` input sets its `render` to `null`', async () => {
+    await renderDevtools([
+      { id: 'probe', name: 'Probe', render: HostBindingPaneProbe },
+    ])
+
+    const target = createCoreTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    await setPlugins([{ id: 'probe', name: 'Probe', render: null }])
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onPaneDestroy).toHaveBeenCalledTimes(1)
+    expect(target.isConnected).toBe(true)
+    expectCoreTarget(target, `${PLUGIN_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(0)
+  })
+
+  it('should leave no host bindings of the previous title component on its heading when the `plugins` input changes its `name` component', async () => {
+    await renderDevtools([
+      { id: 'probe', name: HostBindingTitleProbe, render: Probe },
+    ])
+
+    const target = createCoreTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    const nameOf = () =>
+      plugins[0]!.name as Exclude<TanStackDevtoolsPlugin['name'], string>
+    nameOf()(target, { theme: 'dark', devtoolsOpen: true })
+
+    expectCoreTarget(target, `${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+
+    await setPlugins([{ id: 'probe', name: Probe, render: Probe }])
+    nameOf()(target, { theme: 'light', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(onTitleDestroy).toHaveBeenCalledTimes(1)
+    expect(target.isConnected).toBe(true)
+    expectCoreTarget(target, `${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+    expect(target.children).toHaveLength(1)
+    expect(target.querySelector('.host-probe')).toBeNull()
+    expect(readProbe(target)).toStrictEqual({
+      theme: 'light',
+      devtoolsOpen: true,
+    })
+  })
+
+  it('should pass a functional component a host element inside its container', async () => {
+    const hostElements: Array<HTMLElement> = []
+
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => (_inputs, hostElement) => {
+          hostElements.push(hostElement)
+          return () => {}
+        },
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(hostElements).toHaveLength(1)
+    expect(hostElements[0]).not.toBe(target)
+    expect(hostElements[0]!.parentElement).toBe(target)
+    // The host fills the container, so the mounted UI can size itself.
+    const hostStyle = getComputedStyle(hostElements[0]!)
+    expect(hostStyle.display).toBe('block')
+    expect(hostStyle.height).toBe('100%')
+
+    plugins[0]!.destroy!('probe')
+
+    expect(hostElements[0]!.isConnected).toBe(false)
+    expect(target.isConnected).toBe(true)
+  })
+
+  it('should let the host element of a functional component fill a container in another document', async () => {
+    const hostElements: Array<HTMLElement> = []
+
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: () => (_inputs, hostElement) => {
+          hostElements.push(hostElement)
+          return () => {}
+        },
+      },
+    ])
+
+    // The detached devtools render into a popup document, which only has the
+    // styles copied into it when it opened.
+    const frame = document.createElement('iframe')
+    document.body.appendChild(frame)
+    const popupDocument = frame.contentDocument!
+    const target = popupDocument.createElement('div')
+    target.id = `${PLUGIN_CONTAINER_ID}-probe`
+    popupDocument.body.appendChild(target)
+
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(hostElements[0]!.parentElement).toBe(target)
+    const hostStyle = frame.contentWindow!.getComputedStyle(hostElements[0]!)
+    expect(hostStyle.display).toBe('block')
+    expect(hostStyle.height).toBe('100%')
   })
 
   it('should pass removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', async () => {

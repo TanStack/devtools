@@ -25,7 +25,7 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a Preact component and plugin metada
 ### Signature
 
 ```ts
-function createPreactPlugin(options: {
+declare function createPreactPlugin(options: {
   name: string
   id?: string
   defaultOpen?: boolean
@@ -136,7 +136,7 @@ Wraps a class-based devtools core in a Preact component. Identical behavior to `
 ### Signature
 
 ```ts
-function createPreactPanel<
+declare function createPreactPanel<
   TComponentProps extends DevtoolsPanelProps | undefined,
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, theme: 'light' | 'dark') => void

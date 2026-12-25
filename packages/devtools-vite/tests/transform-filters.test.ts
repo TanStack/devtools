@@ -64,6 +64,15 @@ function transformHook(plugins: Array<Plugin>, name: string) {
   }
 }
 
+function connectionInjectionHook(cacheDir: string) {
+  const name = '@tanstack/devtools:connection-injection'
+  const connectionPlugins = devtools({ logging: false })
+  const configResolved = connectionPlugins.find((p) => p.name === name)!
+    .configResolved as (config: { cacheDir: string }) => void
+  configResolved({ cacheDir })
+  return transformHook(connectionPlugins, name)
+}
+
 const plugins = devtools({ logging: false })
 const ssr = { environment: { name: 'ssr' } }
 
@@ -226,9 +235,8 @@ describe('transform hook filters', () => {
   })
 
   describe('connection-injection', () => {
-    const { passes, handler } = transformHook(
-      plugins,
-      '@tanstack/devtools:connection-injection',
+    const { passes, handler } = connectionInjectionHook(
+      '/app/node_modules/.vite',
     )
 
     it.each([
@@ -247,6 +255,10 @@ describe('transform hook filters', () => {
       [
         '/app/node_modules/@tanstack/devtools-event-client/dist/esm/index.js',
         'const protocol = __TANSTACK_DEVTOOLS_PROTOCOL__',
+      ],
+      [
+        '/repo/packages/event-bus/dist/esm/client/client.js',
+        'const port = __TANSTACK_DEVTOOLS_PORT__',
       ],
     ])('runs on %s', (id, code) => {
       expect(handler(code, id)).toBeDefined()
@@ -300,6 +312,31 @@ describe('transform hook filters', () => {
       expect(handler.call(ssr, code, id)).toBeUndefined()
       expect(passes(id, code)).toBe(false)
     })
+  })
+})
+
+describe('connection-injection with a custom cacheDir', () => {
+  const { passes, handler } = connectionInjectionHook(
+    '/repo/node_modules/.vite/apps/web',
+  )
+  const code = 'const port = __TANSTACK_DEVTOOLS_PORT__'
+
+  it.each([
+    '/repo/node_modules/.vite/apps/web/deps/chunk-123.js?v=abc',
+    '/repo/node_modules/.vite/apps/web/deps_ssr/chunk-123.js?v=abc',
+  ])('runs on %s', (id) => {
+    expect(passes(id, code)).toBe(true)
+    expect(handler(code, id)).toBe('const port = 4206')
+  })
+
+  it('leaves a deps directory outside the cacheDir alone', () => {
+    expect(handler(code, '/repo/apps/web/src/deps/port.js')).toBeUndefined()
+  })
+
+  it('leaves a path that only contains the cacheDir alone', () => {
+    const hook = connectionInjectionHook('/cache')
+    expect(hook.handler(code, '/cache/deps/port.js')).toBe('const port = 4206')
+    expect(hook.handler(code, '/repo/cache/deps/port.js')).toBeUndefined()
   })
 })
 
