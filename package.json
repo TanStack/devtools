@@ -60,7 +60,7 @@
     },
     {
       "path": "packages/event-bus-client/dist/esm/plugin.js",
-      "limit": "1.25 KB"
+      "limit": "1.2 KB"
     },
     {
       "path": "packages/devtools-webmcp/dist/esm/register.js",
