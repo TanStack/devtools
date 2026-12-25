@@ -119,6 +119,20 @@ export interface ServerEventBusConfig {
 }
 
 /**
+ * Answers an upgrade request without opening a WebSocket, and closes its connection.
+ * @param socket - The connection of the request.
+ * @param status - The status code of the answer.
+ */
+function refuseUpgrade(socket: Duplex, status: 403 | 404) {
+  const close = () => socket.destroy()
+  socket.on('error', close)
+  socket.once('finish', close)
+  socket.end(
+    `HTTP/1.1 ${status} ${http.STATUS_CODES[status]}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+  )
+}
+
+/**
  * The `ServerEventBus` connects the devtools in the browser to code running in the dev server. Events
  * emitted on the server reach the listeners on the server and every connected browser, over WebSocket
  * or server-sent events. Events received from a browser only reach the listeners on the server.
@@ -309,11 +323,12 @@ export class ServerEventBus {
   }
 
   /**
-   * Opens a WebSocket for an upgrade request. Requests for other paths are left alone.
+   * Opens a WebSocket for an upgrade request, or refuses it.
    * @param wss - The server that gets the connection.
    * @param req - The upgrade request.
    * @param socket - The connection of the request.
    * @param head - The first bytes sent after the request.
+   * @returns `false` if the request is not for the event bus. It is left unanswered then.
    */
   private handleUpgrade(
     wss: WebSocketServer,
@@ -322,18 +337,17 @@ export class ServerEventBus {
     head: Buffer,
   ) {
     if (req.url !== '/__devtools/ws') {
-      return
+      return false
     }
     if (!this.isAllowed(req)) {
-      socket.end(
-        'HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n',
-      )
-      return
+      refuseUpgrade(socket, 403)
+      return true
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
       this.debugLog('WebSocket connection established')
       wss.emit('connection', ws, req)
     })
+    return true
   }
 
   private createSSEServer() {
@@ -499,9 +513,11 @@ export class ServerEventBus {
       this.handleNewConnection(wss)
 
       // Handle connection upgrade for WebSocket
-      server.on('upgrade', (req, socket, head) =>
-        this.handleUpgrade(wss, req, socket, head),
-      )
+      server.on('upgrade', (req, socket, head) => {
+        if (!this.handleUpgrade(wss, req, socket, head)) {
+          refuseUpgrade(socket, 404)
+        }
+      })
 
       // Leaves no global server behind, as later buses would take it for a running one
       const clearGlobals = () => {

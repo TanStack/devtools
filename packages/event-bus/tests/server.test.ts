@@ -1,4 +1,6 @@
+import { once as onceEvent } from 'node:events'
 import http from 'node:http'
+import { connect } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { ServerEventBus } from '../src/server/server'
@@ -317,6 +319,17 @@ describe('ServerEventBus', () => {
       expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBe(server)
       await expect(started).resolves.toBe(port)
       expect(port).toBeGreaterThan(0)
+    })
+
+    it('should answer an upgrade request for another path with 404', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const port = await bus.start()
+      const socket = new WebSocket(`ws://localhost:${port}/other`)
+      socket.on('error', () => {})
+
+      const [, response] = await onceEvent(socket, 'unexpected-response')
+      expect(response.statusCode).toBe(404)
+      response.destroy()
     })
 
     it('should keep running on an error after it started listening', async () => {
@@ -669,6 +682,28 @@ describe('ServerEventBus', () => {
       await sendOverWebSocket(refused)
       expect(warn).toHaveBeenCalledTimes(1)
       expect(warn).toHaveBeenCalledWith(expect.stringContaining(refused))
+    })
+
+    it('should close the connection of a refused WebSocket', async () => {
+      // `allowHalfOpen` keeps the client from closing the connection itself
+      const client = connect({ host: 'localhost', port, allowHalfOpen: true })
+      const server = externalServer ?? globalThis.__TANSTACK_DEVTOOLS_SERVER__!
+      const [socket] = await onceEvent(server, 'connection')
+      client.write(
+        [
+          'GET /__devtools/ws HTTP/1.1',
+          `Host: localhost:${port}`,
+          `Origin: ${refused}`,
+          'Connection: Upgrade',
+          'Upgrade: websocket',
+          '\r\n',
+        ].join('\r\n'),
+      )
+
+      const [response] = await onceEvent(client, 'data')
+      expect(String(response)).toMatch(/^HTTP\/1\.1 403 /)
+      await vi.waitFor(() => expect(socket.destroyed).toBe(true))
+      client.destroy()
     })
   })
 
