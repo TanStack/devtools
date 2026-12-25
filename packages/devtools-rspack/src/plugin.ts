@@ -361,6 +361,15 @@ export class TanStackDevtoolsRspackPlugin {
     // Kept between mounts, because looking them up runs the package manager.
     let outdatedDeps: ReturnType<typeof emitOutdatedDeps> | null = null
 
+    // The event target outlives the dev server, so listen only while watching.
+    // Stopping a dev server closes the watching but not the compiler, so
+    // `shutdown` does not run, and the same compiler can be watched again.
+    let removeListeners: (() => void) | null = null
+    compiler.hooks.watchClose?.tap(PLUGIN, () => {
+      removeListeners?.()
+      removeListeners = null
+    })
+
     // Prime outdated deps once the first compilation finishes.
     compiler.hooks.done.tap(PLUGIN, () => {
       outdatedDeps ??= emitOutdatedDeps()
@@ -373,6 +382,7 @@ export class TanStackDevtoolsRspackPlugin {
     // wasteful. In rspack/webpack the changed paths for a rebuild are on
     // `compiler.modifiedFiles` (a Set of absolute paths).
     compiler.hooks.watchRun?.tapPromise?.(PLUGIN, async () => {
+      removeListeners ??= addListeners()
       const modified: Set<string> | undefined = compiler.modifiedFiles
       // `modifiedFiles` is undefined on the first watch run — prime deps once.
       if (!modified) {
@@ -396,129 +406,147 @@ export class TanStackDevtoolsRspackPlugin {
       }
     })
 
-    // Whenever a client mounts, send it the current package info.
-    devtoolsEventClient.on('mounted', async () => {
-      // Read it again, as Rspack only watches it if the compilation depends on
-      // it. Send it first, because the outdated dependencies can take seconds.
-      devtoolsEventClient.emit('package-json-read', {
-        packageJson: await readPackageJson(),
-      })
-      devtoolsEventClient.emit('outdated-deps-read', {
-        outdatedDeps: await outdatedDeps,
-      })
-    })
-
-    devtoolsEventClient.on('install-devtools', async (event) => {
-      const result = await installPackage(event.payload.packageName)
-      devtoolsEventClient.emit('devtools-installed', {
-        packageName: event.payload.packageName,
-        success: result.success,
-        error: result.error,
-      })
-
-      if (result.success) {
-        const { packageName, pluginName, pluginImport } = event.payload
-        if (logging) {
-          console.log(
-            chalk.blueBright(
-              `[@tanstack/devtools-rspack] Auto-adding ${packageName} to devtools...`,
-            ),
-          )
-        }
-        const injectResult = addPluginToDevtools(
-          getDevtoolsFileId(),
-          packageName,
-          pluginName,
-          pluginImport,
-        )
-        if (injectResult.success) {
-          devtoolsEventClient.emit('plugin-added', {
-            packageName,
-            success: true,
-          })
-          devtoolsEventClient.emit('package-json-read', {
-            packageJson: await readPackageJson(),
-          })
-        }
-      }
-    })
-
-    devtoolsEventClient.on('add-plugin-to-devtools', (event) => {
-      const { packageName, pluginName, pluginImport } = event.payload
-      if (logging) {
-        console.log(
-          chalk.blueBright(
-            `[@tanstack/devtools-rspack] Adding ${packageName} to devtools...`,
-          ),
-        )
-      }
-      const result = addPluginToDevtools(
-        getDevtoolsFileId(),
-        packageName,
-        pluginName,
-        pluginImport,
-      )
-      devtoolsEventClient.emit('plugin-added', {
-        packageName,
-        success: result.success,
-        error: result.error,
-      })
-    })
-
-    devtoolsEventClient.on('bump-package-version', async (event) => {
-      const {
-        packageName,
-        devtoolsPackage,
-        pluginName,
-        minVersion,
-        pluginImport,
-      } = event.payload
-      if (logging) {
-        console.log(
-          chalk.blueBright(
-            `[@tanstack/devtools-rspack] Bumping ${packageName} to version ${minVersion}...`,
-          ),
-        )
-      }
-      const packageWithVersion = minVersion
-        ? `${packageName}@^${minVersion}`
-        : packageName
-      const result = await installPackage(packageWithVersion)
-
-      if (!result.success) {
-        devtoolsEventClient.emit('devtools-installed', {
-          packageName: devtoolsPackage,
-          success: false,
-          error: result.error,
-        })
-        return
-      }
-
-      const fileId = getDevtoolsFileId()
-      // The bump itself worked, so do not report a failure to add the plugin
-      if (!fileId || !pluginImport) {
-        devtoolsEventClient.emit('devtools-installed', {
-          packageName: devtoolsPackage,
-          success: true,
-        })
-        return
-      }
-
-      const injectResult = injectPluginIntoFile(fileId, {
-        packageName: devtoolsPackage,
-        pluginName,
-        pluginImport,
-      })
-      devtoolsEventClient.emit('plugin-added', {
-        packageName: devtoolsPackage,
-        success: injectResult.success,
-        error: injectResult.error,
-      })
-      if (injectResult.success) {
+    const addListeners = () => {
+      // Whenever a client mounts, send it the current package info.
+      const offMounted = devtoolsEventClient.on('mounted', async () => {
+        // Read it again, as Rspack only watches it if the compilation depends on
+        // it. Send it first, because the outdated dependencies can take seconds.
         devtoolsEventClient.emit('package-json-read', {
           packageJson: await readPackageJson(),
         })
+        devtoolsEventClient.emit('outdated-deps-read', {
+          outdatedDeps: await outdatedDeps,
+        })
+      })
+
+      const offInstall = devtoolsEventClient.on(
+        'install-devtools',
+        async (event) => {
+          const result = await installPackage(event.payload.packageName)
+          devtoolsEventClient.emit('devtools-installed', {
+            packageName: event.payload.packageName,
+            success: result.success,
+            error: result.error,
+          })
+
+          if (result.success) {
+            const { packageName, pluginName, pluginImport } = event.payload
+            if (logging) {
+              console.log(
+                chalk.blueBright(
+                  `[@tanstack/devtools-rspack] Auto-adding ${packageName} to devtools...`,
+                ),
+              )
+            }
+            const injectResult = addPluginToDevtools(
+              getDevtoolsFileId(),
+              packageName,
+              pluginName,
+              pluginImport,
+            )
+            if (injectResult.success) {
+              devtoolsEventClient.emit('plugin-added', {
+                packageName,
+                success: true,
+              })
+              devtoolsEventClient.emit('package-json-read', {
+                packageJson: await readPackageJson(),
+              })
+            }
+          }
+        },
+      )
+
+      const offAddPlugin = devtoolsEventClient.on(
+        'add-plugin-to-devtools',
+        (event) => {
+          const { packageName, pluginName, pluginImport } = event.payload
+          if (logging) {
+            console.log(
+              chalk.blueBright(
+                `[@tanstack/devtools-rspack] Adding ${packageName} to devtools...`,
+              ),
+            )
+          }
+          const result = addPluginToDevtools(
+            getDevtoolsFileId(),
+            packageName,
+            pluginName,
+            pluginImport,
+          )
+          devtoolsEventClient.emit('plugin-added', {
+            packageName,
+            success: result.success,
+            error: result.error,
+          })
+        },
+      )
+
+      const offBumpVersion = devtoolsEventClient.on(
+        'bump-package-version',
+        async (event) => {
+          const {
+            packageName,
+            devtoolsPackage,
+            pluginName,
+            minVersion,
+            pluginImport,
+          } = event.payload
+          if (logging) {
+            console.log(
+              chalk.blueBright(
+                `[@tanstack/devtools-rspack] Bumping ${packageName} to version ${minVersion}...`,
+              ),
+            )
+          }
+          const packageWithVersion = minVersion
+            ? `${packageName}@^${minVersion}`
+            : packageName
+          const result = await installPackage(packageWithVersion)
+
+          if (!result.success) {
+            devtoolsEventClient.emit('devtools-installed', {
+              packageName: devtoolsPackage,
+              success: false,
+              error: result.error,
+            })
+            return
+          }
+
+          const fileId = getDevtoolsFileId()
+          // The bump itself worked, so do not report a failure to add the plugin
+          if (!fileId || !pluginImport) {
+            devtoolsEventClient.emit('devtools-installed', {
+              packageName: devtoolsPackage,
+              success: true,
+            })
+            return
+          }
+
+          const injectResult = injectPluginIntoFile(fileId, {
+            packageName: devtoolsPackage,
+            pluginName,
+            pluginImport,
+          })
+          devtoolsEventClient.emit('plugin-added', {
+            packageName: devtoolsPackage,
+            success: injectResult.success,
+            error: injectResult.error,
+          })
+          if (injectResult.success) {
+            devtoolsEventClient.emit('package-json-read', {
+              packageJson: await readPackageJson(),
+            })
+          }
+        },
+      )
+
+      return () => {
+        offMounted()
+        offInstall()
+        offAddPlugin()
+        offBumpVersion()
       }
-    })
+    }
   }
 }
