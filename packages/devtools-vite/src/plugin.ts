@@ -89,6 +89,8 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let devtoolsProtocol: 'http' | 'https' | null = null
   // The directories Vite pre-bundles dependencies into start with this path.
   let optimizedDepsDir: string | null = null
+  // Kept between mounts, because looking them up runs the package manager.
+  let outdatedDeps: ReturnType<typeof emitOutdatedDeps> = Promise.resolve(null)
 
   // Each transform hook has a `filter`, so Vite and Rolldown skip the modules
   // its handler would ignore. The handlers keep their own checks, so Vite
@@ -347,9 +349,8 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           return false
         return config.mode === 'development'
       },
-      async configureServer() {
-        const packageJson = await readPackageJson()
-        const outdatedDeps = emitOutdatedDeps().then((deps) => deps)
+      configureServer() {
+        outdatedDeps = emitOutdatedDeps()
 
         // Listen for package installation requests
         devtoolsEventClient.on('install-devtools', async (event) => {
@@ -521,11 +522,13 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
 
         // whenever a client mounts we send all the current info to the subscribers
         devtoolsEventClient.on('mounted', async () => {
+          // Read it again, as it may have changed since the server started. Send
+          // it first, because the outdated dependencies can take seconds.
+          devtoolsEventClient.emit('package-json-read', {
+            packageJson: await readPackageJson(),
+          })
           devtoolsEventClient.emit('outdated-deps-read', {
             outdatedDeps: await outdatedDeps,
-          })
-          devtoolsEventClient.emit('package-json-read', {
-            packageJson,
           })
         })
 
@@ -537,7 +540,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           devtoolsEventClient.emit('package-json-read', {
             packageJson: newPackageJson,
           })
-          emitOutdatedDeps()
+          outdatedDeps = emitOutdatedDeps()
         }
       },
     },
