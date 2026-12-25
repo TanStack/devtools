@@ -1,11 +1,23 @@
-import { describe, expect, it } from 'vitest'
+import { render } from '@solidjs/web'
+import { createComponent, flush } from 'solid-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Devtools from '../src/core/components'
+import { runAudit } from '../src/core/utils/ally-audit.utils'
 import {
   exportToCsv,
   exportToJson,
   generateSummaryReport,
-} from '../src/core/utils/export-audit.uitls'
+} from '../src/core/utils/export-audit.utils'
 // types
 import type { A11yAuditResult } from '../src/core/types/types'
+
+vi.mock(
+  import('../src/core/utils/ally-audit.utils'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    runAudit: vi.fn<typeof runAudit>(),
+  }),
+)
 
 const createMockResult = (): A11yAuditResult => ({
   issues: [
@@ -65,6 +77,14 @@ const createMockResult = (): A11yAuditResult => ({
   context: 'document',
   duration: 123.45,
 })
+
+// jsdom does not implement Blob.text().
+const readBlob = (blob: Blob) =>
+  new Promise((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.readAsText(blob)
+  })
 
 describe('export', () => {
   describe('exportToJson', () => {
@@ -138,12 +158,92 @@ describe('export', () => {
       expect(csv).toContain('""quotes""')
     })
 
+    it('should escape quotes in the selector', () => {
+      const result = createMockResult()
+      result.issues[0]!.nodes[0]!.selector = 'img[src="logo.png"]'
+      const csv = exportToCsv(result)
+
+      expect(csv).toContain('"img[src=""logo.png""]"')
+    })
+
     it('should join WCAG tags with semicolons', () => {
       const result = createMockResult()
       const csv = exportToCsv(result)
 
       expect(csv).toContain('wcag2a; wcag111')
     })
+  })
+
+  describe('export buttons', () => {
+    const createObjectURL = vi.fn<typeof URL.createObjectURL>()
+    const downloads: Array<string> = []
+
+    beforeEach(() => {
+      downloads.length = 0
+      createObjectURL.mockReset().mockReturnValue('blob:audit')
+      // jsdom does not implement object URLs.
+      Object.assign(URL, { createObjectURL, revokeObjectURL: () => {} })
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+        function (this: HTMLAnchorElement) {
+          downloads.push(this.download)
+        },
+      )
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+      // @ts-expect-error jsdom does not implement createObjectURL
+      delete URL.createObjectURL
+      // @ts-expect-error jsdom does not implement revokeObjectURL
+      delete URL.revokeObjectURL
+      document.body.replaceChildren()
+      localStorage.clear()
+    })
+
+    it.each([
+      {
+        label: 'Export JSON',
+        filename: /^a11y-audit-.+\.json$/,
+        type: 'application/json',
+        content: '"ruleId": "image-alt"',
+      },
+      {
+        label: 'Export CSV',
+        filename: /^a11y-audit-.+\.csv$/,
+        type: 'text/csv',
+        content: '"image-alt","critical"',
+      },
+    ])(
+      'should download the audit result with $label',
+      async ({ label, filename, type, content }) => {
+        vi.mocked(runAudit).mockResolvedValue(createMockResult())
+        const host = document.body.appendChild(document.createElement('div'))
+        const dispose = render(
+          () =>
+            createComponent(Devtools, { theme: 'dark', devtoolsOpen: true }),
+          host,
+        )
+        const clickButton = (text: string) =>
+          vi.waitFor(() => {
+            flush()
+            const button = [...host.querySelectorAll('button')].find(
+              (element) => element.textContent === text,
+            )
+            expect(button).toBeDefined()
+            button!.click()
+          })
+
+        await clickButton('Run Audit')
+        await clickButton(label)
+
+        await vi.waitFor(() => expect(downloads).toHaveLength(1))
+        expect(downloads[0]).toMatch(filename)
+        const blob = createObjectURL.mock.calls[0]![0] as Blob
+        expect(blob.type).toBe(type)
+        await expect(readBlob(blob)).resolves.toContain(content)
+        dispose()
+      },
+    )
   })
 
   describe('generateSummaryReport', () => {

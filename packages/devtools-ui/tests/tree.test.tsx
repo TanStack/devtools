@@ -1,4 +1,5 @@
-﻿import { render } from '@solidjs/web'
+﻿// cspell:ignore İXİX
+import { render } from '@solidjs/web'
 import { createSignal, createStore, flush } from 'solid-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CopyButton } from '../src/components/copy-button'
@@ -1253,6 +1254,12 @@ describe('JsonTree', () => {
       expect(text.indexOf('[')).toBeLessThan(text.indexOf('10'))
       expect(text.indexOf('10')).toBeLessThan(text.indexOf(']'))
     })
+  })
+
+  it('does not warn about untracked reads', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderTree({ a: { b: 1 } }, { defaultExpansionDepth: 2 })
+    expect(warn).not.toHaveBeenCalled()
   })
 
   describe('live values', () => {

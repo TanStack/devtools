@@ -23,6 +23,32 @@ describe('createSveltePanel', () => {
     expectTypeOf(Panel).toEqualTypeOf<Component<CustomProps>>()
     expectTypeOf(NoOpPanel).toEqualTypeOf<Component<CustomProps>>()
   })
+
+  it('should accept a core class with an update method or without one', () => {
+    class UpdatableCoreClass extends CoreClass {
+      update(_props: CustomProps) {
+        return true
+      }
+    }
+
+    expectTypeOf(createSveltePanel<CustomProps, UpdatableCoreClass>)
+      .parameter(0)
+      .toEqualTypeOf<new () => UpdatableCoreClass>()
+    expectTypeOf(createSveltePanel<CustomProps, CoreClass>)
+      .parameter(0)
+      .toEqualTypeOf<new () => CoreClass>()
+  })
+
+  it('should reject a core class whose update does not take the panel props', () => {
+    class WrongUpdateCoreClass extends CoreClass {
+      update(_props: string) {
+        return true
+      }
+    }
+
+    // @ts-expect-error update must accept the panel props
+    createSveltePanel<CustomProps, WrongUpdateCoreClass>(WrongUpdateCoreClass)
+  })
 })
 
 describe('createSveltePlugin', () => {

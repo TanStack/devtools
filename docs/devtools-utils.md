@@ -100,6 +100,7 @@ function createReactPanel<
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, props: DevtoolsPanelProps) => void
     unmount: () => void
+    update?: (props: DevtoolsPanelProps) => boolean | void
   },
 >(CoreClass: new () => TCoreDevtoolsClass): readonly [Panel, NoOpPanel]
 ```
@@ -134,7 +135,7 @@ The returned `Panel` component:
 - Creates a `div` with `height: 100%` and stores a ref to it.
 - Instantiates `CoreClass` on mount and calls `core.mount(el, props)`.
 - Calls `core.unmount()` on cleanup.
-- Re-mounts when the plugin props change.
+- Calls `core.update(props)` when a plugin prop value changes, so the mounted panel keeps its state. Cores built with `constructCoreClass` have this method. When the core has no `update` method, or `update` returns `false`, it unmounts the core and mounts a new one with the new props.
 
 `NoOpPanel` renders an empty fragment and does nothing.
 
@@ -179,6 +180,8 @@ import { createPreactPanel } from '@tanstack/devtools-utils/preact'
 const [MyPanel, NoOpPanel] = createPreactPanel(MyDevtoolsCore)
 ```
 
+The Preact `Panel` mounts the core once. When a plugin prop value (such as `theme` or `devtoolsOpen`) changes, it calls `core.update(props)` so the panel keeps its state, and re-renders with equal values do nothing. If the core has no `update` method, or `update` returns `false`, it unmounts the core and mounts a new instance with the new props.
+
 ## Solid
 
 ### createSolidPlugin
@@ -218,6 +221,28 @@ import { createSolidPanel } from '@tanstack/devtools-utils/solid'
 const [MyPanel, NoOpPanel] = createSolidPanel(MyDevtoolsCore)
 ```
 
+It passes the panel's props to `core.mount()` as they are. Under `@tanstack/solid-devtools` these props are reactive, so a core built with `constructCoreClass` follows theme and open state changes without being mounted again.
+
+### constructCoreClass
+
+`constructCoreClass` builds a class-based devtools core from a lazily imported Solid component. It returns the core class and a no-op class to use in production:
+
+```ts
+import { constructCoreClass } from '@tanstack/devtools-utils/solid'
+
+const [MyDevtoolsCore, NoOpMyDevtoolsCore] = constructCoreClass(
+  () => import('./MyDevtools'),
+)
+```
+
+The core has three methods:
+
+- `mount(el, props)` loads the component and renders it into `el`.
+- `update(props)` passes new props to the rendered component without rendering it again, so the component keeps its state. If it's called while the component is still loading, the component renders with the latest props. It returns `false` when the core is not mounted, or its last mount or the component failed to load. Mount the core again to show the props.
+- `unmount()` disposes the component.
+
+The no-op class has the same methods, which do nothing.
+
 ## Vue
 
 ### createVuePlugin
@@ -247,7 +272,7 @@ The returned functions differ from the JSX-based variants:
 - **`Plugin(props)`** -- returns `{ name, component, props }` where `component` is your Vue component.
 - **`NoOpPlugin(props)`** -- returns `{ name, component: Fragment, props }` where the component is Vue's built-in `Fragment` (renders nothing visible).
 
-Both accept props that get forwarded to the component. Their type is inferred from the component's props: `theme` and `devtoolsOpen` are left out when the component accepts the values `@tanstack/vue-devtools` passes for them (and required otherwise, so they are overridden), and a component with a `devtoolsProps` prop (such as one created with `createVuePanel`) takes the props it expects there.
+Both accept props that get forwarded to the component. Their type is inferred from the component's props: `theme`, `devtoolsOpen` and `visible` are left out when the component accepts the values `@tanstack/vue-devtools` passes for them (and required otherwise, so they are overridden), and a component with a `devtoolsProps` prop (such as one created with `createVuePanel`) takes the props it expects there.
 
 ### createVuePanel
 
@@ -259,7 +284,7 @@ import { createVuePanel } from '@tanstack/devtools-utils/vue'
 const [MyPanel, NoOpPanel] = createVuePanel(MyDevtoolsCore)
 ```
 
-The panel component accepts `theme` and `devtoolsProps` as props. It mounts the core instance into a `div` element on `onMounted` and calls `unmount()` on `onUnmounted`.
+The panel component accepts `devtoolsProps`, which it passes to both the core class constructor and `mount()`. It mounts the core instance into a `div` element on `onMounted` and calls `unmount()` on `onUnmounted`. When a value in `devtoolsProps` (such as `theme` or `devtoolsOpen`) changes, it passes the new props to the core's `update()`, so a core built with `constructCoreClass` keeps its state. It re-mounts the core with a new instance instead when the core has no `update()` method, `update()` returns `false`, or the last mount failed.
 
 ## Svelte
 
@@ -311,7 +336,9 @@ import { createSveltePanel } from '@tanstack/devtools-utils/svelte'
 const [MyPanel, NoOpPanel] = createSveltePanel(MyDevtoolsCore)
 ```
 
-The panel constructs the core without arguments. It creates a `div` element, passes the complete `{ theme, devtoolsOpen }` plugin props to `mount()`, and registers `unmount()` with Svelte's component cleanup lifecycle.
+The panel constructs the core without arguments. It creates a `div` element, passes the complete `{ theme, devtoolsOpen, visible }` plugin props to `mount()`, and registers `unmount()` with Svelte's component cleanup lifecycle.
+
+When a plugin prop gets a new value, such as the theme or the open state, the panel passes the new props to the core's `update()` method, so the mounted panel keeps its state. Props with the same values do nothing. If the core has no `update()` method, or `update()` returns `false`, the panel unmounts the core and mounts a new one with the new props.
 
 ## Angular
 
@@ -346,7 +373,7 @@ Both accept an optional `inputs` object that gets forwarded to the component via
 
 ### createAngularPanel
 
-For class-based devtools cores, Angular provides `createAngularPanel`. It creates a standalone Angular component that handles mounting and unmounting the core class:
+For class-based devtools cores, Angular provides `createAngularPanel`. It returns render functions for the Angular devtools that handle mounting and unmounting the core class:
 
 ```ts
 import { createAngularPanel } from '@tanstack/devtools-utils/angular'
@@ -354,7 +381,7 @@ import { createAngularPanel } from '@tanstack/devtools-utils/angular'
 const [MyPanel, NoOpPanel] = createAngularPanel(MyDevtoolsCore)
 ```
 
-The panel component accepts `theme` and `devtoolsProps` as signal inputs. It mounts the core instance into a `div` element using `afterNextRender` and calls `unmount()` via `DestroyRef.onDestroy`.
+The panel mounts the core instance into a `div` element with the plugin props, and calls `unmount()` when the devtools remove the panel. A lazily imported core class is mounted once it resolves. When a prop value such as `theme` or `devtoolsOpen` changes, the panel calls the core's `update(props)` (which cores built with `constructCoreClass` have), so the mounted core keeps its state. A core without `update`, or one whose `update` returns `false`, is unmounted and a new one is mounted with the new props. New props with the same values do neither.
 
 ## When to Use Factories vs Manual Plugin Objects
 

@@ -105,6 +105,38 @@ describe('EventClient', () => {
         expect.any(Function),
       )
     })
+
+    it('should re-use the same fallback EventTarget for emitting/listening/removing of events when neither the global target nor window is available', () => {
+      globalThis.__TANSTACK_EVENT_TARGET__ = null
+      vi.stubGlobal('window', undefined)
+      const listenSpy = vi.spyOn(EventTarget.prototype, 'addEventListener')
+      const emitSpy = vi.spyOn(EventTarget.prototype, 'dispatchEvent')
+      const removeSpy = vi.spyOn(EventTarget.prototype, 'removeEventListener')
+      try {
+        const client = new EventClient({
+          debug: false,
+          pluginId: 'test',
+        })
+        const cb = vi.fn<(event: unknown) => void>()
+        const cleanup = client.on('event', cb)
+        const [target] = listenSpy.mock.contexts as Array<EventTarget>
+        target!.dispatchEvent(
+          new CustomEvent('test:event', { detail: { foo: 'bar' } }),
+        )
+        expect(cb).toHaveBeenCalledWith({ foo: 'bar' })
+        cleanup()
+        client.emit('event', { foo: 'bar' })
+        const targets = new Set([
+          ...listenSpy.mock.contexts,
+          ...emitSpy.mock.contexts,
+          ...removeSpy.mock.contexts,
+        ])
+        expect(targets.size).toBe(1)
+        expect(targets.has(target)).toBe(true)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
   })
 
   describe('on', () => {
@@ -414,6 +446,39 @@ describe('EventClient', () => {
       expect(additionalCalls).toHaveLength(0)
 
       dispatchSpy.mockRestore()
+    })
+
+    it('should connect to a bus that starts after it gave up', async () => {
+      bus.stop()
+      const client = new EventClient({
+        debug: false,
+        pluginId: 'test-late-bus',
+        reconnectEveryMs: 50,
+      })
+      const received = vi.fn<(event: Event) => void>()
+      clientBusEmitTarget.addEventListener('tanstack-dispatch-event', received)
+
+      try {
+        client.emit('event', { foo: 'lost' })
+        await vi.advanceTimersByTimeAsync(400)
+        client.emit('event', { foo: 'also lost' })
+        expect(received).not.toHaveBeenCalled()
+
+        clientBusEmitTarget.dispatchEvent(
+          new CustomEvent('tanstack-connect-success'),
+        )
+        client.emit('event', { foo: 'bar' })
+        expect(received).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            detail: expect.objectContaining({ payload: { foo: 'bar' } }),
+          }),
+        )
+      } finally {
+        clientBusEmitTarget.removeEventListener(
+          'tanstack-dispatch-event',
+          received,
+        )
+      }
     })
 
     it('should reset connecting flag when connection succeeds and allow new connections', async () => {

@@ -2,10 +2,18 @@ import MagicString from 'magic-string'
 import { parseSync } from 'oxc-parser'
 import { walk } from './ast-utils'
 import { isTanStackDevtoolsImport } from './devtools-packages'
-import type { JSXElement, JSXOpeningElement } from 'oxc-parser'
+import type {
+  ImportDeclaration,
+  JSXElement,
+  JSXOpeningElement,
+  Node,
+} from 'oxc-parser'
 
 /**
- * Extract component names referenced in the `plugins` prop of a devtools element.
+ * Extracts the names of the components, functions and variables used in the `plugins` prop of a
+ * devtools element. Only array literals are read.
+ * @param opening - The opening tag of the devtools element.
+ * @returns The names in the order they are used, which may contain duplicates.
  */
 function getPluginReferences(opening: JSXOpeningElement): Array<string> {
   const refs: Array<string> = []
@@ -85,6 +93,30 @@ function getPluginReferences(opening: JSXOpeningElement): Array<string> {
   return refs
 }
 
+/**
+ * Checks whether an identifier only names a property, such as `b` in `a.b` and `{ b: 1 }`, and so
+ * never refers to a binding.
+ * @param node - The identifier to check.
+ * @param parentNode - The parent of the identifier.
+ * @returns `true` if it is a property name. `false` for computed names such as `b` in `a[b]`.
+ */
+function isPropertyName(node: Node, parentNode?: Node): boolean {
+  if (!parentNode) return false
+  if ('computed' in parentNode && parentNode.computed) return false
+  if ('key' in parentNode && parentNode.key === node) return true
+  if ('property' in parentNode && parentNode.property === node) return true
+  return parentNode.type === 'JSXAttribute' && parentNode.name === node
+}
+
+/**
+ * Removes the TanStack devtools elements from a module, along with the devtools imports that are not
+ * used anywhere else and named imports that were only used in their `plugins` prop. Elements that
+ * are not direct children of another JSX element or fragment become `null`.
+ * @param code - The code of the module, parsed as TSX.
+ * @param id - The module ID. A query is ignored.
+ * @returns The new code and its source map, or `undefined` if the module imports nothing from the
+ * devtools, has nothing to remove or cannot be parsed.
+ */
 export function removeDevtools(code: string, id: string) {
   const filePath = id.split('?')[0]!
 
@@ -96,26 +128,25 @@ export function removeDevtools(code: string, id: string) {
     if (result.errors.length > 0) return
 
     const s = new MagicString(code)
+    const devtoolsImports = new Set<ImportDeclaration>()
     const devtoolsNames = new Set<string>()
     const pluginRefs: Array<string> = []
     const removedElements = new Set<JSXElement>()
 
-    // Pass 1: Collect devtools import names and mark for removal
+    // Pass 1: Collect devtools imports and their names
     walk(result.program, (node) => {
       if (
         node.type === 'ImportDeclaration' &&
         isTanStackDevtoolsImport(node.source.value)
       ) {
+        devtoolsImports.add(node)
         for (const spec of node.specifiers) {
           devtoolsNames.add(spec.local.name)
         }
-        let end = node.end
-        if (code[end] === '\n') end++
-        s.remove(node.start, end)
       }
     })
 
-    if (devtoolsNames.size === 0) return
+    if (devtoolsImports.size === 0) return
 
     // Pass 2: Find and remove devtools JSX elements, collect plugin references.
     walk(result.program, (node, parentNode) => {
@@ -142,8 +173,6 @@ export function removeDevtools(code: string, id: string) {
       removedElements.add(node)
       pluginRefs.push(...getPluginReferences(opening))
 
-      let end = node.end
-      if (code[end] === '\n') end++
       /**
        * Devtools nodes can be removed safely when nested in JSX.
        * In all other contexts, replace them with `null` to avoid leaving invalid syntax.
@@ -152,68 +181,68 @@ export function removeDevtools(code: string, id: string) {
         parentNode?.type === 'JSXElement' ||
         parentNode?.type === 'JSXFragment'
       ) {
+        let end = node.end
+        if (code[end] === '\n') end++
         s.remove(node.start, end)
       } else {
-        s.overwrite(node.start, end, 'null')
+        s.overwrite(node.start, node.end, 'null')
       }
     })
 
-    // Pass 3: Remove plugin imports that are no longer referenced
-    if (pluginRefs.length > 0) {
-      const retainedNames = new Set<string>()
-      walk(result.program, (node) => {
-        if (node.type === 'ImportDeclaration') return false
-        if (node.type === 'JSXElement' && removedElements.has(node))
-          return false
-        // Keep the import whenever the name might still refer to its binding.
-        if (node.type === 'Identifier' || node.type === 'JSXIdentifier') {
-          retainedNames.add(node.name)
-        }
-        return undefined
-      })
+    // Pass 3: Remove devtools and plugin imports that are no longer referenced
+    const retainedNames = new Set<string>()
+    walk(result.program, (node, parentNode) => {
+      if (node.type === 'ImportDeclaration') return false
+      if (node.type === 'JSXElement' && removedElements.has(node)) return false
+      // Keep the import whenever the name might still refer to its binding.
+      if (
+        (node.type === 'Identifier' || node.type === 'JSXIdentifier') &&
+        !isPropertyName(node, parentNode)
+      ) {
+        retainedNames.add(node.name)
+      }
+      return undefined
+    })
 
-      walk(result.program, (node) => {
-        if (node.type !== 'ImportDeclaration') return
-        if (isTanStackDevtoolsImport(node.source.value)) return
+    walk(result.program, (node) => {
+      if (node.type !== 'ImportDeclaration') return
+      const isDevtoolsImport = devtoolsImports.has(node)
+      // Keep side-effect imports of other modules.
+      if (!isDevtoolsImport && node.specifiers.length === 0) return
 
-        const toRemove = node.specifiers.filter(
-          (spec) =>
-            spec.type === 'ImportSpecifier' &&
-            pluginRefs.includes(spec.local.name) &&
-            !retainedNames.has(spec.local.name),
-        )
+      const remaining = node.specifiers.filter(
+        (spec) =>
+          retainedNames.has(spec.local.name) ||
+          (!isDevtoolsImport &&
+            (spec.type !== 'ImportSpecifier' ||
+              !pluginRefs.includes(spec.local.name))),
+      )
 
-        if (toRemove.length === 0) return
-
-        const remaining = node.specifiers.filter(
-          (spec) => !toRemove.includes(spec),
-        )
-
-        if (remaining.length === 0) {
-          let end = node.end
-          if (code[end] === '\n') end++
-          s.remove(node.start, end)
-        } else {
-          const specTexts: Array<string> = []
-          const named: Array<string> = []
-          for (const spec of remaining) {
-            const specText = code.slice(spec.start, spec.end)
-            if (spec.type === 'ImportSpecifier') {
-              named.push(specText)
-            } else {
-              specTexts.push(specText)
-            }
+      if (remaining.length === 0) {
+        let end = node.end
+        if (code[end] === '\n') end++
+        s.remove(node.start, end)
+      } else if (remaining.length < node.specifiers.length) {
+        const specTexts: Array<string> = []
+        const named: Array<string> = []
+        for (const spec of remaining) {
+          const specText = code.slice(spec.start, spec.end)
+          if (spec.type === 'ImportSpecifier') {
+            named.push(specText)
+          } else {
+            specTexts.push(specText)
           }
-          if (named.length > 0) specTexts.push(`{ ${named.join(', ')} }`)
-          const sourceText = code.slice(node.source.start, node.end)
-          s.overwrite(
-            node.start,
-            node.end,
-            `import ${specTexts.join(', ')} from ${sourceText}`,
-          )
         }
-      })
-    }
+        if (named.length > 0) specTexts.push(`{ ${named.join(', ')} }`)
+        const keyword = node.importKind === 'type' ? 'import type' : 'import'
+        const sourceText = code.slice(node.source.start, node.end)
+        s.overwrite(
+          node.start,
+          node.end,
+          `${keyword} ${specTexts.join(', ')} from ${sourceText}`,
+        )
+      }
+    })
 
     if (!s.hasChanged()) return
 

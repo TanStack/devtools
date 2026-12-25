@@ -5,10 +5,12 @@ import { devtoolsEventClient } from '@tanstack/devtools-client'
 import chalk from 'chalk'
 import { injectPluginIntoFile } from './inject-plugin'
 import { readPackageJson, tryParseJson } from './utils'
-import type { OutdatedDeps } from '@tanstack/devtools-client'
+import type { OutdatedDeps, PluginInjection } from '@tanstack/devtools-client'
 
 /**
- * Gets the outdated command for the detected package manager
+ * Returns the command that lists outdated dependencies as JSON.
+ * @param packageManager - The detected package manager. Unknown ones are treated as npm.
+ * @returns The full command line.
  */
 const getOutdatedCommand = (packageManager: string): string => {
   switch (packageManager) {
@@ -25,13 +27,19 @@ const getOutdatedCommand = (packageManager: string): string => {
 }
 
 /**
- * Adds a plugin to the devtools configuration file
+ * Adds a plugin to the file that sets up the devtools, and logs the result to the terminal.
+ * @param devtoolsFileId - The path of that file, or `null` if it is not known, which is an error.
+ * @param packageName - The package to import the plugin from.
+ * @param pluginName - The `name` shown for the plugin in the devtools.
+ * @param pluginImport - What to import and whether it is a component or a function. Without it
+ * nothing is added.
+ * @returns Whether the file was written, with the reason in `error` if it was not.
  */
 export const addPluginToDevtools = (
   devtoolsFileId: string | null,
   packageName: string,
   pluginName: string,
-  pluginImport?: { importName: string; type: 'jsx' | 'function' },
+  pluginImport?: PluginInjection['pluginImport'],
 ): { success: boolean; error?: string } => {
   // Check if we found the devtools file
   if (!devtoolsFileId) {
@@ -68,7 +76,10 @@ export const addPluginToDevtools = (
   return result
 }
 /**
- * Gets the install command and its arguments for the detected package manager
+ * Returns the command that installs a package as a dev dependency.
+ * @param packageManager - The detected package manager. Unknown ones are treated as npm.
+ * @param packageName - The package to install, with an optional version.
+ * @returns The command and its arguments.
  */
 const getInstallCommand = (
   packageManager: string,
@@ -94,6 +105,14 @@ const getInstallCommand = (
  */
 const PACKAGE_SPEC = /^(@[a-z0-9][\w.~-]*\/)?[a-z0-9][\w.~-]*(@[\w.^~+-]+)?$/i
 
+/**
+ * Installs a package as a dev dependency in the working directory, with the package manager found
+ * by its lock file. Emits `package-json-updated` after a successful install.
+ * @param packageName - The package to install, with an optional version like `name@^1.2.3`.
+ * Anything else is rejected without running a command.
+ * @returns Whether it was installed, with the reason in `error` if it was not. The promise never
+ * rejects because of a failed install.
+ */
 export const installPackage = async (
   packageName: string,
 ): Promise<{
@@ -157,7 +176,9 @@ export const installPackage = async (
 }
 
 /**
- * Detects the package manager used in the project by checking for lock files
+ * Detects the package manager used in the project by checking for lock files in the working
+ * directory.
+ * @returns The first match in the order bun, pnpm, yarn, npm, or `'pnpm'` if there is no lock file.
  */
 const detectPackageManager = (): 'npm' | 'yarn' | 'pnpm' | 'bun' => {
   const cwd = process.cwd()
@@ -180,6 +201,23 @@ const detectPackageManager = (): 'npm' | 'yarn' | 'pnpm' | 'bun' => {
   return 'pnpm'
 }
 
+/**
+ * Checks whether the parsed output lists dependencies. npm and Yarn 1 also print errors and
+ * messages as JSON.
+ * @param output - The parsed output of the `outdated` command.
+ * @returns `true` if every entry has a `wanted` version, also if there are no entries. npm prints an
+ * array for a package that is outdated in several places.
+ */
+const isOutdatedDeps = (output: OutdatedDeps): boolean =>
+  Object.values<{ wanted?: string } | null>(output)
+    .flat()
+    .every((dep) => typeof dep?.wanted === 'string')
+
+/**
+ * Looks up outdated dependencies with the package manager and emits them as `outdated-deps-read`.
+ * @returns The outdated dependencies, or `null` without emitting if the command prints anything
+ * else, like nothing, an error or something that is not valid JSON.
+ */
 export const emitOutdatedDeps = async () => {
   return await new Promise<OutdatedDeps | null>((resolve) => {
     const packageManager = detectPackageManager()
@@ -187,16 +225,14 @@ export const emitOutdatedDeps = async () => {
 
     exec(outdatedCommand, (_, stdout) => {
       // outdated commands exit with code 1 if there are outdated packages, but still output valid JSON
-      if (stdout) {
-        const newOutdatedDeps = tryParseJson<OutdatedDeps>(stdout)
-        if (!newOutdatedDeps) {
-          return
-        }
-        devtoolsEventClient.emit('outdated-deps-read', {
-          outdatedDeps: newOutdatedDeps,
-        })
-        resolve(newOutdatedDeps)
+      const output = tryParseJson<OutdatedDeps>(stdout)
+      // Always settle, because the bundler plugins await this before they send `package-json-read`
+      if (!output || !isOutdatedDeps(output)) {
+        resolve(null)
+        return
       }
+      devtoolsEventClient.emit('outdated-deps-read', { outdatedDeps: output })
+      resolve(output)
     })
   })
 }

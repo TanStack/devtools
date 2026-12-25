@@ -28,10 +28,20 @@ export class EventClientNoOp<
     this.#pluginId = pluginId
   }
 
+  /**
+   * Returns the ID the client was created with, like the real client.
+   * @returns The `pluginId` passed to the constructor.
+   */
   getPluginId() {
     return this.#pluginId
   }
 
+  /**
+   * Builds an event the same way as the real client.
+   * @param eventSuffix - The event name without the plugin ID.
+   * @param payload - The data to put in the event.
+   * @returns The event, with the plugin ID in front of the suffix as its `type`.
+   */
   createEventPayload<TEvent extends keyof TEventMap & string>(
     eventSuffix: TEvent,
     payload: TEventMap[TEvent],
@@ -43,11 +53,23 @@ export class EventClientNoOp<
     }
   }
 
+  /**
+   * Drops the event.
+   * @param _eventSuffix - The event name without the plugin ID. Unused.
+   * @param _payload - The data to send with the event. Unused.
+   */
   emit<TEvent extends keyof TEventMap & string>(
     _eventSuffix: TEvent,
     _payload: TEventMap[TEvent],
   ): void {}
 
+  /**
+   * Registers nothing, so the callback is never called.
+   * @param _eventSuffix - The event name without the plugin ID. Unused.
+   * @param _cb - The listener. Unused.
+   * @param _options - The listener options. Unused.
+   * @returns A function that does nothing.
+   */
   on<TEvent extends keyof TEventMap & string>(
     _eventSuffix: TEvent,
     _cb: (event: TanStackDevtoolsEvent<TEvent, TEventMap[TEvent]>) => void,
@@ -58,10 +80,20 @@ export class EventClientNoOp<
     return () => {}
   }
 
+  /**
+   * Registers nothing, so the callback is never called.
+   * @param _cb - The listener. Unused.
+   * @returns A function that does nothing.
+   */
   onAll(_cb: (event: TanStackDevtoolsEvent<string, any>) => void) {
     return () => {}
   }
 
+  /**
+   * Registers nothing, so the callback is never called.
+   * @param _cb - The listener. Unused.
+   * @returns A function that does nothing.
+   */
   onAllPluginEvents(_cb: (event: AllDevtoolsEvents<TEventMap>) => void) {
     return () => {}
   }

@@ -179,7 +179,7 @@ Query and Router already work as [embedded plugins](./quick-start). The [Solid 2
 
 - **Query** can use `ListDetailPanel` for cache rows and an editor. Query owns cache subscriptions, counts, filters, sort order, selection and writes.
 - **Router** can use `MultiColumnPanel` for state, routes, matches and details. Router builds the tree, maps routes to matches, calculates timing and handles selection and navigation.
-- **The host** owns the workspace and windows. It supplies `theme` and `devtoolsOpen`. Framework adapters mount the panel, pass updates and dispose of the root and subscriptions on unmount.
+- **The host** owns the workspace and windows. It supplies `theme`, `devtoolsOpen` and `visible`. Framework adapters mount the panel, pass updates and dispose of the root and subscriptions on unmount.
 
 Check each integration before you adopt the shared components.
 
@@ -206,7 +206,7 @@ Each framework adapter is a thin wrapper that bridges its framework's component 
 
 1. **Creates a `TanStackDevtoolsCore` instance** with the user's plugins and config.
 2. **Mounts it to a DOM element** using the framework's lifecycle APIs, such as `useEffect` in React, `onMounted` in Vue, `$effect` in Svelte, and `onMount` in Solid.
-3. **Converts framework-specific plugin definitions** into the core's DOM-based `render(el, props)` interface. Each adapter defines its own plugin type (e.g. `TanStackDevtoolsReactPlugin`) that accepts framework-native components, then wraps them in a `render` callback that the core calls with a target DOM element and `{ theme, devtoolsOpen }`.
+3. **Converts framework-specific plugin definitions** into the core's DOM-based `render(el, props)` interface. Each adapter defines its own plugin type (e.g. `TanStackDevtoolsReactPlugin`) that accepts framework-native components, then wraps them in a `render` callback that the core calls with a target DOM element and `{ theme, devtoolsOpen, visible }`.
 4. **Uses the framework's rendering API** to render plugin components into the core's DOM containers:
    - **React** -- `createPortal()` from `react-dom`
    - **Vue** -- `<Teleport :to="'#' + plugin.id" />`

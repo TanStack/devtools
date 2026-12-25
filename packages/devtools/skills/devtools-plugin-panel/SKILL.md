@@ -6,9 +6,6 @@ description: >
   components. Plugin registration (name, render, id, defaultOpen), lifecycle
   (mount, activate, destroy), max 3 active plugins. Two paths: Solid.js core
   with devtools-ui for multi-framework support, or framework-specific panels.
-type: core
-library: tanstack-devtools
-library_version: '0.10.12'
 requires:
   - devtools-event-client
 sources:
@@ -16,6 +13,10 @@ sources:
   - 'TanStack/devtools:docs/plugin-lifecycle.md'
   - 'TanStack/devtools:docs/plugin-configuration.md'
   - 'TanStack/devtools:packages/devtools/src/context/devtools-context.tsx'
+metadata:
+  type: core
+  library: tanstack-devtools
+  library_version: '0.10.12'
 ---
 
 ## TanStackDevtoolsPlugin Interface

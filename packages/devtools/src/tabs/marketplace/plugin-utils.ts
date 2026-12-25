@@ -3,6 +3,13 @@ import { satisfiesVersionRange } from '../semver-utils'
 import type { PackageJson } from '@tanstack/devtools-client'
 import type { ActionType, FRAMEWORKS, PluginCard, PluginSection } from './types'
 
+/**
+ * Finds the framework of a project from its dependencies and dev dependencies.
+ * @param pkg - The `package.json` of the project.
+ * @param frameworks - The frameworks to look for. If the project uses several, the first one in
+ * this list wins.
+ * @returns The name of the framework, or `unknown` if none is found.
+ */
 export const detectFramework = (
   pkg: PackageJson,
   frameworks: typeof FRAMEWORKS,
@@ -24,7 +31,7 @@ export const detectFramework = (
   // Check for actual framework packages
   for (const framework of frameworks) {
     const frameworkPackages = frameworkPackageMap[framework]
-    if (frameworkPackages && frameworkPackages.some((pkg) => allDeps[pkg])) {
+    if (frameworkPackages && frameworkPackages.some((name) => allDeps[name])) {
       return framework
     }
   }
@@ -32,6 +39,18 @@ export const detectFramework = (
   return 'unknown'
 }
 
+/**
+ * Checks whether a plugin is already registered in the devtools. Registered plugins are known only
+ * by their ID, so without a `pluginId` this is a guess: sharing two words with `pluginName`, or one
+ * word and the framework, is enough.
+ * @param registeredPlugins - The IDs of the registered plugins.
+ * @param packageName - The npm package of the plugin, which matches an equal ID.
+ * @param pluginName - The name to split into words and look for in the IDs.
+ * @param framework - The framework the plugin supports.
+ * @param pluginId - The text to look for in the IDs, ignoring case. If set, nothing else is
+ * compared.
+ * @returns `true` if any registered ID matches.
+ */
 export const isPluginRegistered = (
   registeredPlugins: Set<string>,
   packageName: string,
@@ -87,6 +106,14 @@ export const isPluginRegistered = (
   })
 }
 
+/**
+ * Creates a card for every plugin in the registry, including those for other frameworks.
+ * @param pkg - The `package.json` of the project.
+ * @param currentFramework - The framework of the project, as returned by {@link detectFramework}.
+ * @param registeredPlugins - The IDs of the plugins registered in the devtools.
+ * @param existingCards - The previous cards, whose `status` and `error` are carried over.
+ * @returns The cards in registry order.
+ */
 export const buildPluginCards = (
   pkg: PackageJson,
   currentFramework: string,
@@ -161,7 +188,8 @@ export const buildPluginCards = (
     } else if (hasDevtools && isRegistered) {
       actionType = 'already-installed'
     } else if (hasDevtools && !isRegistered) {
-      actionType = 'add-to-devtools'
+      // Without `pluginImport`, there is nothing to write into the user's file
+      actionType = metadata.pluginImport ? 'add-to-devtools' : 'add-manually'
     } else if (!hasDevtools && metadata.requires && hasPackage) {
       // Requirement is met but devtools package not installed
       actionType = 'install-devtools'
@@ -196,6 +224,12 @@ export const buildPluginCards = (
   return allCards
 }
 
+/**
+ * Sorts cards into the sections of the marketplace. Cards for other frameworks are left out.
+ * @param allCards - The cards to sort, as returned by {@link buildPluginCards}.
+ * @returns The featured section, which is present even without cards, followed by the active and
+ * available sections if they have any.
+ */
 export const groupIntoSections = (
   allCards: Array<PluginCard>,
 ): Array<PluginSection> => {

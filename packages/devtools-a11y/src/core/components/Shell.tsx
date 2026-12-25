@@ -8,26 +8,39 @@ import { RULE_SET_LABELS, SEVERITY_LABELS } from '../utils/ui.utils'
 import { A11yIssueList } from './IssueList'
 import { A11ySettingsOverlay } from './Settings'
 
+/**
+ * Renders the panel: the header with the audit actions, the status bar, and the issues or the
+ * settings.
+ * @returns The panel, which needs an `AllyProvider` above it.
+ */
 export function Shell() {
   const styles = createStyles()
 
   // ally context
-  const { filteredIssues, allyResult, config, setConfig, triggerAllyScan } =
-    createAllyContext()
+  const {
+    filteredIssues,
+    allyResult,
+    config,
+    toggleOverlays,
+    triggerAllyScan,
+  } = createAllyContext()
 
   // ui state
-  const selectedIssueSignal = createSignal<string>('')
   const [displaySettings, setDisplaySettings] = createSignal<boolean>(false)
 
   const handleExport = (format: 'json' | 'csv') => {
-    if (allyResult.audit) return
+    const audit = allyResult.audit
+    if (!audit) return
     // Keep export logic in runtime via event -> overlay? export is still a direct helper.
     // We keep this import local to avoid pulling export code into the runtime module.
 
-    void import('../utils/export-audit.uitls').then((m) =>
-      m.exportAuditResults(allyResult.audit!, { format }),
+    void import('../utils/export-audit.utils').then((m) =>
+      m.exportAuditResults(audit, { format }),
     )
   }
+
+  // An empty message is still a failure
+  const auditFailed = () => allyResult.audit?.error !== undefined
 
   const showOverlayState = createMemo(() => config.showOverlays)
 
@@ -37,7 +50,13 @@ export function Shell() {
         <div class={styles().headerTitleRow}>
           <h2 class={styles().headerTitle}>Accessibility Audit</h2>
 
-          <Show when={allyResult.state === 'done' && filteredIssues()}>
+          <Show
+            when={
+              allyResult.state === 'done' &&
+              !auditFailed() &&
+              !allyResult.audit?.noRulesRun
+            }
+          >
             <span class={styles().headerSub}>
               {`${filteredIssues().length} issue${filteredIssues().length !== 1 ? 's' : ''}`}
             </span>
@@ -81,11 +100,7 @@ export function Shell() {
             <Button
               data-tsd-selected={showOverlayState() ? 'true' : undefined}
               variant={showOverlayState() ? 'success' : 'warning'}
-              onClick={() =>
-                setConfig((c) => {
-                  c.showOverlays = !c.showOverlays
-                })
-              }
+              onClick={toggleOverlays}
             >
               {showOverlayState() ? 'Hide' : 'Show'} Overlays
             </Button>
@@ -127,6 +142,28 @@ export function Shell() {
             </div>
           </Match>
 
+          <Match when={allyResult.state === 'done' && auditFailed()}>
+            <div class={styles().errorState} role="alert" data-tsd-surface>
+              <p class={styles().errorTitle}>Audit failed</p>
+
+              <p class={styles().errorSub}>{allyResult.audit!.error}</p>
+
+              <p class={styles().errorSub}>Click "Run Audit" to try again</p>
+            </div>
+          </Match>
+
+          <Match
+            when={allyResult.state === 'done' && allyResult.audit?.noRulesRun}
+          >
+            <div class={styles().emptyState} data-tsd-surface>
+              <p class={styles().emptyPrimary}>No rules were checked</p>
+
+              <p class={styles().emptySecondary}>
+                Enable rules in Settings, then click "Run Audit"
+              </p>
+            </div>
+          </Match>
+
           <Match
             when={
               allyResult.state === 'done' &&
@@ -146,7 +183,7 @@ export function Shell() {
           </Match>
 
           <Match when={allyResult.audit && allyResult.audit.issues.length > 0}>
-            <A11yIssueList selectedIssueSignal={selectedIssueSignal} />
+            <A11yIssueList />
           </Match>
         </Switch>
       </div>

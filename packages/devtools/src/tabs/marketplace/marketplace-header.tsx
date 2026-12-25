@@ -12,6 +12,12 @@ interface MarketplaceHeaderProps {
   onToggleTag: (tag: string) => void
 }
 
+/**
+ * Renders the title of the marketplace with the search field, the settings button and the tag
+ * filters.
+ * @param props - The state of the search and the tags, and the callbacks that change them.
+ * @returns The header element.
+ */
 export const MarketplaceHeader = (props: MarketplaceHeaderProps) => {
   const styles = createStyles()
 
@@ -46,7 +52,7 @@ export const MarketplaceHeader = (props: MarketplaceHeaderProps) => {
             aria-label="Marketplace settings"
             data-tsd-control
             class={styles().pluginMarketplaceSettingsButton}
-            onClick={props.onSettingsClick}
+            onClick={() => props.onSettingsClick()}
           >
             <SettingsIcon />
           </button>

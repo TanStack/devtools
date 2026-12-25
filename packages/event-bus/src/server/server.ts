@@ -4,13 +4,29 @@ import { parseWithBigInt, stringifyWithBigInt } from '../utils/json'
 import type { Duplex } from 'node:stream'
 
 // Shared types
+
+/**
+ * The envelope every event travels in, both within a page and between the browser and the dev server.
+ * @template TEventName - The type of the name the event is dispatched under.
+ * @template TPayload - The type of the data sent with the event.
+ */
 export interface TanStackDevtoolsEvent<
   TEventName extends string,
   TPayload = any,
 > {
+  /**
+   * The name the event is dispatched under. Events created by an `EventClient` use `pluginId:eventSuffix`.
+   */
   type: TEventName
+  /**
+   * The data sent with the event. It is serialized to JSON to reach other tabs and the dev server, so
+   * only JSON values and `bigint` arrive there intact.
+   */
   payload: TPayload
-  pluginId?: string // Optional pluginId to filter events by plugin
+  /**
+   * The ID of the plugin that emitted the event, used to filter events by plugin.
+   */
+  pluginId?: string
 }
 // Used so no new server starts up when HMR happens
 declare global {
@@ -18,35 +34,85 @@ declare global {
 
   var __TANSTACK_DEVTOOLS_WSS_SERVER__: WebSocketServer | null
 
+  // The external servers an event bus is attached to
+  var __TANSTACK_DEVTOOLS_ATTACHED_SERVERS__: WeakSet<object> | undefined
+
   var __TANSTACK_EVENT_TARGET__: EventTarget | null
 }
+
+// Several event buses can share the event target, for example while Vite restarts, but the listeners
+// on it must receive each event only once.
+const deliveredEvents = new WeakSet<Event>()
+
+// How the start of each standalone server went, for the buses that take the server over
+const startups = new WeakMap<http.Server, Promise<number>>()
 
 /**
  * A minimal server interface that both `http.Server` and `http2.Http2SecureServer` satisfy.
  * Used so the event bus can piggyback on any compatible server without depending on http2 types directly.
  */
 export interface HttpServerLike {
+  /**
+   * Adds a listener. The event bus listens to `request`, `upgrade` and `close`.
+   */
   on: (event: string, listener: (...args: Array<any>) => void) => this
+  /**
+   * Removes a listener added with `on`. Called when the event bus stops.
+   */
   removeListener: (
     event: string,
     listener: (...args: Array<any>) => void,
   ) => this
+  /**
+   * Returns the address the server is bound to, or `null` if it is not listening yet. The event bus
+   * reads its port from here.
+   */
   address: () => ReturnType<http.Server['address']>
 }
 
+/**
+ * Options for {@link ServerEventBus}.
+ */
 export interface ServerEventBusConfig {
+  /**
+   * The port to listen on. If it is already in use, the operating system assigns a free one instead.
+   * Ignored when attached to an `httpServer` that is already listening.
+   * @defaultValue 4206
+   */
   port?: number | undefined
+  /**
+   * The host to listen on. Ignored when `httpServer` is set.
+   * @defaultValue 'localhost'
+   */
   host?: string | undefined
+  /**
+   * Set this to `true` to log connections and events to the console.
+   * @defaultValue false
+   */
   debug?: boolean | undefined
   /**
    * An external HTTP server to attach to instead of creating a standalone one.
    * When provided, the event bus will add its SSE/POST/WS handlers to this server
    * instead of creating and listening on its own server.
+   * The event bus stops when this server closes.
    * Useful for piggybacking on Vite's HTTPS-enabled server.
    */
   httpServer?: HttpServerLike | undefined
 }
 
+/**
+ * The `ServerEventBus` connects the devtools in the browser to code running in the dev server. Events
+ * emitted on the server reach the listeners on the server and every connected browser, over WebSocket
+ * or server-sent events. Events received from a browser only reach the listeners on the server.
+ *
+ * Server listeners share one `EventTarget`, stored on `globalThis.__TANSTACK_EVENT_TARGET__`, which
+ * is where an `EventClient` running on the server finds the bus.
+ * @example
+ * ```ts
+ * const bus = new ServerEventBus({ port: 4206 })
+ * const port = await bus.start()
+ * ```
+ */
 export class ServerEventBus {
   #eventTarget: EventTarget
   #clients = new Set<WebSocket>()
@@ -66,13 +132,18 @@ export class ServerEventBus {
   #dispatcher = (e: Event) => {
     const event = (e as CustomEvent).detail
     this.debugLog('Dispatching event from dispatcher, forwarding', event)
-    this.emit(event)
+    this.emitEventToClients(event)
+    if (!deliveredEvents.has(e)) {
+      deliveredEvents.add(e)
+      this.emitToServer(event)
+    }
   }
+  #externalCloseHandler = () => this.stop()
   #connectFunction = () => {
     this.debugLog(
       'Connection request made to event-bus, replying back with success',
     )
-    this.#eventTarget.dispatchEvent(new CustomEvent('tanstack-connect-success'))
+    this.announce()
   }
   constructor({
     port = 4206,
@@ -88,9 +159,12 @@ export class ServerEventBus {
     if (!globalThis.__TANSTACK_EVENT_TARGET__) {
       globalThis.__TANSTACK_EVENT_TARGET__ = this.#eventTarget
     }
-    this.#server = globalThis.__TANSTACK_DEVTOOLS_SERVER__ ?? null
-    this.#wssServer = globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ ?? null
     this.#externalServer = httpServer ?? null
+    // An external server needs its own handlers, so only a standalone server is reused
+    if (!this.#externalServer) {
+      this.#server = globalThis.__TANSTACK_DEVTOOLS_SERVER__ ?? null
+      this.#wssServer = globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ ?? null
+    }
     this.#debug = debug
     this.debugLog('Initializing server event bus')
   }
@@ -126,9 +200,9 @@ export class ServerEventBus {
     }
   }
 
-  private emit(event: TanStackDevtoolsEvent<string>) {
-    this.emitEventToClients(event)
-    this.emitToServer(event)
+  // Connects the event clients that asked for a bus before this one was running
+  private announce() {
+    this.#eventTarget.dispatchEvent(new CustomEvent('tanstack-connect-success'))
   }
 
   private createSSEServer() {
@@ -179,8 +253,17 @@ export class ServerEventBus {
 
     const wss = new WebSocketServer({ noServer: true })
     this.#wssServer = wss
-    globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ = wss
+    if (!this.#externalServer) {
+      globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ = wss
+    }
     return wss
+  }
+
+  private readPort(server: HttpServerLike | null) {
+    const address = server?.address()
+    if (typeof address === 'object' && address) {
+      this.#port = address.port
+    }
   }
 
   private handleNewConnection(wss: WebSocketServer) {
@@ -199,14 +282,59 @@ export class ServerEventBus {
     })
   }
 
+  /**
+   * Starts accepting connections, either on a server of its own or on the configured `httpServer`.
+   * Does nothing unless `NODE_ENV` is `development`. It also starts nothing if an earlier event bus
+   * left a server of its own on `globalThis` or is attached to the same `httpServer`, so that hot
+   * reloads do not start another. If a server on `globalThis` is still starting, this waits for it and
+   * starts another one only if it fails.
+   * @returns The port in use, including that of a server started earlier, or the configured port if
+   * no server is listening. The two differ if the configured port was taken, for example.
+   * @throws {Error} If the server cannot listen for a reason other than a port in use, such as an unknown
+   * host, or if the bus is stopped before it listens. Nothing is left running then, so a later `start`
+   * tries again.
+   * @example
+   * ```ts
+   * const bus = new ServerEventBus()
+   *
+   * const port = await bus.start()
+   * ```
+   */
   start(): Promise<number> {
-    return new Promise((resolve) => {
+    const pending = this.#server
+    const startup = pending && startups.get(pending)
+    if (startup) {
+      return startup.then(
+        (port) => (this.#port = port),
+        (err) => {
+          // This bus was stopped, or is the one that failed
+          if (this.#server !== pending) {
+            throw err
+          }
+          // The server never came up, so take over a newer one or start one
+          this.#server = globalThis.__TANSTACK_DEVTOOLS_SERVER__ ?? null
+          this.#wssServer = globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ ?? null
+          return this.start()
+        },
+      )
+    }
+
+    const started = new Promise<number>((resolve, reject) => {
       if (process.env.NODE_ENV !== 'development') {
         resolve(this.#port)
         return
       }
       if (this.#server || this.#wssServer) {
         // console.warn('Server is already running')
+        this.readPort(this.#server ?? this.#externalServer)
+        resolve(this.#port)
+        return
+      }
+
+      const attachedServers =
+        (globalThis.__TANSTACK_DEVTOOLS_ATTACHED_SERVERS__ ??= new WeakSet())
+      if (this.#externalServer && attachedServers.has(this.#externalServer)) {
+        this.readPort(this.#externalServer)
         resolve(this.#port)
         return
       }
@@ -232,6 +360,12 @@ export class ServerEventBus {
           req: http.IncomingMessage,
           res: http.ServerResponse,
         ) => {
+          // Another listener of the server already answered, for example to
+          // refuse the request. Answering again would throw and end the process.
+          if (res.headersSent) {
+            return
+          }
+
           if (req.url === '/__devtools/sse') {
             res.writeHead(200, {
               'Content-Type': 'text/event-stream',
@@ -282,13 +416,12 @@ export class ServerEventBus {
 
         this.#externalServer.on('request', this.#externalRequestHandler)
         this.#externalServer.on('upgrade', this.#externalUpgradeHandler)
+        this.#externalServer.on('close', this.#externalCloseHandler)
+        attachedServers.add(this.#externalServer)
 
-        // Resolve port from the external server's address
-        const address = this.#externalServer.address()
-        if (typeof address === 'object' && address) {
-          this.#port = address.port
-        }
+        this.readPort(this.#externalServer)
         this.debugLog(`Attached to external server on port ${this.#port}`)
+        this.announce()
         resolve(this.#port)
         return
       }
@@ -310,40 +443,85 @@ export class ServerEventBus {
         }
       })
 
+      // Leaves no global server behind, as later buses would take it for a running one
+      const clearGlobals = () => {
+        if (globalThis.__TANSTACK_DEVTOOLS_SERVER__ === server) {
+          globalThis.__TANSTACK_DEVTOOLS_SERVER__ = null
+        }
+        if (globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ === wss) {
+          globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__ = null
+        }
+      }
+
+      // Only `stop` closes the server before it listens. The bus may have been started again since,
+      // so this must not stop it.
+      const onEarlyClose = () => {
+        clearGlobals()
+        reject(new Error('The event bus was stopped before it was listening'))
+      }
+      server.once('close', onEarlyClose)
+
+      const fail = (err: unknown) => {
+        server.removeListener('close', onEarlyClose)
+        this.stop()
+        clearGlobals()
+        reject(err)
+      }
+
       const tryListen = (port: number) => {
-        server.listen(port, this.#host, () => {
-          const address = server.address()
-          if (typeof address === 'object' && address) {
-            this.#port = address.port
-          }
-          this.debugLog(`Listening on http://${this.#host}:${this.#port}`)
-          resolve(this.#port)
-        })
+        try {
+          server.listen(port, this.#host, () => {
+            server.removeListener('close', onEarlyClose)
+            this.readPort(server)
+            this.debugLog(`Listening on http://${this.#host}:${this.#port}`)
+            this.announce()
+            resolve(this.#port)
+          })
+        } catch (err) {
+          // `listen` throws instead of emitting `error` if the port is out of range
+          fail(err)
+        }
       }
 
       // Handle EADDRINUSE by retrying with port 0 (OS-assigned)
       server.on('error', (err: NodeJS.ErrnoException) => {
+        // A server that is already listening keeps running
+        if (server.listening) {
+          this.debugLog('Server error', err)
+          return
+        }
         if (err.code === 'EADDRINUSE') {
           this.debugLog(
             `Port ${this.#port} is in use, trying OS-assigned port...`,
           )
           // Use port 0 to let OS assign an available port
           tryListen(0)
+          return
         }
+        fail(err)
       })
 
       tryListen(this.#port)
     })
+    if (this.#server) {
+      startups.set(this.#server, started)
+    }
+    return started
   }
 
   /**
-   * Get the port the server is listening on.
-   * This may differ from the configured port if the original port was in use.
+   * The port the server is listening on, or the configured port before `start` has resolved. The two
+   * may differ if the configured port was in use.
+   * @returns The current port, starting out as the `port` option.
    */
   get port(): number {
     return this.#port
   }
 
+  /**
+   * Stops sending events to browsers and accepting new connections. A server created by the event bus
+   * is closed, while an external `httpServer` keeps running and only loses the handlers added to it.
+   */
   stop() {
     // Only close the server if we own it (standalone mode)
     if (!this.#externalServer) {
@@ -365,6 +543,10 @@ export class ServerEventBus {
           this.#externalUpgradeHandler,
         )
         this.#externalUpgradeHandler = null
+        this.#externalServer.removeListener('close', this.#externalCloseHandler)
+        globalThis.__TANSTACK_DEVTOOLS_ATTACHED_SERVERS__?.delete(
+          this.#externalServer,
+        )
       }
       this.debugLog('Detached from external server')
     }

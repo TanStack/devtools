@@ -1,3 +1,4 @@
+// cspell:ignore Anoudis bevor dimano dimitrianoudi Dimitris santosvilanculos Vilanculos
 /**
  * Plugin Registry - Metadata for TanStack and third-party devtools plugins
  *
@@ -10,64 +11,93 @@
  * External companies can open PRs to add their plugins here!
  */
 
+/**
+ * Describes a devtools plugin in the marketplace, and what a project needs to use it.
+ */
 export interface PluginMetadata {
-  /** Package name (e.g., '@tanstack/react-query-devtools') */
+  /** The npm package of the plugin (e.g., '@tanstack/react-query-devtools'). */
   packageName: string
 
-  /** Display title shown in the marketplace card */
+  /**
+   * The heading of the marketplace card. It is also the name given to a `'jsx'` plugin when the
+   * marketplace adds it to the devtools.
+   */
   title: string
 
-  /** Short description of what the plugin does */
+  /**
+   * A short description of what the plugin does, shown on the card while the plugin can be added.
+   */
   description?: string
 
-  /** URL to a logo image (SVG, PNG, etc.) */
+  /** The URL of a logo image (SVG, PNG, etc.). A package icon is shown without it. */
   logoUrl?: string
 
-  /** Required package dependency */
+  /** The package the project must already depend on before the plugin can be installed. */
   requires?: {
-    /** Required package name (e.g., '@tanstack/react-query') */
+    /** The name of the required package (e.g., '@tanstack/react-query'). */
     packageName: string
-    /** Minimum required version (semver) */
+    /** The lowest supported version (semver), inclusive. */
     minVersion: string
-    /** Maximum version (if there's a known breaking change) */
+    /**
+     * The highest supported version, inclusive, for when a later one is known to break the plugin.
+     */
     maxVersion?: string
   }
 
-  /** Plugin import configuration */
+  /**
+   * How to import the plugin and add it to the user's devtools file. Without it, the marketplace
+   * can install the package but not add the plugin.
+   */
   pluginImport?: {
-    /** The exact name to import from the package (e.g., 'FormDevtoolsPlugin' or 'ReactQueryDevtoolsPanel') */
+    /**
+     * The exact name to import from the package (e.g., 'formDevtoolsPlugin' or
+     * 'ReactQueryDevtoolsPanel'). It must be a named export.
+     */
     importName: string
-    /** Whether this is a JSX component or a function that returns a plugin */
+    /**
+     * The subpath of the package to import from, without a leading "./" (e.g., 'react' for
+     * '@tanstack/devtools-a11y/react'). The package itself is used without it.
+     */
+    subpath?: string
+    /** Whether the import is a JSX component to render or a function that returns a plugin. */
     type: 'jsx' | 'function'
   }
 
-  /** Custom plugin ID pattern for matching against registered plugins in devtools.
-   * If specified, this will be used to match plugin IDs that may have suffixes.
-   * For example, pluginId: "tanstack-form" will match "tanstack-form-4" in devtools.
-   * The default behavior of devtools is to lowercase the package name and replace non-alphanumeric characters with -
-   * so if the name of the plugin is "My awesome Plugin", the default pluginId would be "my-awesome-plugin".
+  /**
+   * The text that identifies the plugin among the ones registered in the devtools. It matches any
+   * registered ID that contains it, ignoring case, so "tanstack-form" matches "tanstack-form-4".
+   *
+   * A plugin registered without an ID gets one from its name: lowercased, with whitespace replaced
+   * by "-" and its index at the end, so "My awesome Plugin" becomes "my-awesome-plugin-0". Without
+   * `pluginId`, the package name is compared with the registered IDs word by word.
    */
   pluginId?: string
 
-  /** Official documentation URL / URL to the docs on how to implement devtools */
+  /**
+   * The URL of the official docs, or of the docs on how to set up the devtools. Linked from the
+   * card.
+   */
   docsUrl?: string
 
-  /** Plugin author/maintainer */
+  /** The author or maintainer of the plugin. Not shown in the marketplace. */
   author?: string
 
-  /** Repository URL */
+  /** The URL of the source repository. Not shown in the marketplace. */
   repoUrl?: string
 
-  /** Framework this plugin supports */
+  /**
+   * The framework the plugin supports. The marketplace only offers plugins for the framework of the
+   * project, and those marked `'other'`, which fit any project.
+   */
   framework: 'react' | 'solid' | 'vue' | 'svelte' | 'angular' | 'other'
 
-  /** Mark as featured to appear in the Featured section with animated border */
+  /** Set this to `true` to list the plugin in the Featured section, with a distinct border. */
   featured?: boolean
 
-  /** Mark as new to show a "New" banner on the card */
+  /** Set this to `true` to show a "New" label next to the title. */
   isNew?: boolean
 
-  /** Tags for filtering and categorization */
+  /** The tags shown on the card, which users can filter the marketplace by. */
   tags?: Array<string>
 }
 
@@ -150,7 +180,7 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
       minVersion: '1.23.0',
     },
     pluginImport: {
-      importName: 'FormDevtoolsPlugin',
+      importName: 'formDevtoolsPlugin',
       type: 'function',
     },
     pluginId: 'tanstack-form',
@@ -169,7 +199,7 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
       minVersion: '1.23.0',
     },
     pluginImport: {
-      importName: 'FormDevtoolsPlugin',
+      importName: 'formDevtoolsPlugin',
       type: 'function',
     },
     pluginId: 'tanstack-form',
@@ -215,10 +245,11 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
     description:
       'Audit accessibility issues in real-time with axe-core. Supports WCAG 2.1/2.2, live monitoring, and visual overlays.',
     pluginImport: {
-      importName: 'createA11yPlugin',
+      importName: 'a11yDevtoolsPlugin',
+      subpath: 'react',
       type: 'function',
     },
-    pluginId: 'devtools-a11y',
+    pluginId: 'tanstack-a11y',
     docsUrl: 'https://tanstack.com/devtools/latest/docs/plugins/a11y',
     author: 'TanStack',
     framework: 'react',
@@ -264,11 +295,7 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
       packageName: '@tanstack/react-router',
       minVersion: '1.0.0',
     },
-    // default export registers the plugin
-    pluginImport: {
-      importName: 'registerPrefetchHeatmapPlugin',
-      type: 'function',
-    },
+    // No `pluginImport`: the default export needs a host object, so it cannot be called in `plugins`
     // helps the host match your plugin deterministically
     pluginId: 'prefetch-heatmap',
     // show a nice card in the marketplace
@@ -289,10 +316,10 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
     title: 'Inertia 3 Devtools',
     description: 'Inertia 3 devtools built on top of TanStack DevTools',
     pluginImport: {
-      importName: 'inertiaDevtoolsPlugin',
+      importName: 'inertia3DevtoolsPlugin',
       type: 'function',
     },
-    pluginId: 'inertia-devtools',
+    pluginId: 'inertia',
     logoUrl:
       'https://raw.githubusercontent.com/santosvilanculos/bevor/main/logo.png',
     docsUrl:
@@ -330,7 +357,8 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
 }
 
 /**
- * Get all registered plugin metadata
+ * Returns every plugin in the registry, whatever framework it is for.
+ * @returns The plugins in the order they are listed in the registry.
  */
 export function getAllPluginMetadata(): Array<PluginMetadata> {
   return Object.values(PLUGIN_REGISTRY)

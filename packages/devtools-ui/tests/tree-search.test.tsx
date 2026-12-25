@@ -258,9 +258,9 @@ describe('Tree search', () => {
       <JsonTree
         value={value}
         pageSize={10000}
-        filter={({ value }) => {
-          seen.push(value)
-          return value === 'item0' || value === 'item404'
+        filter={(node) => {
+          seen.push(node.value)
+          return node.value === 'item0' || node.value === 'item404'
         }}
       />
     ))

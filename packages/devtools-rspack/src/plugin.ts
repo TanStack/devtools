@@ -5,6 +5,7 @@ import {
   DEFAULT_EDITOR_CONFIG,
   addPluginToDevtools,
   emitOutdatedDeps,
+  getDevServerOrigin,
   getDevtoolsFileId,
   handleDevToolsRequest,
   handleOpenSource,
@@ -24,7 +25,6 @@ import type {
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { PackageJson } from '@tanstack/devtools-client'
 
 const require = createRequire(import.meta.url)
 const DIRNAME = path.dirname(fileURLToPath(import.meta.url))
@@ -37,6 +37,12 @@ const DEFAULT_LEVELS: Array<ConsoleLevel> = [
 ]
 const PLUGIN = '@tanstack/devtools-rspack'
 const DEFAULT_DEV_SERVER_PORT = 8080
+// Looking up the host can take long, so compilations only wait this long for the bus.
+const BUS_START_TIMEOUT = 1000
+
+// Settles once the connection holds the bound port. Shared by all compilers, as
+// the dev server only calls the `setupMiddlewares` of one of them.
+let busReady: Promise<unknown> = Promise.resolve()
 
 /**
  * Resolves the emitted loader module. At runtime the plugin executes from
@@ -44,6 +50,7 @@ const DEFAULT_DEV_SERVER_PORT = 8080
  * tests it runs from `src/plugin.ts` and the sibling is `src/loader.ts`. Try the
  * candidates in order; fall back to the expected built path so the injected rule
  * still carries a `loader` string even before the package is built.
+ * @returns The absolute path of the loader.
  */
 function resolveLoaderPath(): string {
   const candidates = ['loader.js', 'loader.cjs', 'loader.mjs', 'loader.ts']
@@ -57,12 +64,22 @@ function resolveLoaderPath(): string {
   return path.join(DIRNAME, 'loader.js')
 }
 
+/**
+ * The `TanStackDevtoolsRspackPlugin` adds the devtools loader to a compiler and, in development,
+ * connects the devtools to its dev server. The `devtools` function creates one.
+ */
 export class TanStackDevtoolsRspackPlugin {
   private args: TanStackDevtoolsConfig
   constructor(args?: TanStackDevtoolsConfig) {
     this.args = args ?? {}
   }
 
+  /**
+   * Changes the options of the compiler: adds the loader rules, and in development wraps
+   * `devServer.setupMiddlewares`, which starts the event bus when the dev server calls it. Called
+   * by Rspack.
+   * @param compiler - The compiler to change. Its `mode` decides whether this is development.
+   */
   apply(compiler: any) {
     const args = this.args
     const isDev = compiler.options.mode === 'development'
@@ -111,11 +128,25 @@ export class TanStackDevtoolsRspackPlugin {
     // Record the dev-server origin early so it is available even before the
     // first `setupMiddlewares` call. The `__tsd/*` endpoints are mounted on the
     // dev server, so enhanced-log / SSR-console-pipe URLs must target IT (not the
-    // event bus). Refined with the real port once the dev server is known.
+    // event bus). Refined with the real port and protocol once the dev server is
+    // known.
     setDevServerOrigin({
       port: compiler.options.devServer?.port ?? DEFAULT_DEV_SERVER_PORT,
       host: 'localhost',
       protocol: 'http',
+    })
+
+    // The loader writes the dev-server protocol and port into user modules, so
+    // modules cached for another origin must not be restored from Rspack's
+    // persistent cache. Rspack reads the cache version after the first
+    // `beforeCompile`, when `setupMiddlewares` has already recorded the real
+    // protocol and port.
+    compiler.hooks.beforeCompile.tap(PLUGIN, () => {
+      const cache = compiler.options.experiments?.cache
+      if (cache?.type !== 'persistent') return
+      const origin = getDevServerOrigin()
+      const suffix = `|${PLUGIN}:${origin?.protocol}:${origin?.port}`
+      if (!cache.version.endsWith(suffix)) cache.version += suffix
     })
 
     const serverBusEnabled = args.eventBusConfig?.enabled ?? true
@@ -134,15 +165,16 @@ export class TanStackDevtoolsRspackPlugin {
     // Vite `await`s the bound port before any transform runs; rspack's `apply`
     // is synchronous and cannot await, so record the connection EAGERLY (before
     // any compilation transform reads it via `getDevtoolsConnection`) with the
-    // preferred port/host. This bakes a custom `eventBusConfig.port`/host into
-    // the loader's placeholder replacement for the common case. The actual
-    // bound port is refined once `bus.start()` resolves (covers EADDRINUSE).
+    // preferred port/host. The actual bound port is refined once `bus.start()`
+    // resolves (covers EADDRINUSE). Rspack starts the first compilation after
+    // `setupMiddlewares` ran, so `beforeCompile` can wait for that port.
     if (serverBusEnabled) {
       setDevtoolsConnection({
         port: preferredPort,
         host: busHost,
         protocol: 'http',
       })
+      compiler.hooks.beforeCompile.tapPromise(PLUGIN, () => busReady)
     }
 
     // Seed the shared in-process event target BEFORE any `devtoolsEventClient`
@@ -195,7 +227,7 @@ export class TanStackDevtoolsRspackPlugin {
       middlewares: Array<any>,
       server: any,
     ) => {
-      // Refine the dev-server origin with the real, resolved port.
+      // Refine the dev-server origin with the real, resolved port and protocol.
       const devServerPort =
         server?.options?.port ??
         compiler.options.devServer?.port ??
@@ -203,7 +235,7 @@ export class TanStackDevtoolsRspackPlugin {
       setDevServerOrigin({
         port: devServerPort,
         host: 'localhost',
-        protocol: 'http',
+        protocol: server?.isTlsServer ? 'https' : 'http',
       })
 
       // Start the event bus once (deferred here rather than in `apply` so unit
@@ -218,7 +250,7 @@ export class TanStackDevtoolsRspackPlugin {
           host: busHost,
         })
         // start() handles EADDRINUSE and returns the actual bound port.
-        bus
+        const started = bus
           .start()
           .then((port) =>
             setDevtoolsConnection({ port, host: busHost, protocol: 'http' }),
@@ -231,6 +263,10 @@ export class TanStackDevtoolsRspackPlugin {
               err,
             ),
           )
+        busReady = Promise.race([
+          started,
+          new Promise((resolve) => setTimeout(resolve, BUS_START_TIMEOUT)),
+        ])
       }
 
       const base = prev ? prev(middlewares, server) : middlewares
@@ -268,19 +304,19 @@ export class TanStackDevtoolsRspackPlugin {
                     }
                   },
                   onConsolePipeSSE: (
-                    res: ServerResponse,
-                    req: IncomingMessage,
+                    sseRes: ServerResponse,
+                    sseReq: IncomingMessage,
                   ) => {
-                    res.setHeader('Content-Type', 'text/event-stream')
-                    res.setHeader('Cache-Control', 'no-cache')
-                    res.setHeader('Connection', 'keep-alive')
-                    res.setHeader('Access-Control-Allow-Origin', '*')
-                    ;(res as any).flushHeaders?.()
+                    sseRes.setHeader('Content-Type', 'text/event-stream')
+                    sseRes.setHeader('Cache-Control', 'no-cache')
+                    sseRes.setHeader('Connection', 'keep-alive')
+                    sseRes.setHeader('Access-Control-Allow-Origin', '*')
+                    ;(sseRes as any).flushHeaders?.()
 
                     const clientId = ++sseClientId
-                    sseClients.push({ res, id: clientId })
+                    sseClients.push({ res: sseRes, id: clientId })
 
-                    req.on('close', () => {
+                    sseReq.on('close', () => {
                       const index = sseClients.findIndex(
                         (c) => c.id === clientId,
                       )
@@ -313,31 +349,35 @@ export class TanStackDevtoolsRspackPlugin {
   }
 
   private wirePackageManager(compiler: any, logging: boolean) {
-    let packageJson: PackageJson | null = null
-    let outdatedDeps: ReturnType<typeof emitOutdatedDeps> =
-      Promise.resolve(null)
+    // Kept between mounts, because looking them up runs the package manager.
+    let outdatedDeps: ReturnType<typeof emitOutdatedDeps> | null = null
 
-    const refresh = async () => {
-      packageJson = await readPackageJson()
-      outdatedDeps = emitOutdatedDeps()
-    }
+    // The event target outlives the dev server, so listen only while watching.
+    // Stopping a dev server closes the watching but not the compiler, so
+    // `shutdown` does not run, and the same compiler can be watched again.
+    let removeListeners: (() => void) | null = null
+    compiler.hooks.watchClose?.tap(PLUGIN, () => {
+      removeListeners?.()
+      removeListeners = null
+    })
 
-    // Prime package.json/outdated deps once the first compilation finishes.
+    // Prime outdated deps once the first compilation finishes.
     compiler.hooks.done.tap(PLUGIN, () => {
-      if (!packageJson) void refresh()
+      outdatedDeps ??= emitOutdatedDeps()
     })
 
     // Re-read package.json on rebuilds, but ONLY when package.json actually
     // changed (Vite's handleHotUpdate analog gates on
-    // `file.endsWith('package.json')`). `refresh()` runs `emitOutdatedDeps()`,
-    // which spawns a `pnpm/npm outdated` subprocess, so running it on every
-    // rebuild would be wasteful. In rspack/webpack the changed paths for a
-    // rebuild are on `compiler.modifiedFiles` (a Set of absolute paths).
+    // `file.endsWith('package.json')`). `emitOutdatedDeps()` spawns a
+    // `pnpm/npm outdated` subprocess, so running it on every rebuild would be
+    // wasteful. In rspack/webpack the changed paths for a rebuild are on
+    // `compiler.modifiedFiles` (a Set of absolute paths).
     compiler.hooks.watchRun?.tapPromise?.(PLUGIN, async () => {
+      removeListeners ??= addListeners()
       const modified: Set<string> | undefined = compiler.modifiedFiles
       // `modifiedFiles` is undefined on the first watch run — prime deps once.
       if (!modified) {
-        if (!packageJson) await refresh()
+        outdatedDeps ??= emitOutdatedDeps()
         return
       }
       // Normalize `\` -> `/` so the basename check is separator-agnostic.
@@ -348,131 +388,156 @@ export class TanStackDevtoolsRspackPlugin {
         )
       })
       if (packageJsonChanged) {
-        await refresh()
+        outdatedDeps = emitOutdatedDeps()
         // Push the fresh package.json to connected clients (Vite's
         // handleHotUpdate emits `package-json-read` on a package.json change).
-        devtoolsEventClient.emit('package-json-read', { packageJson })
-      }
-    })
-
-    // Whenever a client mounts, send it the current package info.
-    devtoolsEventClient.on('mounted', async () => {
-      devtoolsEventClient.emit('outdated-deps-read', {
-        outdatedDeps: await outdatedDeps,
-      })
-      devtoolsEventClient.emit('package-json-read', { packageJson })
-    })
-
-    devtoolsEventClient.on('install-devtools', async (event) => {
-      const result = await installPackage(event.payload.packageName)
-      devtoolsEventClient.emit('devtools-installed', {
-        packageName: event.payload.packageName,
-        success: result.success,
-        error: result.error,
-      })
-
-      if (result.success) {
-        const { packageName, pluginName, pluginImport } = event.payload
-        if (logging) {
-          console.log(
-            chalk.blueBright(
-              `[@tanstack/devtools-rspack] Auto-adding ${packageName} to devtools...`,
-            ),
-          )
-        }
-        const injectResult = addPluginToDevtools(
-          getDevtoolsFileId(),
-          packageName,
-          pluginName,
-          pluginImport,
-        )
-        if (injectResult.success) {
-          devtoolsEventClient.emit('plugin-added', {
-            packageName,
-            success: true,
-          })
-          devtoolsEventClient.emit('package-json-read', {
-            packageJson: await readPackageJson(),
-          })
-        }
-      }
-    })
-
-    devtoolsEventClient.on('add-plugin-to-devtools', (event) => {
-      const { packageName, pluginName, pluginImport } = event.payload
-      if (logging) {
-        console.log(
-          chalk.blueBright(
-            `[@tanstack/devtools-rspack] Adding ${packageName} to devtools...`,
-          ),
-        )
-      }
-      const result = addPluginToDevtools(
-        getDevtoolsFileId(),
-        packageName,
-        pluginName,
-        pluginImport,
-      )
-      devtoolsEventClient.emit('plugin-added', {
-        packageName,
-        success: result.success,
-        error: result.error,
-      })
-    })
-
-    devtoolsEventClient.on('bump-package-version', async (event) => {
-      const {
-        packageName,
-        devtoolsPackage,
-        pluginName,
-        minVersion,
-        pluginImport,
-      } = event.payload
-      if (logging) {
-        console.log(
-          chalk.blueBright(
-            `[@tanstack/devtools-rspack] Bumping ${packageName} to version ${minVersion}...`,
-          ),
-        )
-      }
-      const packageWithVersion = minVersion
-        ? `${packageName}@^${minVersion}`
-        : packageName
-      const result = await installPackage(packageWithVersion)
-
-      if (!result.success) {
-        devtoolsEventClient.emit('devtools-installed', {
-          packageName: devtoolsPackage,
-          success: false,
-          error: result.error,
-        })
-        return
-      }
-
-      const fileId = getDevtoolsFileId()
-      if (!fileId) {
-        devtoolsEventClient.emit('devtools-installed', {
-          packageName: devtoolsPackage,
-          success: true,
-        })
-        return
-      }
-
-      const injectResult = injectPluginIntoFile(fileId, {
-        packageName: devtoolsPackage,
-        pluginName,
-        pluginImport,
-      })
-      devtoolsEventClient.emit('plugin-added', {
-        packageName: devtoolsPackage,
-        success: injectResult.success,
-        error: injectResult.error,
-      })
-      if (injectResult.success) {
         devtoolsEventClient.emit('package-json-read', {
           packageJson: await readPackageJson(),
         })
       }
     })
+
+    const addListeners = () => {
+      // Whenever a client mounts, send it the current package info.
+      const offMounted = devtoolsEventClient.on('mounted', async () => {
+        // Read it again, as Rspack only watches it if the compilation depends on
+        // it. Send it first, because the outdated dependencies can take seconds.
+        devtoolsEventClient.emit('package-json-read', {
+          packageJson: await readPackageJson(),
+        })
+        devtoolsEventClient.emit('outdated-deps-read', {
+          outdatedDeps: await outdatedDeps,
+        })
+      })
+
+      const offInstall = devtoolsEventClient.on(
+        'install-devtools',
+        async (event) => {
+          const result = await installPackage(event.payload.packageName)
+          devtoolsEventClient.emit('devtools-installed', {
+            packageName: event.payload.packageName,
+            success: result.success,
+            error: result.error,
+          })
+
+          if (result.success) {
+            const { packageName, pluginName, pluginImport } = event.payload
+            if (logging) {
+              console.log(
+                chalk.blueBright(
+                  `[@tanstack/devtools-rspack] Auto-adding ${packageName} to devtools...`,
+                ),
+              )
+            }
+            const injectResult = addPluginToDevtools(
+              getDevtoolsFileId(),
+              packageName,
+              pluginName,
+              pluginImport,
+            )
+            if (injectResult.success) {
+              devtoolsEventClient.emit('plugin-added', {
+                packageName,
+                success: true,
+              })
+              devtoolsEventClient.emit('package-json-read', {
+                packageJson: await readPackageJson(),
+              })
+            }
+          }
+        },
+      )
+
+      const offAddPlugin = devtoolsEventClient.on(
+        'add-plugin-to-devtools',
+        (event) => {
+          const { packageName, pluginName, pluginImport } = event.payload
+          if (logging) {
+            console.log(
+              chalk.blueBright(
+                `[@tanstack/devtools-rspack] Adding ${packageName} to devtools...`,
+              ),
+            )
+          }
+          const result = addPluginToDevtools(
+            getDevtoolsFileId(),
+            packageName,
+            pluginName,
+            pluginImport,
+          )
+          devtoolsEventClient.emit('plugin-added', {
+            packageName,
+            success: result.success,
+            error: result.error,
+          })
+        },
+      )
+
+      const offBumpVersion = devtoolsEventClient.on(
+        'bump-package-version',
+        async (event) => {
+          const {
+            packageName,
+            devtoolsPackage,
+            pluginName,
+            minVersion,
+            pluginImport,
+          } = event.payload
+          if (logging) {
+            console.log(
+              chalk.blueBright(
+                `[@tanstack/devtools-rspack] Bumping ${packageName} to version ${minVersion}...`,
+              ),
+            )
+          }
+          const packageWithVersion = minVersion
+            ? `${packageName}@^${minVersion}`
+            : packageName
+          const result = await installPackage(packageWithVersion)
+
+          if (!result.success) {
+            devtoolsEventClient.emit('devtools-installed', {
+              packageName: devtoolsPackage,
+              success: false,
+              error: result.error,
+            })
+            return
+          }
+
+          const fileId = getDevtoolsFileId()
+          // The bump itself worked, so do not report a failure to add the plugin
+          if (!fileId || !pluginImport) {
+            devtoolsEventClient.emit('devtools-installed', {
+              packageName: devtoolsPackage,
+              success: true,
+            })
+            return
+          }
+
+          const injectResult = injectPluginIntoFile(fileId, {
+            packageName: devtoolsPackage,
+            pluginName,
+            pluginImport,
+          })
+          devtoolsEventClient.emit('plugin-added', {
+            packageName: devtoolsPackage,
+            success: injectResult.success,
+            error: injectResult.error,
+          })
+          if (injectResult.success) {
+            devtoolsEventClient.emit('package-json-read', {
+              packageJson: await readPackageJson(),
+            })
+          }
+        },
+      )
+
+      return () => {
+        offMounted()
+        offInstall()
+        offAddPlugin()
+        offBumpVersion()
+      }
+    }
   }
 }

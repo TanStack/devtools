@@ -5,7 +5,7 @@ import {
   PackageIcon,
   XCircleIcon,
 } from '@tanstack/devtools-ui'
-import { For, Show } from 'solid-js'
+import { For, Show, untrack } from 'solid-js'
 import { createStyles } from '../../styles/use-styles'
 import {
   getBadgeClass,
@@ -20,9 +20,16 @@ interface PluginCardComponentProps {
   onAction: (card: PluginCard) => void
 }
 
+/**
+ * Renders a plugin with its state in the project and a button to install or add it. While an action
+ * runs, and after it ends, its status replaces the button.
+ * @param props - The card, and the callback for a click on the button.
+ * @returns The card element.
+ */
 export const PluginCardComponent = (props: PluginCardComponentProps) => {
   const styles = createStyles()
-  const { card } = props
+  // `<For>` creates a new component for each new card object
+  const card = untrack(() => props.card)
 
   return (
     <div
@@ -76,10 +83,12 @@ export const PluginCardComponent = (props: PluginCardComponentProps) => {
               ? `For different framework projects`
               : card.actionType === 'already-installed'
                 ? `Active in your devtools`
-                : card.actionType === 'version-mismatch'
-                  ? card.versionInfo?.reason || 'Version incompatible'
-                  : card.metadata?.description ||
-                    `For ${card.requiredPackageName}`}
+                : card.actionType === 'add-manually'
+                  ? `Installed. Add it to the plugins of your devtools yourself`
+                  : card.actionType === 'version-mismatch'
+                    ? card.versionInfo?.reason || 'Version incompatible'
+                    : card.metadata?.description ||
+                      `For ${card.requiredPackageName}`}
         </p>
         <Show when={card.versionInfo}>
           <p class={styles().pluginMarketplaceCardVersionInfo}>
@@ -153,6 +162,7 @@ export const PluginCardComponent = (props: PluginCardComponentProps) => {
             card.actionType === 'requires-package' ||
             card.actionType === 'wrong-framework' ||
             card.actionType === 'already-installed' ||
+            card.actionType === 'add-manually' ||
             card.actionType === 'version-mismatch'
           }
           class={

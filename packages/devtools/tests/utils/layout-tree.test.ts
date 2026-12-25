@@ -104,7 +104,7 @@ describe('flattenTabs / lookups', () => {
 })
 
 describe('closeTab', () => {
-  it('keeps the neighbour selected when an earlier tab goes', () => {
+  it('keeps the neighbor selected when an earlier tab goes', () => {
     const next = closeTab(group('g0', ['a', 'b', 'c'], 2), 'a')
     expect(next).toStrictEqual(group('g0', ['b', 'c'], 1))
     expectWellFormed(next)
@@ -833,7 +833,7 @@ describe('repairLayout', () => {
     expectWellFormed(repaired)
   })
 
-  it('renormalises sizes that do not sum to 1', () => {
+  it('renormalizes sizes that do not sum to 1', () => {
     const tree = split(
       'row',
       [group('g0', ['a']), group('g1', ['b'])],
@@ -879,7 +879,7 @@ describe('repairLayout', () => {
     expectWellFormed(repaired)
   })
 
-  it('salvages plugin ids from an unrecognisable shape', () => {
+  it('salvages plugin ids from an unrecognizable shape', () => {
     // The arrangement is lost, but the plugins that were open stay open.
     const repaired = repairLayout(
       { totally: 'wrong', but: ['a', { nested: 'c' }, 'unknown'] },

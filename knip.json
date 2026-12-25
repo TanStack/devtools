@@ -1,11 +1,16 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "ignoreDependencies": ["@faker-js/faker", "eslint-plugin-unused-imports"],
+  "ignoreDependencies": [
+    "@cspell/eslint-plugin",
+    "@faker-js/faker",
+    "eslint-plugin-jsdoc",
+    "eslint-plugin-unused-imports"
+  ],
   "ignoreWorkspaces": ["examples/**", "e2e/**"],
   "workspaces": {
     ".": {
       "ignore": [".source/workflows/*.ts"],
-      "ignoreDependencies": ["@tanstack/intent"],
+      "ignoreDependencies": ["@solidjs/web", "@tanstack/intent", "preact"],
       "entry": ["scripts/generate-docs.ts", "scripts/verify-links.ts"]
     },
     "packages/devtools-a11y": {
