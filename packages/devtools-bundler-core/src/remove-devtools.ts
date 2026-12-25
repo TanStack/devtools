@@ -2,7 +2,12 @@ import MagicString from 'magic-string'
 import { parseSync } from 'oxc-parser'
 import { walk } from './ast-utils'
 import { isTanStackDevtoolsImport } from './devtools-packages'
-import type { JSXElement, JSXOpeningElement } from 'oxc-parser'
+import type {
+  ImportDeclaration,
+  JSXElement,
+  JSXOpeningElement,
+  Node,
+} from 'oxc-parser'
 
 /**
  * Extracts the names of the components, functions and variables used in the `plugins` prop of a
@@ -89,6 +94,21 @@ function getPluginReferences(opening: JSXOpeningElement): Array<string> {
 }
 
 /**
+ * Checks whether an identifier only names a property, such as `b` in `a.b` and `{ b: 1 }`, and so
+ * never refers to a binding.
+ * @param node - The identifier to check.
+ * @param parentNode - The parent of the identifier.
+ * @returns `true` if it is a property name. `false` for computed names such as `b` in `a[b]`.
+ */
+function isPropertyName(node: Node, parentNode?: Node): boolean {
+  if (!parentNode) return false
+  if ('computed' in parentNode && parentNode.computed) return false
+  if ('key' in parentNode && parentNode.key === node) return true
+  if ('property' in parentNode && parentNode.property === node) return true
+  return parentNode.type === 'JSXAttribute' && parentNode.name === node
+}
+
+/**
  * Removes the TanStack devtools elements from a module, along with the devtools imports that are not
  * used anywhere else and named imports that were only used in their `plugins` prop. Elements that
  * are not direct children of another JSX element or fragment become `null`.
@@ -108,23 +128,25 @@ export function removeDevtools(code: string, id: string) {
     if (result.errors.length > 0) return
 
     const s = new MagicString(code)
+    const devtoolsImports = new Set<ImportDeclaration>()
     const devtoolsNames = new Set<string>()
     const pluginRefs: Array<string> = []
     const removedElements = new Set<JSXElement>()
 
-    // Pass 1: Collect devtools import names
+    // Pass 1: Collect devtools imports and their names
     walk(result.program, (node) => {
       if (
         node.type === 'ImportDeclaration' &&
         isTanStackDevtoolsImport(node.source.value)
       ) {
+        devtoolsImports.add(node)
         for (const spec of node.specifiers) {
           devtoolsNames.add(spec.local.name)
         }
       }
     })
 
-    if (devtoolsNames.size === 0) return
+    if (devtoolsImports.size === 0) return
 
     // Pass 2: Find and remove devtools JSX elements, collect plugin references.
     walk(result.program, (node, parentNode) => {
@@ -169,11 +191,14 @@ export function removeDevtools(code: string, id: string) {
 
     // Pass 3: Remove devtools and plugin imports that are no longer referenced
     const retainedNames = new Set<string>()
-    walk(result.program, (node) => {
+    walk(result.program, (node, parentNode) => {
       if (node.type === 'ImportDeclaration') return false
       if (node.type === 'JSXElement' && removedElements.has(node)) return false
       // Keep the import whenever the name might still refer to its binding.
-      if (node.type === 'Identifier' || node.type === 'JSXIdentifier') {
+      if (
+        (node.type === 'Identifier' || node.type === 'JSXIdentifier') &&
+        !isPropertyName(node, parentNode)
+      ) {
         retainedNames.add(node.name)
       }
       return undefined
@@ -181,7 +206,7 @@ export function removeDevtools(code: string, id: string) {
 
     walk(result.program, (node) => {
       if (node.type !== 'ImportDeclaration') return
-      const isDevtoolsImport = isTanStackDevtoolsImport(node.source.value)
+      const isDevtoolsImport = devtoolsImports.has(node)
       // Keep side-effect imports of other modules.
       if (!isDevtoolsImport && node.specifiers.length === 0) return
 

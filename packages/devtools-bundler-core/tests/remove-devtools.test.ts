@@ -708,6 +708,51 @@ export const a = 1
       expect(output!.code).toBe("import './styles.css'\nexport const a = 1\n")
     })
 
+    it('removes a side-effect import of the devtools that is the only devtools import', () => {
+      const output = removeDevtools(
+        `import '@tanstack/devtools'
+export const a = 1
+`,
+        'test.tsx',
+      )
+
+      expect(output!.code).toBe('export const a = 1\n')
+    })
+
+    it.each([
+      ['a member property', 'export const a = registry.TanStackDevtools'],
+      ['an object key', 'export const a = { TanStackDevtools: 1 }'],
+      ['a class member', 'export class A { TanStackDevtools = 1 }'],
+      ['a type member', 'export interface A { TanStackDevtools: string }'],
+      ['a JSX member', 'export const a = <Registry.TanStackDevtools />'],
+      ['a JSX attribute', 'export const a = <Registry TanStackDevtools />'],
+    ])('removes an import whose name is only used as %s', (_, usage) => {
+      const output = removeDevtools(
+        `import { TanStackDevtools } from '@tanstack/react-devtools'
+${usage}
+`,
+        'test.tsx',
+      )
+
+      expect(output!.code).toBe(`${usage}\n`)
+    })
+
+    it.each([
+      ['a computed member', 'export const a = registry[TanStackDevtools]'],
+      ['a computed key', 'export const a = { [TanStackDevtools]: 1 }'],
+      ['a shorthand property', 'export const a = { TanStackDevtools }'],
+      ['the object of a member', 'export const a = TanStackDevtools.name'],
+    ])('keeps an import used as %s', (_, usage) => {
+      expect(
+        removeDevtools(
+          `import { TanStackDevtools } from '@tanstack/react-devtools'
+${usage}
+`,
+          'test.tsx',
+        ),
+      ).toBeUndefined()
+    })
+
     it.each([
       [
         'a named specifier',
