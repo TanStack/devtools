@@ -9,6 +9,9 @@ function clearGlobals() {
   globalThis.__TANSTACK_EVENT_TARGET__ = null
 }
 
+// An address reserved for documentation, which no machine has
+const unavailable = { port: 0, host: '192.0.2.1' }
+
 describe('ServerEventBus', () => {
   let bus: ServerEventBus
   const originalNodeEnv = process.env.NODE_ENV
@@ -123,6 +126,156 @@ describe('ServerEventBus', () => {
       const port = await bus.start()
       expect(port).toBeGreaterThan(0)
     })
+
+    it.each([
+      ['EADDRNOTAVAIL', unavailable],
+      // `listen` throws this one instead of emitting it
+      ['ERR_SOCKET_BAD_PORT', { port: 70000 }],
+    ])(
+      'should reject with %s and leave nothing running',
+      async (code, config) => {
+        bus = new ServerEventBus(config)
+        await expect(bus.start()).rejects.toMatchObject({ code })
+        expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBeNull()
+        expect(globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__).toBeNull()
+
+        const connected = vi.fn<(event: Event) => void>()
+        const target = globalThis.__TANSTACK_EVENT_TARGET__!
+        target.addEventListener('tanstack-connect-success', connected)
+        target.dispatchEvent(new CustomEvent('tanstack-connect'))
+        expect(connected).not.toHaveBeenCalled()
+
+        // A dev server restart creates a new bus, here with a fixed config
+        bus = new ServerEventBus({ port: 0 })
+        await expect(bus.start()).resolves.toBeGreaterThan(0)
+        // Event clients that gave up on the failed bus only learn of the new one from this
+        expect(connected).toHaveBeenCalledTimes(1)
+        target.dispatchEvent(new CustomEvent('tanstack-connect'))
+        expect(connected).toHaveBeenCalledTimes(2)
+      },
+    )
+
+    it('should keep the servers another bus registered when it fails', async () => {
+      const failing = new ServerEventBus(unavailable)
+      bus = new ServerEventBus({ port: 0 })
+      const results = Promise.allSettled([failing.start(), bus.start()])
+      const server = globalThis.__TANSTACK_DEVTOOLS_SERVER__
+      const wss = globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__
+
+      await expect(results).resolves.toMatchObject([
+        { status: 'rejected' },
+        { status: 'fulfilled' },
+      ])
+      expect(server?.listening).toBe(true)
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBe(server)
+      expect(globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__).toBe(wss)
+    })
+
+    it('should start its own server if the one it waits for fails', async () => {
+      const failing = new ServerEventBus(unavailable)
+      const failure = failing.start()
+      bus = new ServerEventBus({ port: 0 })
+
+      await expect(
+        Promise.allSettled([failure, bus.start()]),
+      ).resolves.toMatchObject([
+        { status: 'rejected' },
+        { status: 'fulfilled' },
+      ])
+      expect(bus.port).toBeGreaterThan(0)
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__?.listening).toBe(true)
+    })
+
+    it('should start its own server if the one it took over failed earlier', async () => {
+      const failing = new ServerEventBus(unavailable)
+      const failure = failing.start()
+      bus = new ServerEventBus({ port: 0 })
+      await expect(failure).rejects.toMatchObject({ code: 'EADDRNOTAVAIL' })
+
+      await expect(bus.start()).resolves.toBeGreaterThan(0)
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__?.listening).toBe(true)
+    })
+
+    it('should reject if it is stopped before it listens', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const started = bus.start()
+      bus.stop()
+
+      await expect(started).rejects.toThrow('stopped before')
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBeNull()
+      expect(globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__).toBeNull()
+    })
+
+    it('should start its own server if the bus it waits for is stopped', async () => {
+      const stopped = new ServerEventBus({ port: 0 })
+      const first = stopped.start()
+      bus = new ServerEventBus({ port: 0 })
+      const second = bus.start()
+      stopped.stop()
+
+      await expect(Promise.allSettled([first, second])).resolves.toMatchObject([
+        { status: 'rejected' },
+        { status: 'fulfilled' },
+      ])
+      expect(bus.port).toBeGreaterThan(0)
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__?.listening).toBe(true)
+    })
+
+    it('should not start again after it is stopped while waiting', async () => {
+      const first = new ServerEventBus({ port: 0 })
+      const started = first.start()
+      bus = new ServerEventBus({ port: 0 })
+      const waiting = bus.start()
+      // Both buses use the same server, so this stops it for the first one too
+      bus.stop()
+
+      await expect(
+        Promise.allSettled([started, waiting]),
+      ).resolves.toMatchObject([{ status: 'rejected' }, { status: 'rejected' }])
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBeNull()
+    })
+
+    it('should start again right after it is stopped before it listens', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const stopped = bus.start()
+      bus.stop()
+      const started = bus.start()
+
+      await expect(
+        Promise.allSettled([stopped, started]),
+      ).resolves.toMatchObject([
+        { status: 'rejected' },
+        { status: 'fulfilled' },
+      ])
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__?.listening).toBe(true)
+    })
+
+    it('should share the server of a bus that is still starting', async () => {
+      const first = new ServerEventBus({ port: 0 })
+      const started = first.start()
+      const server = globalThis.__TANSTACK_DEVTOOLS_SERVER__
+      bus = new ServerEventBus({ port: 0 })
+
+      await bus.start()
+      expect(server?.listening).toBe(true)
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBe(server)
+      await started
+    })
+
+    it('should keep running on an error after it started listening', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const port = await bus.start()
+      const server = globalThis.__TANSTACK_DEVTOOLS_SERVER__!
+
+      server.emit('error', Object.assign(new Error(), { code: 'EMFILE' }))
+
+      expect(globalThis.__TANSTACK_DEVTOOLS_SERVER__).toBe(server)
+      const response = await fetch(`http://localhost:${port}/__devtools/send`, {
+        method: 'POST',
+        body: '{}',
+      })
+      expect(response.status).toBe(200)
+    })
   })
 
   describe('start() - external httpServer mode', () => {
@@ -150,6 +303,17 @@ describe('ServerEventBus', () => {
       bus = new ServerEventBus({ httpServer: externalServer })
       await bus.start()
       expect(globalThis.__TANSTACK_DEVTOOLS_WSS_SERVER__).not.toBeNull()
+    })
+
+    it('should tell event clients that it started', async () => {
+      const connected = vi.fn<(event: Event) => void>()
+      bus = new ServerEventBus({ httpServer: externalServer })
+      globalThis.__TANSTACK_EVENT_TARGET__!.addEventListener(
+        'tanstack-connect-success',
+        connected,
+      )
+      await bus.start()
+      expect(connected).toHaveBeenCalledTimes(1)
     })
 
     it('should resolve port from external server address', async () => {

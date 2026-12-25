@@ -252,7 +252,7 @@ interface ServerEventBusConfig {
 
 **HTTPS behavior:** When `server.https` is configured in Vite, the plugin passes `server.httpServer` as `httpServer` to the event bus. This causes the bus to piggyback on Vite's server rather than creating a standalone HTTP server, ensuring WebSocket and SSE connections use the same TLS certificate.
 
-**Port fallback:** The `ServerEventBus.start()` method tries the configured port first. On `EADDRINUSE`, it retries with port 0 (OS-assigned). The actual port is stored and injected into client code via `__TANSTACK_DEVTOOLS_PORT__` placeholder.
+**Port fallback:** The `ServerEventBus.start()` method tries the configured port first. On `EADDRINUSE`, it retries with port 0 (OS-assigned). On any other error, such as `EACCES` or an unknown host, it rejects; the plugin logs the error and Vite starts without the event bus. The actual port is stored and injected into client code via `__TANSTACK_DEVTOOLS_PORT__` placeholder.
 
 **Example:**
 

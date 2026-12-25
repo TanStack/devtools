@@ -195,7 +195,14 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
               : 0
           const upgradeListeners = countUpgradeListeners()
           // start() now handles EADDRINUSE and returns the actual port
-          devtoolsPort = await bus.start()
+          // and rejects on other errors, which must not keep Vite from starting
+          devtoolsPort = await bus.start().catch((err) => {
+            console.error(
+              chalk.red('[@tanstack/devtools-vite] event bus failed to start:'),
+              err,
+            )
+            return preferredPort
+          })
           // Vite only listens after this hook, so the bus could not read the port
           // of its server yet. start() does not attach the bus to that server if
           // an earlier bus is still running, so its port is only used if it did.
