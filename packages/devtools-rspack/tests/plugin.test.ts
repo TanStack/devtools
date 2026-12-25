@@ -1,5 +1,9 @@
-import { getDevServerOrigin } from '@tanstack/devtools-bundler-core'
-import { describe, expect, it, vi } from 'vitest'
+import {
+  getDevServerOrigin,
+  getDevtoolsConnection,
+} from '@tanstack/devtools-bundler-core'
+import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtoolsRspackPlugin } from '../src/plugin'
 
 function mockCompiler(mode: 'development' | 'production') {
@@ -11,6 +15,9 @@ function mockCompiler(mode: 'development' | 'production') {
       target: 'web',
     },
     hooks: {
+      beforeCompile: {
+        tapPromise: vi.fn<(name: string, fn: () => Promise<unknown>) => void>(),
+      },
       watchRun: {
         tapPromise: vi.fn<(name: string, fn: () => Promise<void>) => void>(),
       },
@@ -89,5 +96,53 @@ describe('TanStackDevtoolsRspackPlugin', () => {
     c.options.devServer.port = 3100
     new TanStackDevtoolsRspackPlugin().apply(c as any)
     expect(getDevServerOrigin()?.port).toBe(3100)
+  })
+})
+
+describe('waiting for the event bus before compiling', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  function startDevServer(start: () => Promise<number>) {
+    vi.spyOn(ServerEventBus.prototype, 'start').mockImplementation(start)
+    const c = mockCompiler('development')
+    new TanStackDevtoolsRspackPlugin({ eventBusConfig: { port: 4777 } }).apply(
+      c as any,
+    )
+    c.options.devServer.setupMiddlewares([], {})
+    const compiled = vi.fn<() => void>()
+    void c.hooks.beforeCompile.tapPromise.mock.calls[0]![1]().then(compiled)
+    return compiled
+  }
+
+  it('compiles once the connection holds the bound port', async () => {
+    const compiled = startDevServer(
+      () => new Promise((resolve) => setTimeout(() => resolve(60237), 100)),
+    )
+
+    await vi.advanceTimersByTimeAsync(99)
+    expect(compiled).not.toHaveBeenCalled()
+    expect(getDevtoolsConnection().port).toBe(4777)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(compiled).toHaveBeenCalledTimes(1)
+    expect(getDevtoolsConnection().port).toBe(60237)
+  })
+
+  it('compiles with the configured port if the bus never starts', async () => {
+    const compiled = startDevServer(() => new Promise(() => {}))
+
+    await vi.advanceTimersByTimeAsync(999)
+    expect(compiled).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(compiled).toHaveBeenCalledTimes(1)
+    expect(getDevtoolsConnection().port).toBe(4777)
   })
 })
