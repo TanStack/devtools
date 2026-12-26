@@ -62,6 +62,32 @@ describe('json utils', () => {
       expect(parsed.bigint).toStrictEqual({ __type: 'bigint', value: '999' })
       expect(parsed.array[1]).toStrictEqual({ __type: 'bigint', value: '2' })
     })
+
+    it('should write a reference to an enclosing object as [Circular]', () => {
+      const data: Record<string, unknown> = { name: 'root' }
+      data.self = data
+      expect(JSON.parse(stringifyWithBigInt(data))).toStrictEqual({
+        name: 'root',
+        self: '[Circular]',
+      })
+    })
+
+    it('should handle a cycle through nested objects and arrays', () => {
+      const child: Record<string, unknown> = { id: BigInt(1) }
+      const data = { children: [child] }
+      child.parent = data
+      expect(JSON.parse(stringifyWithBigInt(data))).toStrictEqual({
+        children: [
+          { id: { __type: 'bigint', value: '1' }, parent: '[Circular]' },
+        ],
+      })
+    })
+
+    it('should serialize an object shared by siblings in full each time', () => {
+      const shared = { value: 1 }
+      const data = { a: shared, b: shared, list: [shared, shared] }
+      expect(stringifyWithBigInt(data)).toBe(JSON.stringify(data))
+    })
   })
 
   describe('parseWithBigInt', () => {
