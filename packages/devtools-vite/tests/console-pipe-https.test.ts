@@ -52,6 +52,7 @@ describe('server console piping', () => {
           const req = Object.assign(new EventEmitter(), {
             method: 'GET',
             url: '/__tsd/console-pipe/sse',
+            headers: { host: 'localhost' },
             socket: {},
           })
           const res = { setHeader: () => {}, flushHeaders: () => {}, write }

@@ -29,6 +29,7 @@ import type {
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
+import type { AccessPolicy } from '@tanstack/devtools-event-bus/server'
 
 const require = createRequire(import.meta.url)
 const DIRNAME = path.dirname(fileURLToPath(import.meta.url))
@@ -308,33 +309,39 @@ export class TanStackDevtoolsRspackPlugin {
         consolePipeReady = ready
       }
 
+      const {
+        allowedHosts,
+        client,
+        host: devServerHost,
+      } = server?.options ?? compiler.options.devServer ?? {}
+      const hosts = [
+        args.eventBusConfig?.allowedHosts,
+        // 'auto', the default, only allows `host` and the host of `client.webSocketURL`
+        allowedHosts === 'all' || (allowedHosts !== 'auto' && allowedHosts),
+        devServerHost,
+        getWebSocketHost(client),
+      ]
+      // For the event bus and the `__tsd` endpoints, which run before the host
+      // check of the dev server
+      const accessPolicy: AccessPolicy = {
+        host: busHost,
+        allowedHosts: mergeAllowedHosts(...hosts),
+        allowedOrigins: [
+          ...(args.eventBusConfig?.allowedOrigins ?? []),
+          ...getNamedOrigins(...hosts),
+        ],
+      }
+
       // Start the event bus once (deferred here rather than in `apply` so unit
       // tests that never boot a dev server don't open real sockets). The
       // connection was already set eagerly in the dev block above; here we
       // refine it to the actual bound port and surface any start failure.
       if (serverBusEnabled && !busStarted) {
         busStarted = true
-        const {
-          allowedHosts,
-          client,
-          host: devServerHost,
-        } = server?.options ?? compiler.options.devServer ?? {}
-        const hosts = [
-          args.eventBusConfig?.allowedHosts,
-          // 'auto', the default, only allows `host` and the host of `client.webSocketURL`
-          allowedHosts === 'all' || (allowedHosts !== 'auto' && allowedHosts),
-          devServerHost,
-          getWebSocketHost(client),
-        ]
         const bus = new ServerEventBus({
           ...args.eventBusConfig,
+          ...accessPolicy,
           port: preferredPort,
-          host: busHost,
-          allowedHosts: mergeAllowedHosts(...hosts),
-          allowedOrigins: [
-            ...(args.eventBusConfig?.allowedOrigins ?? []),
-            ...getNamedOrigins(...hosts),
-          ],
         })
         // start() handles EADDRINUSE and returns the actual bound port.
         const started = bus
@@ -365,6 +372,7 @@ export class TanStackDevtoolsRspackPlugin {
           next: (err?: unknown) => void,
         ) =>
           handleDevToolsRequest(req, res, next, {
+            accessPolicy,
             onOpenSource: (parsedData: any) => {
               const { data, routine } = parsedData
               if (routine === 'open-source') {
@@ -397,7 +405,6 @@ export class TanStackDevtoolsRspackPlugin {
                     sseRes.setHeader('Content-Type', 'text/event-stream')
                     sseRes.setHeader('Cache-Control', 'no-cache')
                     sseRes.setHeader('Connection', 'keep-alive')
-                    sseRes.setHeader('Access-Control-Allow-Origin', '*')
                     ;(sseRes as any).flushHeaders?.()
 
                     const clientId = ++sseClientId

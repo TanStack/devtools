@@ -1,14 +1,21 @@
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
+import { checkAccess } from '@tanstack/devtools-event-bus/server'
 import { normalizePath } from './normalize-path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { PackageJson } from '@tanstack/devtools-client'
+import type { AccessPolicy } from '@tanstack/devtools-event-bus/server'
 
 type DevToolsRequestHandler = (data: any) => void
 
 type NextFunction = (err?: unknown) => void
 
 type DevToolsViteRequestOptions = {
+  /**
+   * The hosts and origins to allow, the same as for the event bus. Only localhost and IP addresses
+   * of this machine by default.
+   */
+  accessPolicy?: AccessPolicy
   onOpenSource?: DevToolsRequestHandler
   onConsolePipe?: (entries: Array<any>) => void
   onServerConsolePipe?: (entries: Array<any>) => void
@@ -18,10 +25,43 @@ type DevToolsViteRequestOptions = {
   ) => void
 }
 
+const DEFAULT_ACCESS_POLICY: AccessPolicy = {
+  host: 'localhost',
+  allowedHosts: [],
+  allowedOrigins: [],
+}
+
+/**
+ * Creates the page that asks before a file is opened for a link on another website. Its button sends
+ * a `POST` to the URL of the page, which is a same-origin request. It does not use a form, because
+ * browsers do not let a script close a tab that has navigated. If the `POST` is refused, the page shows
+ * why.
+ * @param source - The source location to show.
+ * @returns The HTML.
+ */
+const createConfirmPage = (source: string) => {
+  const escaped = source.replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`)
+  return `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Open in editor</title>
+<style>:root { color-scheme: light dark; font-family: system-ui, sans-serif }</style>
+<p>A link on another address wants to open this file in your editor:</p>
+<p><code>${escaped}</code></p>
+<p>Only continue if you clicked the link in the console of your app.</p>
+<button onclick="fetch(location.href, { method: 'POST' }).then(async (res) => res.ok ? window.close() : (document.body.textContent = await res.text()))">Open in editor</button>
+</html>`
+}
+
 /**
  * Handles a dev server request to one of the `__tsd` endpoints: opening a source file and piping
  * console output. Any other `__tsd` request is answered with `OK` after its JSON body was passed to
  * `onOpenSource`. Other requests, and piping without a matching handler, go to `next`.
+ *
+ * Requests from other websites are refused with status 403, except for a link to `open-source`,
+ * which gets a page that asks first. A link in the browser console looks like one if the app is not
+ * open on localhost.
  * @param req - The request. Its body is read for console and other `__tsd` requests.
  * @param res - The response. It is ended here unless the request goes to `next` or opens the event
  * stream.
@@ -41,17 +81,56 @@ export const handleDevToolsRequest = (
       ? { onOpenSource: cbOrOptions }
       : cbOrOptions
 
+  if (!req.url?.includes('__tsd')) {
+    return next()
+  }
+
+  const refused = checkAccess(
+    req,
+    options.accessPolicy ?? DEFAULT_ACCESS_POLICY,
+  )
+  if (refused !== null) {
+    res.statusCode = 403
+    res.setHeader('Content-Type', 'text/plain')
+    res.end(
+      `Refused a request with ${JSON.stringify(refused)}. If you trust it, add it to 'allowedHosts' or 'allowedOrigins' in 'eventBusConfig'.`,
+    )
+    return
+  }
+
+  // Browsers send no `Origin` with links, images and frames
+  const isCrossSite =
+    req.headers.origin === undefined &&
+    req.headers['sec-fetch-site'] === 'cross-site'
+  const isOpenSource = req.url.includes('__tsd/open-source')
+  // `document` is a whole tab. A frame could hide the page that asks.
+  if (
+    isCrossSite &&
+    !(isOpenSource && req.headers['sec-fetch-dest'] === 'document')
+  ) {
+    res.statusCode = 403
+    res.end()
+    return
+  }
+
   // Handle open-source requests
-  if (req.url?.includes('__tsd/open-source')) {
+  if (isOpenSource) {
     const searchParams = new URLSearchParams(req.url.split('?')[1])
 
-    const parsed = parseOpenSourceParam(searchParams.get('source') ?? '')
+    const source = searchParams.get('source') ?? ''
+    const parsed = parseOpenSourceParam(source)
     if (!parsed) {
       res.statusCode = 400
       res.end()
       return
     }
     const { file, line, column } = parsed
+
+    if (isCrossSite) {
+      res.setHeader('Content-Type', 'text/html')
+      res.end(createConfirmPage(source))
+      return
+    }
 
     options.onOpenSource?.({
       type: 'open-source',
@@ -69,7 +148,7 @@ export const handleDevToolsRequest = (
   }
 
   // Handle console-pipe SSE endpoint (browser subscribes to server logs)
-  if (req.url?.includes('__tsd/console-pipe/sse') && req.method === 'GET') {
+  if (req.url.includes('__tsd/console-pipe/sse') && req.method === 'GET') {
     if (options.onConsolePipeSSE) {
       options.onConsolePipeSSE(res, req)
       return
@@ -78,7 +157,7 @@ export const handleDevToolsRequest = (
   }
 
   // Handle server console-pipe POST endpoint (from app server runtime)
-  if (req.url?.includes('__tsd/console-pipe/server') && req.method === 'POST') {
+  if (req.url.includes('__tsd/console-pipe/server') && req.method === 'POST') {
     if (options.onServerConsolePipe) {
       let body = ''
       req.on('data', (chunk: Buffer) => {
@@ -101,7 +180,7 @@ export const handleDevToolsRequest = (
   }
 
   // Handle console-pipe POST endpoint (from client)
-  if (req.url?.includes('__tsd/console-pipe') && req.method === 'POST') {
+  if (req.url.includes('__tsd/console-pipe') && req.method === 'POST') {
     if (options.onConsolePipe) {
       let body = ''
       req.on('data', (chunk: Buffer) => {
@@ -120,10 +199,6 @@ export const handleDevToolsRequest = (
       })
       return
     }
-    return next()
-  }
-
-  if (!req.url?.includes('__tsd')) {
     return next()
   }
 

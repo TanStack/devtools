@@ -31,6 +31,7 @@ import type {
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
+import type { AccessPolicy } from '@tanstack/devtools-event-bus/server'
 import type { Environment, Plugin } from 'vite'
 
 export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
@@ -195,13 +196,34 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
         return config.mode === 'development'
       },
       async configureServer(server) {
+        const serverHost =
+          typeof server.config.server.host === 'string'
+            ? server.config.server.host
+            : 'localhost'
+        const { allowedHosts = [], cors } = server.config.server
+        const corsOrigin = typeof cors === 'object' ? cors.origin : undefined
+        const hosts = [args?.eventBusConfig?.allowedHosts, allowedHosts]
+        // For the event bus and the `__tsd` endpoints
+        const accessPolicy: AccessPolicy = {
+          host: serverHost,
+          allowedHosts: mergeAllowedHosts(...hosts),
+          // Only origins that are listed. `cors: true` lets every website read
+          // modules, which must not let it install packages over the event bus.
+          allowedOrigins: [
+            ...(args?.eventBusConfig?.allowedOrigins ?? []),
+            ...getNamedOrigins(...hosts),
+            ...[corsOrigin]
+              .flat()
+              .filter(
+                (origin) =>
+                  typeof origin === 'string' || origin instanceof RegExp,
+              ),
+          ],
+        }
+
         if (serverBusEnabled) {
           const preferredPort = args?.eventBusConfig?.port ?? 4206
           const isHttps = !!server.config.server.https
-          const serverHost =
-            typeof server.config.server.host === 'string'
-              ? server.config.server.host
-              : 'localhost'
 
           // When HTTPS is enabled, piggyback on Vite's server
           // so WebSocket/SSE connections share the same TLS certificate
@@ -213,28 +235,11 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           devtoolsProtocol = isHttps && busHttpServer ? 'https' : 'http'
           devtoolsHost = serverHost
 
-          const { allowedHosts = [], cors } = server.config.server
-          const corsOrigin = typeof cors === 'object' ? cors.origin : undefined
-          const hosts = [args?.eventBusConfig?.allowedHosts, allowedHosts]
-
           const bus = new ServerEventBus({
             ...args?.eventBusConfig,
+            ...accessPolicy,
             port: preferredPort,
-            host: serverHost,
             httpServer: busHttpServer,
-            allowedHosts: mergeAllowedHosts(...hosts),
-            // Only origins that are listed. `cors: true` lets every website read
-            // modules, which must not let it install packages over the event bus.
-            allowedOrigins: [
-              ...(args?.eventBusConfig?.allowedOrigins ?? []),
-              ...getNamedOrigins(...hosts),
-              ...[corsOrigin]
-                .flat()
-                .filter(
-                  (origin) =>
-                    typeof origin === 'string' || origin instanceof RegExp,
-                ),
-            ],
           })
           const countUpgradeListeners = () =>
             busHttpServer instanceof EventEmitter
@@ -372,6 +377,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
 
         server.middlewares.use((req, res, next) =>
           handleDevToolsRequest(req, res, next, {
+            accessPolicy,
             onOpenSource: (parsedData) => {
               const { data, routine } = parsedData
               if (routine === 'open-source') {
@@ -403,7 +409,6 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
                     sseRes.setHeader('Content-Type', 'text/event-stream')
                     sseRes.setHeader('Cache-Control', 'no-cache')
                     sseRes.setHeader('Connection', 'keep-alive')
-                    sseRes.setHeader('Access-Control-Allow-Origin', '*')
                     sseRes.flushHeaders()
 
                     const clientId = ++sseClientId

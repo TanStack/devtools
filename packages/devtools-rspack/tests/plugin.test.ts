@@ -256,6 +256,7 @@ describe('console pipe server', () => {
       Object.assign(new EventEmitter(), {
         method: 'GET',
         url: '/__tsd/console-pipe/sse',
+        headers: { host: 'localhost' },
       }),
       { setHeader: () => {}, write },
       () => {},
