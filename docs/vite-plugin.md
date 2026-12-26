@@ -71,6 +71,34 @@ export default {
 
 ```
 
+The event bus can install packages and change source files, so it refuses requests from other websites. It allows:
+
+- pages on localhost, on an IP address of your machine, or on `server.host`
+- hosts listed in `server.allowedHosts`
+- origins listed in `server.cors.origin` as a string, a regular expression or an array of them
+- clients that send no `Origin` header, such as Node.js scripts
+
+`server.cors: true`, `'*'`, a `cors.origin` function and `server.allowedHosts: true` do not allow more origins. If you open your app on another domain, such as a tunnel, add that domain. Only add pages that you trust:
+
+```ts
+import { devtools } from '@tanstack/devtools-vite'
+
+export default {
+  plugins: [
+    devtools({
+      eventBusConfig: {
+        // host names, a leading dot includes subdomains
+        allowedHosts: ['.my-tunnel.test'],
+        // full origins or regular expressions
+        allowedOrigins: ['https://my-app.test'],
+      },
+    }),
+  ],
+}
+```
+
+With `server.https`, list origins in `server.cors.origin` instead. The event bus then runs on Vite's server, whose CORS settings decide whether other origins can send events when they fall back from WebSocket to server-sent events.
+
 ### editor
 
 > [!IMPORTANT] 

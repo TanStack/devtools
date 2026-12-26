@@ -1,7 +1,10 @@
+import { once as onceEvent } from 'node:events'
 import http from 'node:http'
+import { connect } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { ServerEventBus } from '../src/server/server'
+import type { ServerEventBusConfig } from '../src/server/server'
 
 // Clear globalThis between tests to avoid cross-test contamination
 function clearGlobals() {
@@ -319,6 +322,17 @@ describe('ServerEventBus', () => {
       expect(port).toBeGreaterThan(0)
     })
 
+    it('should answer an upgrade request for another path with 404', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const port = await bus.start()
+      const socket = new WebSocket(`ws://localhost:${port}/other`)
+      socket.on('error', () => {})
+
+      const [, response] = await onceEvent(socket, 'unexpected-response')
+      expect(response.statusCode).toBe(404)
+      response.destroy()
+    })
+
     it('should keep running on an error after it started listening', async () => {
       bus = new ServerEventBus({ port: 0 })
       const port = await bus.start()
@@ -533,6 +547,418 @@ describe('ServerEventBus', () => {
       // Our request listener should be removed
       const listenerCountAfter = externalServer.listenerCount('request')
       expect(listenerCountAfter).toBeLessThan(listenerCountBefore)
+    })
+  })
+
+  describe.each(['standalone', 'external'])('access policy - %s', (mode) => {
+    const allowed = 'http://localhost:5173'
+    const refused = 'https://other.example'
+    const event = JSON.stringify({ type: 'test-event', payload: 1 })
+    let externalServer: http.Server | undefined
+    let port: number
+    let listener: ReturnType<typeof vi.fn<(event: Event) => void>>
+    let warn: ReturnType<typeof vi.spyOn>
+
+    const request = (
+      path: string,
+      method: string,
+      headers: http.OutgoingHttpHeaders,
+      body?: string,
+    ) =>
+      new Promise<http.IncomingMessage>((resolve, reject) => {
+        http
+          .request(
+            { host: 'localhost', port, path, method, headers },
+            (res) => {
+              resolve(res)
+              res.destroy()
+            },
+          )
+          .on('error', reject)
+          .end(body)
+      })
+
+    // Resolves with the status of the refusal, or after the event was sent
+    const sendOverWebSocket = (origin?: string) =>
+      new Promise<number | 'sent'>((resolve) => {
+        const ws = new WebSocket(`ws://localhost:${port}/__devtools/ws`, {
+          origin,
+        })
+        ws.on('unexpected-response', (_, res) => resolve(res.statusCode!))
+        ws.on('open', () => {
+          ws.send(event)
+          ws.close()
+        })
+        ws.on('close', () => resolve('sent'))
+        ws.on('error', () => {})
+      })
+
+    beforeEach(async () => {
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      externalServer = undefined
+      if (mode === 'external') {
+        externalServer = http.createServer()
+        await new Promise<void>((resolve) => {
+          externalServer!.listen(0, 'localhost', resolve)
+        })
+      }
+      bus = new ServerEventBus({ port: 0, httpServer: externalServer })
+      port = await bus.start()
+      listener = vi.fn<(event: Event) => void>()
+      globalThis.__TANSTACK_EVENT_TARGET__!.addEventListener(
+        'test-event',
+        listener,
+      )
+    })
+
+    afterEach(() => {
+      externalServer?.close()
+      warn.mockRestore()
+    })
+
+    it('should accept events over a WebSocket only from allowed origins', async () => {
+      await expect(sendOverWebSocket(refused)).resolves.toBe(403)
+      expect(listener).not.toHaveBeenCalled()
+
+      await expect(sendOverWebSocket(allowed)).resolves.toBe('sent')
+      await expect(sendOverWebSocket()).resolves.toBe('sent')
+      expect(listener).toHaveBeenCalledTimes(2)
+    })
+
+    it('should stream events only to allowed origins', async () => {
+      const path = '/__devtools/sse'
+      expect((await request(path, 'GET', { origin: refused })).statusCode).toBe(
+        403,
+      )
+
+      const response = await request(path, 'GET', { origin: allowed })
+      expect(response.statusCode).toBe(200)
+      expect(response.headers['access-control-allow-origin']).toBe(allowed)
+      expect(response.headers.vary).toBe('Origin')
+
+      const withoutOrigin = await request(path, 'GET', {})
+      expect(withoutOrigin.statusCode).toBe(200)
+      expect(withoutOrigin.headers).not.toHaveProperty(
+        'access-control-allow-origin',
+      )
+    })
+
+    it('should accept posted events only from allowed origins', async () => {
+      const path = '/__devtools/send'
+      // Browsers send `text/plain` to another origin without asking first
+      const headers = { origin: refused, 'content-type': 'text/plain' }
+      expect((await request(path, 'POST', headers, event)).statusCode).toBe(403)
+      expect(listener).not.toHaveBeenCalled()
+
+      const response = await request(path, 'POST', { origin: allowed }, event)
+      expect(response.statusCode).toBe(200)
+      expect(response.headers['access-control-allow-origin']).toBe(allowed)
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+    })
+
+    it('should answer the preflight request only for allowed origins', async () => {
+      const path = '/__devtools/send'
+      const response = await request(path, 'OPTIONS', { origin: allowed })
+      expect(response.statusCode).toBe(204)
+      expect(response.headers).toMatchObject({
+        'access-control-allow-origin': allowed,
+        'access-control-allow-methods': 'POST',
+        'access-control-allow-headers': 'Content-Type',
+      })
+
+      const other = await request(path, 'OPTIONS', { origin: refused })
+      expect(other.statusCode).toBe(403)
+      expect(other.headers).not.toHaveProperty('access-control-allow-origin')
+    })
+
+    it('should refuse a domain that points to this machine', async () => {
+      const response = await request('/__devtools/sse', 'GET', {
+        host: `other.example:${port}`,
+      })
+      expect(response.statusCode).toBe(403)
+    })
+
+    it('should warn once about a refused origin', async () => {
+      await sendOverWebSocket(refused)
+      await sendOverWebSocket(refused)
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(refused))
+    })
+
+    it('should close the connection of a refused WebSocket', async () => {
+      // `allowHalfOpen` keeps the client from closing the connection itself
+      const client = connect({ host: 'localhost', port, allowHalfOpen: true })
+      const server = externalServer ?? globalThis.__TANSTACK_DEVTOOLS_SERVER__!
+      const [socket] = await onceEvent(server, 'connection')
+      client.write(
+        [
+          'GET /__devtools/ws HTTP/1.1',
+          `Host: localhost:${port}`,
+          `Origin: ${refused}`,
+          'Connection: Upgrade',
+          'Upgrade: websocket',
+          '\r\n',
+        ].join('\r\n'),
+      )
+
+      const [response] = await onceEvent(client, 'data')
+      expect(String(response)).toMatch(/^HTTP\/1\.1 403 /)
+      await vi.waitFor(() => expect(socket.destroyed).toBe(true))
+      client.destroy()
+    })
+
+    it('should use the settings of the bus that started last', async () => {
+      const startWith = (config: ServerEventBusConfig) =>
+        new ServerEventBus({
+          port: 0,
+          httpServer: externalServer,
+          ...config,
+        }).start()
+
+      await expect(sendOverWebSocket(refused)).resolves.toBe(403)
+
+      await expect(startWith({ allowedOrigins: [refused] })).resolves.toBe(port)
+      await expect(sendOverWebSocket(refused)).resolves.toBe('sent')
+
+      await startWith({ allowedHosts: ['other.example'] })
+      await expect(sendOverWebSocket(refused)).resolves.toBe('sent')
+
+      await startWith({})
+      await expect(sendOverWebSocket(refused)).resolves.toBe(403)
+    })
+
+    it('should close the connections that new settings refuse', async () => {
+      const startWith = (config: ServerEventBusConfig) =>
+        new ServerEventBus({
+          port: 0,
+          httpServer: externalServer,
+          ...config,
+        }).start()
+      const openWebSocket = async (origin: string) => {
+        const ws = new WebSocket(`ws://localhost:${port}/__devtools/ws`, {
+          origin,
+        })
+        await onceEvent(ws, 'open')
+        return ws
+      }
+      const openStream = async (origin: string) => {
+        const controller = new AbortController()
+        const response = await fetch(
+          `http://localhost:${port}/__devtools/sse`,
+          {
+            headers: { origin },
+            signal: controller.signal,
+          },
+        )
+        const onEnd = vi.fn<() => void>()
+        response.text().then(onEnd, () => {})
+        return { onEnd, abort: () => controller.abort() }
+      }
+
+      await startWith({ allowedOrigins: [refused] })
+      const refusedSocket = await openWebSocket(refused)
+      const allowedSocket = await openWebSocket(allowed)
+      const refusedStream = await openStream(refused)
+      const allowedStream = await openStream(allowed)
+      const onClose = vi.fn<() => void>()
+      refusedSocket.on('close', onClose)
+
+      await startWith({ allowedOrigins: [refused], debug: false })
+      await sendOverWebSocket(allowed)
+      expect(onClose).not.toHaveBeenCalled()
+      expect(refusedStream.onEnd).not.toHaveBeenCalled()
+
+      listener.mockClear()
+      await startWith({})
+      refusedSocket.send(event)
+      await vi.waitFor(() => {
+        expect(onClose).toHaveBeenCalledTimes(1)
+        expect(refusedStream.onEnd).toHaveBeenCalledTimes(1)
+      })
+      expect(listener).not.toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(refused))
+
+      allowedSocket.send(event)
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+      expect(allowedStream.onEnd).not.toHaveBeenCalled()
+      allowedSocket.terminate()
+      allowedStream.abort()
+    })
+
+    it('should send no more events to a stream that new settings refuse', async () => {
+      const config = { port: 0, httpServer: externalServer }
+      await new ServerEventBus({
+        ...config,
+        allowedOrigins: [refused],
+      }).start()
+      const { body } = await fetch(`http://localhost:${port}/__devtools/sse`, {
+        headers: { origin: refused },
+      })
+      const write = vi.spyOn(http.ServerResponse.prototype, 'write')
+
+      const started = new ServerEventBus(config).start()
+      globalThis.__TANSTACK_EVENT_TARGET__!.dispatchEvent(
+        new CustomEvent('tanstack-dispatch-event', {
+          detail: { type: 'test-event' },
+        }),
+      )
+      const writes = write.mock.calls.length
+      write.mockRestore()
+      await started
+
+      expect(writes).toBe(0)
+      await expect(new Response(body).text()).resolves.toBe('\n')
+    })
+
+    it('should ignore a posted event that new settings refuse before it is complete', async () => {
+      const config = { port: 0, httpServer: externalServer }
+      await new ServerEventBus({
+        ...config,
+        allowedOrigins: [refused],
+      }).start()
+      const post = async (origin: string) => {
+        const req = http.request({
+          host: 'localhost',
+          port,
+          path: '/__devtools/send',
+          method: 'POST',
+          headers: { origin },
+        })
+        req.write(event.slice(0, 5))
+        // The answer comes before the rest of the body is sent
+        const [res] = await onceEvent(req, 'response')
+        return async () => {
+          req.end(event.slice(5))
+          res.resume()
+          await onceEvent(res, 'close')
+        }
+      }
+      const finishRefused = await post(refused)
+      const finishAllowed = await post(allowed)
+      await new ServerEventBus(config).start()
+
+      await finishRefused()
+      await finishAllowed()
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+    })
+
+    it('should close its WebSockets on stop()', async () => {
+      const ws = new WebSocket(`ws://localhost:${port}/__devtools/ws`)
+      await onceEvent(ws, 'open')
+      const closed = onceEvent(ws, 'close')
+      bus.stop()
+      ws.send(event)
+      await closed
+      expect(listener).not.toHaveBeenCalled()
+    })
+
+    it('should stop warning after many refused origins', async () => {
+      for (let i = 0; i < 120; i++) {
+        const { statusCode } = await request('/__devtools/send', 'OPTIONS', {
+          origin: `https://${i}.example`,
+        })
+        expect(statusCode).toBe(403)
+      }
+      expect(warn).toHaveBeenCalledTimes(100)
+    })
+
+    it('should not use the settings of a bus before it starts', async () => {
+      new ServerEventBus({
+        port: 0,
+        httpServer: externalServer,
+        allowedOrigins: [refused],
+      })
+      await expect(sendOverWebSocket(refused)).resolves.toBe(403)
+    })
+
+    it('should warn again after the settings changed', async () => {
+      await sendOverWebSocket(refused)
+      await new ServerEventBus({
+        port: 0,
+        httpServer: externalServer,
+        allowedOrigins: ['https://typo.example'],
+      }).start()
+      await sendOverWebSocket(refused)
+      expect(warn).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('access policy - shared startup', () => {
+    const origin = 'https://other.example'
+    const preflight = async (port: number) => {
+      const response = await fetch(`http://localhost:${port}/__devtools/send`, {
+        method: 'OPTIONS',
+        headers: { origin },
+      })
+      return response.status
+    }
+
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+      vi.mocked(console.warn).mockRestore()
+    })
+
+    it('should use the settings of a bus that shares a server that is still starting', async () => {
+      bus = new ServerEventBus({ port: 0 })
+      const started = bus.start()
+      const other = new ServerEventBus({ port: 0, allowedOrigins: [origin] })
+      const port = await other.start()
+
+      expect(port).toBe(await started)
+      await expect(preflight(port)).resolves.toBe(204)
+    })
+
+    it('should use its own settings if the server it waits for fails', async () => {
+      const failed = new ServerEventBus(unavailable)
+      const failure = failed.start().catch(() => 'failed')
+      bus = new ServerEventBus({ port: 0, allowedOrigins: [origin] })
+      const port = await bus.start()
+
+      await expect(failure).resolves.toBe('failed')
+      await expect(preflight(port)).resolves.toBe(204)
+    })
+
+    it('should keep the settings of a newer bus when an earlier one retries', async () => {
+      const failure = new ServerEventBus(unavailable).start()
+      const newer = failure.catch(() => {
+        bus = new ServerEventBus({ port: 0 })
+        return bus.start()
+      })
+      const earlier = new ServerEventBus({
+        port: 0,
+        allowedOrigins: [origin],
+      }).start()
+
+      const port = await newer
+      await expect(earlier).resolves.toBe(port)
+      await expect(preflight(port)).resolves.toBe(403)
+    })
+
+    it('should use the settings of the last bus that retries', async () => {
+      const failure = new ServerEventBus(unavailable)
+        .start()
+        .catch(() => 'failed')
+      bus = new ServerEventBus({ port: 0 })
+      const first = bus.start()
+      const last = new ServerEventBus({
+        port: 0,
+        allowedOrigins: [origin],
+      }).start()
+
+      await expect(failure).resolves.toBe('failed')
+      const port = await last
+      await expect(first).resolves.toBe(port)
+      await expect(preflight(port)).resolves.toBe(204)
+    })
+
+    it('should keep its settings when it starts again after stop()', async () => {
+      bus = new ServerEventBus({ port: 0, allowedOrigins: [origin] })
+      await bus.start()
+      bus.stop()
+      await expect(bus.start().then(preflight)).resolves.toBe(204)
     })
   })
 

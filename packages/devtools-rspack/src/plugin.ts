@@ -8,10 +8,12 @@ import {
   emitOutdatedDeps,
   getDevServerOrigin,
   getDevtoolsFileId,
+  getNamedOrigins,
   handleDevToolsRequest,
   handleOpenSource,
   injectPluginIntoFile,
   installPackage,
+  mergeAllowedHosts,
   readPackageJson,
   setConsolePipeUrl,
   setDevServerOrigin,
@@ -68,6 +70,22 @@ function resolveLoaderPath(): string {
     }
   }
   return path.join(DIRNAME, 'loader.js')
+}
+
+/**
+ * Reads the host that the dev server's own client connects to. The dev server allows it in addition
+ * to `allowedHosts`.
+ * @param client - The `client` option of the dev server. Its `webSocketURL` is a URL or an object.
+ * @returns The host name, or `undefined` if none is set.
+ */
+function getWebSocketHost(client: any): string | undefined {
+  const webSocketURL = client?.webSocketURL
+  if (typeof webSocketURL !== 'string') return webSocketURL?.hostname
+  try {
+    return new URL(webSocketURL).hostname
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -296,10 +314,27 @@ export class TanStackDevtoolsRspackPlugin {
       // refine it to the actual bound port and surface any start failure.
       if (serverBusEnabled && !busStarted) {
         busStarted = true
+        const {
+          allowedHosts,
+          client,
+          host: devServerHost,
+        } = server?.options ?? compiler.options.devServer ?? {}
+        const hosts = [
+          args.eventBusConfig?.allowedHosts,
+          // 'auto', the default, only allows `host` and the host of `client.webSocketURL`
+          allowedHosts === 'all' || (allowedHosts !== 'auto' && allowedHosts),
+          devServerHost,
+          getWebSocketHost(client),
+        ]
         const bus = new ServerEventBus({
           ...args.eventBusConfig,
           port: preferredPort,
           host: busHost,
+          allowedHosts: mergeAllowedHosts(...hosts),
+          allowedOrigins: [
+            ...(args.eventBusConfig?.allowedOrigins ?? []),
+            ...getNamedOrigins(...hosts),
+          ],
         })
         // start() handles EADDRINUSE and returns the actual bound port.
         const started = bus

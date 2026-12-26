@@ -247,8 +247,12 @@ interface ServerEventBusConfig {
   host?: string | undefined
   debug?: boolean | undefined
   httpServer?: HttpServerLike | undefined
+  allowedHosts?: Array<string> | true | undefined
+  allowedOrigins?: Array<string | RegExp> | undefined
 }
 ```
+
+**Access policy:** The bus refuses requests from other websites with status 403. It allows localhost, IP addresses of this machine, `server.host`, the names in `server.allowedHosts`, the origins listed in `server.cors.origin`, and clients without an `Origin` header. Add other trusted pages to `allowedHosts` or `allowedOrigins`. `cors: true`, `'*'`, a `cors.origin` function and `allowedHosts: true` do not allow more origins.
 
 **HTTPS behavior:** When `server.https` is configured in Vite, the plugin passes `server.httpServer` as `httpServer` to the event bus. This causes the bus to piggyback on Vite's server rather than creating a standalone HTTP server, ensuring WebSocket and SSE connections use the same TLS certificate.
 

@@ -1,3 +1,4 @@
+export { getNamedOrigins, mergeAllowedHosts } from './allowed-hosts'
 export { normalizePath } from './normalize-path'
 export type { ConsoleLevel, TanStackDevtoolsConfig } from './types'
 export { forEachChild, walk } from './ast-utils'

@@ -82,6 +82,7 @@ Runs inside the Vite dev server process (Node.js). It creates an HTTP server (or
 Key details:
 - Default port is `4206`, auto-increments if the port is in use.
 - Handles `/__devtools/ws` for WebSocket upgrades, `/__devtools/sse` for SSE streams, and `/__devtools/send` for SSE POST fallback.
+- Refuses requests from other websites on all three endpoints, based on the `Host` and `Origin` headers. See [`eventBusConfig`](./vite-plugin.md#eventbusconfig) for what is allowed.
 - Sets `globalThis.__TANSTACK_EVENT_TARGET__` so that `EventClient` instances running on the server can dispatch events onto the same target.
 
 ### ClientEventBus (`@tanstack/devtools-event-bus/client`)
