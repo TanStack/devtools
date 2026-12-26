@@ -1,5 +1,34 @@
 # @tanstack/devtools-rspack
 
+## 0.1.6
+
+### Patch Changes
+
+- [#743](https://github.com/TanStack/devtools/pull/743) [`897820c`](https://github.com/TanStack/devtools/commit/897820c4b2ac9d0d5b6acb3c367f1be04655a5e8) - Show server logs in the browser console when the dev server uses HTTPS, by sending them to a local HTTP server instead of one whose certificate the server runtime may not trust.
+
+- [#742](https://github.com/TanStack/devtools/pull/742) [`6dce930`](https://github.com/TanStack/devtools/commit/6dce93067a261ab534732c435d008b3269a7b592) - Remove the package management listeners when the dev server closes, so that after a restart a request from the marketplace, such as installing a package, runs only once.
+
+- [#744](https://github.com/TanStack/devtools/pull/744) [`b97a112`](https://github.com/TanStack/devtools/commit/b97a1124539bf8d81e9fcc02bcbcb140e1b06386) - Refuse event bus requests from other websites over WebSocket, server-sent events and POST. Localhost, IP addresses of the machine, the configured `host`, hosts listed in the `allowedHosts` of the dev server, the host of `client.webSocketURL` in Rspack, and origins listed in Vite's `server.cors.origin` are allowed, as are clients without an `Origin` header. Add other pages with the new `allowedHosts` and `allowedOrigins` options of `eventBusConfig`. Allowed pages can now also send events when they fall back to server-sent events.
+
+- [#736](https://github.com/TanStack/devtools/pull/736) [`6e7fef0`](https://github.com/TanStack/devtools/commit/6e7fef01c09eeeef64bcbe0dd12418c4292303d5) - Open the file from the "Go to Source" links in console logs when the dev server uses HTTPS, by using its protocol instead of always `http`.
+
+- [#739](https://github.com/TanStack/devtools/pull/739) [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf) - Import marketplace plugins by names that their packages export. Installing the Accessibility, Form or Inertia devtools added an import that does not exist, which broke the app. A registry entry can now set `pluginImport.subpath`, for plugins like `@tanstack/devtools-a11y/react` that are not exported from the package itself. The Accessibility devtools are only added with the correct import if you update your devtools adapter (for example `@tanstack/react-devtools`) together with `@tanstack/devtools-vite` or `@tanstack/devtools-rspack`. Prefetch Heatmap is no longer added to the devtools after it is installed, because it cannot be used as a plugin.
+
+  Plugins that the marketplace cannot add on its own, such as the Query, Router and Pacer devtools, now show a disabled "Add Manually" button once installed, instead of an "Add to Devtools" button that always failed. Bumping the version of a package they require no longer shows an error after it worked.
+
+- [#737](https://github.com/TanStack/devtools/pull/737) [`47f5cb0`](https://github.com/TanStack/devtools/commit/47f5cb051766cc58df19c0b280c6494025f63942) - Send the current `package.json` when the marketplace opens, without waiting for the outdated dependencies. In a project where Rspack does not watch the `package.json` in the working directory, a package installed from the marketplace was shown as available again after a page reload, until the dev server restarted.
+
+- [#731](https://github.com/TanStack/devtools/pull/731) [`26f0fe6`](https://github.com/TanStack/devtools/commit/26f0fe6c10585f16aea4d23916df79461d9079df) - Connect the browser to the port the event bus listens on after a dev server restart with Rspack's persistent cache, and wait for that port before compiling.
+
+- [#733](https://github.com/TanStack/devtools/pull/733) [`4cfade2`](https://github.com/TanStack/devtools/commit/4cfade27839f37e3fa7e4ad42f82e0b25dd60948) - Use the current dev server port and protocol in "Go to Source" links and server console piping after a restart on another port, or a switch between HTTP and HTTPS, with Rspack's persistent cache.
+
+- [#740](https://github.com/TanStack/devtools/pull/740) [`e0c99bf`](https://github.com/TanStack/devtools/commit/e0c99bf7035d5cd8e329734530bef0d8aae6269c) - Pipe console logs between the browser and the terminal in Solid 2 apps, which render from `@solidjs/web`.
+
+- Updated dependencies [[`897820c`](https://github.com/TanStack/devtools/commit/897820c4b2ac9d0d5b6acb3c367f1be04655a5e8), [`69360a1`](https://github.com/TanStack/devtools/commit/69360a1d586dff330f6b083f1e3da036d79cb5cb), [`e405fe6`](https://github.com/TanStack/devtools/commit/e405fe6560dbae8e6c13366ff5ac572687f28a4f), [`b97a112`](https://github.com/TanStack/devtools/commit/b97a1124539bf8d81e9fcc02bcbcb140e1b06386), [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de), [`6e7fef0`](https://github.com/TanStack/devtools/commit/6e7fef01c09eeeef64bcbe0dd12418c4292303d5), [`de9f33e`](https://github.com/TanStack/devtools/commit/de9f33e334aa55b28c546e3e25e4d66641fc9c20), [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf), [`6b25894`](https://github.com/TanStack/devtools/commit/6b258947abafb18cf8eb677cfa43c2e950ca8bf5), [`3dc7fa3`](https://github.com/TanStack/devtools/commit/3dc7fa3048b4cc9e0370cc8637bc91b712b243f8), [`a7e90d9`](https://github.com/TanStack/devtools/commit/a7e90d9e1f97e7f849cde1b41dc2567aa38ec262), [`5df91db`](https://github.com/TanStack/devtools/commit/5df91dbf4e200b36d7efe31346b7dbdd72cc98f2)]:
+  - @tanstack/devtools-bundler-core@0.1.6
+  - @tanstack/devtools-event-bus@0.5.0
+  - @tanstack/devtools-client@0.0.9
+
 ## 0.1.5
 
 ### Patch Changes

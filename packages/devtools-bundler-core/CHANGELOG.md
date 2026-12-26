@@ -1,5 +1,33 @@
 # @tanstack/devtools-bundler-core
 
+## 0.1.6
+
+### Patch Changes
+
+- [#743](https://github.com/TanStack/devtools/pull/743) [`897820c`](https://github.com/TanStack/devtools/commit/897820c4b2ac9d0d5b6acb3c367f1be04655a5e8) - Show server logs in the browser console when the dev server uses HTTPS, by sending them to a local HTTP server instead of one whose certificate the server runtime may not trust.
+
+- [#744](https://github.com/TanStack/devtools/pull/744) [`b97a112`](https://github.com/TanStack/devtools/commit/b97a1124539bf8d81e9fcc02bcbcb140e1b06386) - Refuse event bus requests from other websites over WebSocket, server-sent events and POST. Localhost, IP addresses of the machine, the configured `host`, hosts listed in the `allowedHosts` of the dev server, the host of `client.webSocketURL` in Rspack, and origins listed in Vite's `server.cors.origin` are allowed, as are clients without an `Origin` header. Add other pages with the new `allowedHosts` and `allowedOrigins` options of `eventBusConfig`. Allowed pages can now also send events when they fall back to server-sent events.
+
+- [#736](https://github.com/TanStack/devtools/pull/736) [`6e7fef0`](https://github.com/TanStack/devtools/commit/6e7fef01c09eeeef64bcbe0dd12418c4292303d5) - Open the file from the "Go to Source" links in console logs when the dev server uses HTTPS, by using its protocol instead of always `http`.
+
+- [#727](https://github.com/TanStack/devtools/pull/727) [`de9f33e`](https://github.com/TanStack/devtools/commit/de9f33e334aa55b28c546e3e25e4d66641fc9c20) - Keep devtools imports that are still used outside the removed JSX when devtools are removed from a production build, so apps such as Vue with `<script setup lang="ts">` no longer fail with a `ReferenceError`.
+
+- [#739](https://github.com/TanStack/devtools/pull/739) [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf) - Import marketplace plugins by names that their packages export. Installing the Accessibility, Form or Inertia devtools added an import that does not exist, which broke the app. A registry entry can now set `pluginImport.subpath`, for plugins like `@tanstack/devtools-a11y/react` that are not exported from the package itself. The Accessibility devtools are only added with the correct import if you update your devtools adapter (for example `@tanstack/react-devtools`) together with `@tanstack/devtools-vite` or `@tanstack/devtools-rspack`. Prefetch Heatmap is no longer added to the devtools after it is installed, because it cannot be used as a plugin.
+
+  Plugins that the marketplace cannot add on its own, such as the Query, Router and Pacer devtools, now show a disabled "Add Manually" button once installed, instead of an "Add to Devtools" button that always failed. Bumping the version of a package they require no longer shows an error after it worked.
+
+- [#728](https://github.com/TanStack/devtools/pull/728) [`6b25894`](https://github.com/TanStack/devtools/commit/6b258947abafb18cf8eb677cfa43c2e950ca8bf5) - Resolve `emitOutdatedDeps` with `null` when the package manager's `outdated` command does not print a list of dependencies as JSON. The promise used to stay pending on empty or invalid output, such as that of Yarn 1, so the Vite and Rspack plugins never sent `package-json-read` to a mounted client. Errors that npm prints as JSON are no longer emitted as outdated dependencies.
+
+- [#723](https://github.com/TanStack/devtools/pull/723) [`3dc7fa3`](https://github.com/TanStack/devtools/commit/3dc7fa3048b4cc9e0370cc8637bc91b712b243f8) - Keep the line break after a devtools element that is replaced with `null` when devtools are removed from a production build, so code without semicolons stays valid.
+
+- [#732](https://github.com/TanStack/devtools/pull/732) [`a7e90d9`](https://github.com/TanStack/devtools/commit/a7e90d9e1f97e7f849cde1b41dc2567aa38ec262) - Show server logs in the browser console when the server runs on Cloudflare Workers. The logs were only sent once 20 of them had piled up, because the runtime cancels the timer that sends them when the response ends.
+
+- [#676](https://github.com/TanStack/devtools/pull/676) [`5df91db`](https://github.com/TanStack/devtools/commit/5df91dbf4e200b36d7efe31346b7dbdd72cc98f2) - Guard virtual-console argument serialization and fallback stringification against throwing `SecurityError` when logging cross-origin `Window` objects or proxies.
+
+- Updated dependencies [[`69360a1`](https://github.com/TanStack/devtools/commit/69360a1d586dff330f6b083f1e3da036d79cb5cb), [`e405fe6`](https://github.com/TanStack/devtools/commit/e405fe6560dbae8e6c13366ff5ac572687f28a4f), [`b97a112`](https://github.com/TanStack/devtools/commit/b97a1124539bf8d81e9fcc02bcbcb140e1b06386), [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de), [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf)]:
+  - @tanstack/devtools-event-bus@0.5.0
+  - @tanstack/devtools-client@0.0.9
+
 ## 0.1.5
 
 ### Patch Changes

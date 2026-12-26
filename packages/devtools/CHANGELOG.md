@@ -1,5 +1,27 @@
 # @tanstack/devtools
 
+## 0.18.0
+
+### Minor Changes
+
+- [#704](https://github.com/TanStack/devtools/pull/704) [`decdbd5`](https://github.com/TanStack/devtools/commit/decdbd50e9b4fc2b614f6feae3e8286ac35a2876) - Pass `visible` to a plugin's `render`. It is `false` while another tab in the same group is shown, or while the devtools show another destination such as Settings or the Marketplace. Both hide the pane without unmounting it. It is `true` again when the plugin's pane is shown. `render` is called again when it changes. A plugin can use it to stop work that only makes sense on screen, such as overlays it draws on the host page.
+
+### Patch Changes
+
+- [#716](https://github.com/TanStack/devtools/pull/716) [`644a68b`](https://github.com/TanStack/devtools/commit/644a68bbeeb3ff9483f1b8de2d503e4e5b6b95ba) - Toggling a hotkey modifier in the settings keeps the focus on its button.
+
+- [#691](https://github.com/TanStack/devtools/pull/691) [`38df2b6`](https://github.com/TanStack/devtools/commit/38df2b6106663b5a41a32e408f56db183e402aab) - A plugin whose `render` or `name` callback throws no longer halts the devtools shell. The error is logged with a `[TanStack Devtools]` prefix, other plugins keep rendering, pane controls keep working, and the failed callback is tried again on the next render pass.
+
+- [#718](https://github.com/TanStack/devtools/pull/718) [`8c25a2f`](https://github.com/TanStack/devtools/commit/8c25a2f2265f9afb06c5ef67254355d9237041a3) - Dock the floating trigger when a drag is released past the right or bottom edge. The hover and press scale changed the measured size during the drag, so the release could throw the trigger back on screen although the edge tab was shown.
+
+- [#739](https://github.com/TanStack/devtools/pull/739) [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf) - Import marketplace plugins by names that their packages export. Installing the Accessibility, Form or Inertia devtools added an import that does not exist, which broke the app. A registry entry can now set `pluginImport.subpath`, for plugins like `@tanstack/devtools-a11y/react` that are not exported from the package itself. The Accessibility devtools are only added with the correct import if you update your devtools adapter (for example `@tanstack/react-devtools`) together with `@tanstack/devtools-vite` or `@tanstack/devtools-rspack`. Prefetch Heatmap is no longer added to the devtools after it is installed, because it cannot be used as a plugin.
+
+  Plugins that the marketplace cannot add on its own, such as the Query, Router and Pacer devtools, now show a disabled "Add Manually" button once installed, instead of an "Add to Devtools" button that always failed. Bumping the version of a package they require no longer shows an error after it worked.
+
+- Updated dependencies [[`69360a1`](https://github.com/TanStack/devtools/commit/69360a1d586dff330f6b083f1e3da036d79cb5cb), [`e405fe6`](https://github.com/TanStack/devtools/commit/e405fe6560dbae8e6c13366ff5ac572687f28a4f), [`b97a112`](https://github.com/TanStack/devtools/commit/b97a1124539bf8d81e9fcc02bcbcb140e1b06386), [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de), [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf)]:
+  - @tanstack/devtools-event-bus@0.5.0
+  - @tanstack/devtools-client@0.0.9
+
 ## 0.17.2
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @tanstack/devtools-client
 
+## 0.0.9
+
+### Patch Changes
+
+- [#739](https://github.com/TanStack/devtools/pull/739) [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf) - Import marketplace plugins by names that their packages export. Installing the Accessibility, Form or Inertia devtools added an import that does not exist, which broke the app. A registry entry can now set `pluginImport.subpath`, for plugins like `@tanstack/devtools-a11y/react` that are not exported from the package itself. The Accessibility devtools are only added with the correct import if you update your devtools adapter (for example `@tanstack/react-devtools`) together with `@tanstack/devtools-vite` or `@tanstack/devtools-rspack`. Prefetch Heatmap is no longer added to the devtools after it is installed, because it cannot be used as a plugin.
+
+  Plugins that the marketplace cannot add on its own, such as the Query, Router and Pacer devtools, now show a disabled "Add Manually" button once installed, instead of an "Add to Devtools" button that always failed. Bumping the version of a package they require no longer shows an error after it worked.
+
+- Updated dependencies [[`13e0526`](https://github.com/TanStack/devtools/commit/13e05262575c0d78d6824bbb6172ab1be504ce8d), [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de), [`8b15f69`](https://github.com/TanStack/devtools/commit/8b15f6921e5fe51208b6fafa1f368cb0bd60a4b5)]:
+  - @tanstack/devtools-event-client@0.5.3
+
 ## 0.0.8
 
 ### Patch Changes
@@ -13,6 +24,7 @@
 
 - [#466](https://github.com/TanStack/devtools/pull/466) [`73983a7`](https://github.com/TanStack/devtools/commit/73983a7d7e8eaa8800322f476130df3ed4329685) - Fix the plugin marketplace rendering empty ("No additional plugins available")
   when it should list installable plugins.
+
   - The client event bus no longer silently drops events emitted while its
     WebSocket is still connecting. Such events are now queued and flushed once
     the socket opens, so the marketplace's `mounted` request reliably reaches the
@@ -59,6 +71,7 @@
 ### Patch Changes
 
 - Number of improvements to various parts of the DevTools: ([#162](https://github.com/TanStack/devtools/pull/162))
+
   - Update event client to allow users to disable it
   - Allow trigger to be completely hidden
   - Add a new package `@tanstack/devtools-client` to allow users to listen to events we emit from Vite.

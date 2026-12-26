@@ -1,5 +1,42 @@
 # @tanstack/devtools-event-client
 
+## 0.8.9
+
+### Patch Changes
+
+- [#743](https://github.com/TanStack/devtools/pull/743) [`897820c`](https://github.com/TanStack/devtools/commit/897820c4b2ac9d0d5b6acb3c367f1be04655a5e8) - Show server logs in the browser console when the dev server uses HTTPS, by sending them to a local HTTP server instead of one whose certificate the server runtime may not trust.
+
+- [#742](https://github.com/TanStack/devtools/pull/742) [`6dce930`](https://github.com/TanStack/devtools/commit/6dce93067a261ab534732c435d008b3269a7b592) - Remove the package management listeners when the dev server closes, so that after a restart a request from the marketplace, such as installing a package, runs only once.
+
+- [#730](https://github.com/TanStack/devtools/pull/730) [`69360a1`](https://github.com/TanStack/devtools/commit/69360a1d586dff330f6b083f1e3da036d79cb5cb) - Keep the Vite dev server running when the browser posts an event with `server.https` enabled, and stop Vite from writing its own response into the server-sent events of the event bus.
+
+- [#744](https://github.com/TanStack/devtools/pull/744) [`b97a112`](https://github.com/TanStack/devtools/commit/b97a1124539bf8d81e9fcc02bcbcb140e1b06386) - Refuse event bus requests from other websites over WebSocket, server-sent events and POST. Localhost, IP addresses of the machine, the configured `host`, hosts listed in the `allowedHosts` of the dev server, the host of `client.webSocketURL` in Rspack, and origins listed in Vite's `server.cors.origin` are allowed, as are clients without an `Origin` header. Add other pages with the new `allowedHosts` and `allowedOrigins` options of `eventBusConfig`. Allowed pages can now also send events when they fall back to server-sent events.
+
+- [#734](https://github.com/TanStack/devtools/pull/734) [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de) - Report why the event bus could not start instead of failing silently. `ServerEventBus.start()` now rejects when the server cannot listen, for example on an unknown host or a port that needs more permissions, and a later `start()` tries again. It also rejects when `stop()` is called before the server listens. The Vite dev server, which used to hang in that case, logs the error and starts without the event bus. The Rspack plugin logs the error too.
+
+  If you call `ServerEventBus.start()` yourself, handle the rejection, for example with `.catch()`. Node.js ends the process on an unhandled one, while the promise used to stay pending.
+
+- [#736](https://github.com/TanStack/devtools/pull/736) [`6e7fef0`](https://github.com/TanStack/devtools/commit/6e7fef01c09eeeef64bcbe0dd12418c4292303d5) - Open the file from the "Go to Source" links in console logs when the dev server uses HTTPS, by using its protocol instead of always `http`.
+
+- [#739](https://github.com/TanStack/devtools/pull/739) [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf) - Import marketplace plugins by names that their packages export. Installing the Accessibility, Form or Inertia devtools added an import that does not exist, which broke the app. A registry entry can now set `pluginImport.subpath`, for plugins like `@tanstack/devtools-a11y/react` that are not exported from the package itself. The Accessibility devtools are only added with the correct import if you update your devtools adapter (for example `@tanstack/react-devtools`) together with `@tanstack/devtools-vite` or `@tanstack/devtools-rspack`. Prefetch Heatmap is no longer added to the devtools after it is installed, because it cannot be used as a plugin.
+
+  Plugins that the marketplace cannot add on its own, such as the Query, Router and Pacer devtools, now show a disabled "Add Manually" button once installed, instead of an "Add to Devtools" button that always failed. Bumping the version of a package they require no longer shows an error after it worked.
+
+- [#745](https://github.com/TanStack/devtools/pull/745) [`9702c26`](https://github.com/TanStack/devtools/commit/9702c26b471430bdaa2bc424f4ad4341ce16480d) - Read the event bus port, host and protocol from a virtual module instead of writing them into pre-bundled dependencies, so the browser no longer connects to an old port from its cache after a dev server restart.
+
+- [#726](https://github.com/TanStack/devtools/pull/726) [`f42cf91`](https://github.com/TanStack/devtools/commit/f42cf91b5bd79ccb93322f0b4db9dd77cd76f688) - Inject the event bus port, host and protocol into dependencies pre-bundled into a custom `cacheDir`, so the browser connects to the right port when the default one is taken or another one is configured.
+
+- [#729](https://github.com/TanStack/devtools/pull/729) [`ba38c1d`](https://github.com/TanStack/devtools/commit/ba38c1d53ba171bad807cc06975537db8524f1d1) - Connect the browser to the event bus when `server.https` is enabled by injecting the port Vite listens on instead of 4206, and use `http` in middleware mode, where the bus runs on its own HTTP server.
+
+- [#735](https://github.com/TanStack/devtools/pull/735) [`e653637`](https://github.com/TanStack/devtools/commit/e653637295ad690285f5f9af158e45205da01c33) - Remove the event listeners that forward devtools events to isolated server runtimes when the dev server closes in middleware mode, so they no longer pile up on every restart.
+
+- [#738](https://github.com/TanStack/devtools/pull/738) [`d6dd8d2`](https://github.com/TanStack/devtools/commit/d6dd8d2a29ca9eb483d457d65b8db1990d8da8a4) - Send the current `package.json` and outdated dependencies when the marketplace opens, instead of those from when the dev server started. A package installed from the marketplace was shown as available again after a page reload, until the dev server restarted.
+
+- Updated dependencies [[`897820c`](https://github.com/TanStack/devtools/commit/897820c4b2ac9d0d5b6acb3c367f1be04655a5e8), [`69360a1`](https://github.com/TanStack/devtools/commit/69360a1d586dff330f6b083f1e3da036d79cb5cb), [`e405fe6`](https://github.com/TanStack/devtools/commit/e405fe6560dbae8e6c13366ff5ac572687f28a4f), [`b97a112`](https://github.com/TanStack/devtools/commit/b97a1124539bf8d81e9fcc02bcbcb140e1b06386), [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de), [`6e7fef0`](https://github.com/TanStack/devtools/commit/6e7fef01c09eeeef64bcbe0dd12418c4292303d5), [`de9f33e`](https://github.com/TanStack/devtools/commit/de9f33e334aa55b28c546e3e25e4d66641fc9c20), [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf), [`6b25894`](https://github.com/TanStack/devtools/commit/6b258947abafb18cf8eb677cfa43c2e950ca8bf5), [`3dc7fa3`](https://github.com/TanStack/devtools/commit/3dc7fa3048b4cc9e0370cc8637bc91b712b243f8), [`a7e90d9`](https://github.com/TanStack/devtools/commit/a7e90d9e1f97e7f849cde1b41dc2567aa38ec262), [`5df91db`](https://github.com/TanStack/devtools/commit/5df91dbf4e200b36d7efe31346b7dbdd72cc98f2)]:
+  - @tanstack/devtools-bundler-core@0.1.6
+  - @tanstack/devtools-event-bus@0.5.0
+  - @tanstack/devtools-client@0.0.9
+
 ## 0.8.8
 
 ### Patch Changes

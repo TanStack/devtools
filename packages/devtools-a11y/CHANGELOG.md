@@ -1,5 +1,31 @@
 # @tanstack/devtools-a11y
 
+## 0.4.2
+
+### Patch Changes
+
+- [#725](https://github.com/TanStack/devtools/pull/725) [`83c8ae8`](https://github.com/TanStack/devtools/commit/83c8ae8fc80090879cd8d4deeebf3cf97bc4cbdf) - Show that an audit failed, and why, instead of "No accessibility issues found!". The panel also no longer reports success when every rule is disabled and nothing was checked.
+
+- [#700](https://github.com/TanStack/devtools/pull/700) [`e33a5ef`](https://github.com/TanStack/devtools/commit/e33a5efc8672004b30a4ea4942698e7c27817dc8) - Clear the page overlays before an audit runs again. The outline classes and rule tooltips of the previous audit were still on the page while axe ran, so running the audit again found fewer issues. They are drawn again when the audit finishes.
+
+- [#705](https://github.com/TanStack/devtools/pull/705) [`bd4b19c`](https://github.com/TanStack/devtools/commit/bd4b19c74c17230c5ca4cd14188463fe90abd421) - Remove the page overlays (highlights and rule tooltips) while the accessibility panel's tab is hidden behind another plugin tab of the same group, draw them again from the last audit when the tab is shown, and do not draw an audit result that arrives while the tab is hidden. This takes effect with a `@tanstack/devtools` version that passes `visible` to plugin `render`.
+
+- [#699](https://github.com/TanStack/devtools/pull/699) [`20f3961`](https://github.com/TanStack/devtools/commit/20f3961f5798303ca2bb07242e6d17b34cf65d59) - Remove the page overlays (highlights and rule tooltips) when the accessibility panel is unmounted or devtools closes, draw them again from the last audit when devtools reopens, and do not draw an audit result that arrives while devtools is closed.
+
+- [#707](https://github.com/TanStack/devtools/pull/707) [`104b44a`](https://github.com/TanStack/devtools/commit/104b44a8f25922336c0f6fa18e9979bcd4499b5d) - Give each loaded config its own `disabledRules` array. The config shared the array of the defaults, so disabling a rule also disabled it in the defaults, and the rule stayed disabled when the panel mounted again with empty storage.
+
+- [#720](https://github.com/TanStack/devtools/pull/720) [`c42474c`](https://github.com/TanStack/devtools/commit/c42474c5a2fc348ee4ee96c5fb41ab1a042da0bd) - Keep auditing the page when a custom rule is disabled. The IDs of the custom rules (`click-handler-on-non-interactive`, `mouse-only-event-handlers` and `static-element-interaction`) were passed to axe-core, which fails on rules it does not know, so every later audit reported no issues. A saved ID of a rule that no longer exists is now ignored too.
+
+- [#721](https://github.com/TanStack/devtools/pull/721) [`d5ebc04`](https://github.com/TanStack/devtools/commit/d5ebc04e9e7b394313dac3839eb2722700968427) - Download the audit result when "Export JSON" or "Export CSV" is clicked, which did nothing before, and escape quotes in the CSV selector column.
+
+- [#706](https://github.com/TanStack/devtools/pull/706) [`1a9bed5`](https://github.com/TanStack/devtools/commit/1a9bed504c817bd76a014f642d2ea19efed181ed) - Keep a selected issue the only highlight when the page overlays are drawn again, such as when devtools reopens, the plugin tab is shown again or overlays are shown again. Before, every issue was drawn while the issue stayed selected in the panel. Running the audit again or hiding overlays now clears the selection.
+
+- [#701](https://github.com/TanStack/devtools/pull/701) [`7e8d581`](https://github.com/TanStack/devtools/commit/7e8d581f3b706c809a2facbccd4bceb6929e73d5) - Recolor the page overlays in place when the devtools theme changes, instead of drawing them again. A redraw queried every issue selector again, so it could highlight an element that replaced an audited one, and it replaced the highlight of a selected issue with all highlights.
+
+- Updated dependencies [[`5707900`](https://github.com/TanStack/devtools/commit/5707900bb25d0cef5ba8d3443d1519891f1247e9), [`4b68646`](https://github.com/TanStack/devtools/commit/4b6864620fc1098fc3eb91e15f4f4272843f7d44), [`371668d`](https://github.com/TanStack/devtools/commit/371668ddfd997d15f9fb7c12dc4ea3333b53d19a), [`644a68b`](https://github.com/TanStack/devtools/commit/644a68bbeeb3ff9483f1b8de2d503e4e5b6b95ba), [`75b54f0`](https://github.com/TanStack/devtools/commit/75b54f03b318105e931a869b818718cce1109761), [`6edb192`](https://github.com/TanStack/devtools/commit/6edb192fdef22447d1e5ab4df72e2e6bac2ba0e7), [`cfa04bb`](https://github.com/TanStack/devtools/commit/cfa04bbdbb182f3597c2c14ca068001aaf94e78b), [`32d7200`](https://github.com/TanStack/devtools/commit/32d720057b568319a29bf378f8b26b7242a4cc1d), [`d7702f0`](https://github.com/TanStack/devtools/commit/d7702f02a1d015b53caf7bd6bfef760b2085d08e), [`cce142d`](https://github.com/TanStack/devtools/commit/cce142d7d82e278060a92cf29f948b6a57c56bf9), [`09369f2`](https://github.com/TanStack/devtools/commit/09369f26d4a302b26825943faca5009629727693), [`40bc912`](https://github.com/TanStack/devtools/commit/40bc9126399c4623c1597667d36b057f7c3d4430), [`f816a0d`](https://github.com/TanStack/devtools/commit/f816a0d6886e8abd45e77787b523c20cd286d6fc), [`0820062`](https://github.com/TanStack/devtools/commit/08200620234530f62b380d769a193ecc4b7bd2c2), [`ca45a27`](https://github.com/TanStack/devtools/commit/ca45a27909c35e236f70cbce66b0b1f81b4fc4c3)]:
+  - @tanstack/devtools-utils@0.10.0
+  - @tanstack/devtools-ui@0.9.1
+
 ## 0.4.1
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @tanstack/devtools-example-angular-with-devtools
 
+## 0.0.16
+
+### Patch Changes
+
+- Updated dependencies [[`5bf226e`](https://github.com/TanStack/devtools/commit/5bf226e37cdffb3df45ed32c50709d77d904128d), [`d8f1cd1`](https://github.com/TanStack/devtools/commit/d8f1cd1ea84b82ab0d3038b9c9d32d2e64e31a06), [`bab59ec`](https://github.com/TanStack/devtools/commit/bab59ec4d11de2acc11baf1946215f0fcbc81bfd), [`13e0526`](https://github.com/TanStack/devtools/commit/13e05262575c0d78d6824bbb6172ab1be504ce8d), [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de), [`8b15f69`](https://github.com/TanStack/devtools/commit/8b15f6921e5fe51208b6fafa1f368cb0bd60a4b5)]:
+  - @tanstack/angular-devtools@0.0.17
+  - @tanstack/devtools-event-client@0.5.3
+
 ## 0.0.15
 
 ### Patch Changes

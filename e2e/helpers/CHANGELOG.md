@@ -1,5 +1,12 @@
 # @tanstack/devtools-e2e
 
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [[`13e0526`](https://github.com/TanStack/devtools/commit/13e05262575c0d78d6824bbb6172ab1be504ce8d), [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de), [`8b15f69`](https://github.com/TanStack/devtools/commit/8b15f6921e5fe51208b6fafa1f368cb0bd60a4b5)]:
+  - @tanstack/devtools-event-client@0.5.3
+
 ## 0.0.3
 
 ### Patch Changes
