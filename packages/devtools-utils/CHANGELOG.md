@@ -1,5 +1,39 @@
 # @tanstack/devtools-utils
 
+## 0.10.0
+
+### Minor Changes
+
+- [#692](https://github.com/TanStack/devtools/pull/692) [`371668d`](https://github.com/TanStack/devtools/commit/371668ddfd997d15f9fb7c12dc4ea3333b53d19a) - Cores built with `constructCoreClass` now have an `update(props)` method. It passes new props such as `theme` or `devtoolsOpen` to the mounted panel in place, so the panel keeps its state. It returns `false` when the core is not mounted, or its last mount or the panel failed to load.
+
+### Patch Changes
+
+- [#684](https://github.com/TanStack/devtools/pull/684) [`5707900`](https://github.com/TanStack/devtools/commit/5707900bb25d0cef5ba8d3443d1519891f1247e9) - Pass changes of the panel's inputs to the core devtools of `createAngularPanel`. The core only received the inputs the panel had when it was first rendered, so a change of the devtools theme or open state never reached it. Now, when an input gets a new value, the core gets the new inputs; new inputs with the same values leave the mounted core as it is. A lazily loaded core is mounted with the inputs the panel has when it resolves, and is no longer mounted when the panel is destroyed before it resolves.
+
+- [#694](https://github.com/TanStack/devtools/pull/694) [`4b68646`](https://github.com/TanStack/devtools/commit/4b6864620fc1098fc3eb91e15f4f4272843f7d44) - Pass new inputs to the core devtools of `createAngularPanel` in place with the core's `update`, so the core keeps its state, such as the result of an audit, when the devtools theme or open state changes. Only a core without `update`, or one whose `update` returns `false`, is unmounted and a new one is mounted with the new inputs.
+
+- [#686](https://github.com/TanStack/devtools/pull/686) [`75b54f0`](https://github.com/TanStack/devtools/commit/75b54f03b318105e931a869b818718cce1109761) - `createPreactPanel` no longer does anything to the core devtools when it re-renders with a new props object holding the same values. Only a changed prop value, such as `theme`, is passed on to the core.
+
+- [#696](https://github.com/TanStack/devtools/pull/696) [`6edb192`](https://github.com/TanStack/devtools/commit/6edb192fdef22447d1e5ab4df72e2e6bac2ba0e7) - `createPreactPanel` now passes changed prop values, such as `theme`, to the mounted core with `update(props)` instead of re-mounting it, so the panel keeps its state. It still mounts a new core when the core has no `update` or `update` returns `false`.
+
+- [#685](https://github.com/TanStack/devtools/pull/685) [`cfa04bb`](https://github.com/TanStack/devtools/commit/cfa04bbdbb182f3597c2c14ca068001aaf94e78b) - `createReactPanel` no longer touches the core devtools when a re-render passes a new props object with the same values. Only a change of a panel prop value reaches the core.
+
+- [#697](https://github.com/TanStack/devtools/pull/697) [`32d7200`](https://github.com/TanStack/devtools/commit/32d720057b568319a29bf378f8b26b7242a4cc1d) - Update the core of `createReactPanel` in place when a prop value such as the devtools theme or open state changes. The core was unmounted and mounted again, so the panel lost its state, such as the result of an a11y audit. The new props are now passed to `core.update(props)`. A core without `update`, or one whose `update` returns `false`, is still unmounted and mounted again with the new props.
+
+- [#662](https://github.com/TanStack/devtools/pull/662) [`d7702f0`](https://github.com/TanStack/devtools/commit/d7702f02a1d015b53caf7bd6bfef760b2085d08e) - Type the no-op plugin returned by `createSveltePlugin` the same as the real plugin, with `component: Component<TComponentProps>`, so entries that switch between them in development and production keep a single type.
+
+- [#683](https://github.com/TanStack/devtools/pull/683) [`cce142d`](https://github.com/TanStack/devtools/commit/cce142d7d82e278060a92cf29f948b6a57c56bf9) - `createSveltePanel` now passes changes of panel props such as `theme` and `devtoolsOpen` to the core devtools, which only received the props of its first render. Re-renders that pass the same values do nothing. A core without `update()`, or one whose `update()` returns `false`, is unmounted and mounted again with the new props.
+
+- [#695](https://github.com/TanStack/devtools/pull/695) [`09369f2`](https://github.com/TanStack/devtools/commit/09369f26d4a302b26825943faca5009629727693) - `createSveltePanel` passes changed props to the core's `update()` method in place instead of mounting a new core, so its panel keeps its state, such as the result of an a11y audit.
+
+- [#663](https://github.com/TanStack/devtools/pull/663) [`40bc912`](https://github.com/TanStack/devtools/commit/40bc9126399c4623c1597667d36b057f7c3d4430) - Type the no-op plugin returned by `createVuePlugin` the same as the real plugin, so entries that switch between them keep a single type that `@tanstack/vue-devtools` accepts. The no-op plugin now renders a component that renders nothing instead of `Fragment`, which is not a Vue `Component`, and the `component` of both plugins is now typed as `Component` instead of the given component type.
+
+- [#688](https://github.com/TanStack/devtools/pull/688) [`f816a0d`](https://github.com/TanStack/devtools/commit/f816a0d6886e8abd45e77787b523c20cd286d6fc) - Pass later changes to a value in `devtoolsProps` of `createVuePanel`, such as `theme` and `devtoolsOpen`, to the core devtools like in the React and Preact adapters. The core was mounted once and kept its first props. A new `devtoolsProps` object with the same values leaves the core as it is.
+
+- [#681](https://github.com/TanStack/devtools/pull/681) [`0820062`](https://github.com/TanStack/devtools/commit/08200620234530f62b380d769a193ecc4b7bd2c2) - Mount the core devtools of `createVuePanel` with its `devtoolsProps`, the props `@tanstack/vue-devtools` passes, so `theme` and `devtoolsOpen` reach `mount` like in the other adapters. It was mounted with a `props` prop that nothing passes, so it always received `undefined`. The `props` prop is removed, and the returned components no longer declare a `theme` prop that was never read.
+
+- [#698](https://github.com/TanStack/devtools/pull/698) [`ca45a27`](https://github.com/TanStack/devtools/commit/ca45a27909c35e236f70cbce66b0b1f81b4fc4c3) - Pass new `devtoolsProps` values to the core devtools of `createVuePanel` with its `update()` method instead of re-mounting it, so the panel keeps its state, such as an audit result, when `theme` or `devtoolsOpen` changes. It still re-mounts the core when the core has no `update()`, `update()` returns `false`, or the last mount failed.
+
 ## 0.9.0
 
 ### Minor Changes

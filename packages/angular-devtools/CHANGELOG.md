@@ -1,5 +1,18 @@
 # @tanstack/angular-devtools
 
+## 0.0.17
+
+### Patch Changes
+
+- [#680](https://github.com/TanStack/devtools/pull/680) [`5bf226e`](https://github.com/TanStack/devtools/commit/5bf226e37cdffb3df45ed32c50709d77d904128d) - Mount plugin pane and title components inside the devtools' containers instead of using the containers as their host elements. A component's host bindings, such as `class`, `style` or `id`, overwrote the container's own attributes, and stayed on it after the plugin switched to another component or its `render` became `null`. Each component now gets its own host element in the container, which is removed when the component is destroyed. A functional `render` receives that host element, which fills the pane, instead of the container. A plugin component that should fill the pane can give its host `:host { display: block; height: 100%; }`.
+
+- [#674](https://github.com/TanStack/devtools/pull/674) [`d8f1cd1`](https://github.com/TanStack/devtools/commit/d8f1cd1ea84b82ab0d3038b9c9d32d2e64e31a06) - Keep plugin panes and titles mounted when the `plugins`, `config` or `eventBusConfig` input changes. They were destroyed, which also removed their containers from the devtools, so the panes went blank while the components rendered into them again were leaked. Components of plugins that stay are now updated in place, including new `inputs`, and replaced in the same container when the plugin switches to another component class. A pane whose `render` becomes `null` is removed, a lazy `render` that failed or resolved to nothing is tried again on its next render, and inputs that a new plugin no longer passes are reset to `undefined`.
+
+- [#724](https://github.com/TanStack/devtools/pull/724) [`bab59ec`](https://github.com/TanStack/devtools/commit/bab59ec4d11de2acc11baf1946215f0fcbc81bfd) - Try a plugin pane again when the component that its `render` function returned or loaded threw in its first render. Such a pane stayed empty, even after the plugin switched to a `render` function for another component, and the error became an unhandled promise rejection. It is now logged and handled like a `render` function that rejects: the partly mounted component is removed, and the next render of the pane calls `render` again. Effects that a functional `render` creates are now destroyed with its pane, so they don't add up when it is called again.
+
+- Updated dependencies [[`644a68b`](https://github.com/TanStack/devtools/commit/644a68bbeeb3ff9483f1b8de2d503e4e5b6b95ba), [`38df2b6`](https://github.com/TanStack/devtools/commit/38df2b6106663b5a41a32e408f56db183e402aab), [`8c25a2f`](https://github.com/TanStack/devtools/commit/8c25a2f2265f9afb06c5ef67254355d9237041a3), [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf), [`decdbd5`](https://github.com/TanStack/devtools/commit/decdbd50e9b4fc2b614f6feae3e8286ac35a2876)]:
+  - @tanstack/devtools@0.18.0
+
 ## 0.0.16
 
 ### Patch Changes
