@@ -296,6 +296,8 @@ These are registered on the Vite dev server (not the event bus server):
 | `/__tsd/console-pipe/server`                | POST   | Receives server-side console entries                      |
 | `/__tsd/console-pipe/sse`                   | GET    | SSE stream for broadcasting server logs to browser        |
 
+They refuse requests from other websites with status 403, using the same `allowedHosts` and `allowedOrigins` of `eventBusConfig` as the event bus. A cross-site link to `open-source`, such as a "Go to Source" link when the app is open on `127.0.0.1` instead of `localhost`, gets a page that asks before opening the file.
+
 ## Cross-References
 
 - **devtools-app-setup** -- How to set up `<TanStackDevtools>` in your app (must be done before the Vite plugin provides value)

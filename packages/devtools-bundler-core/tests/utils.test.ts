@@ -213,6 +213,7 @@ function createMockReq(url?: string) {
     on: (event: string, listener: (...args: Array<any>) => void) => any
   }
   ;(emitter as any).url = url
+  ;(emitter as any).headers = { host: 'localhost:5173' }
   return emitter as any
 }
 
