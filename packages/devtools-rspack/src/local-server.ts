@@ -8,10 +8,20 @@ type Listener = (...args: Array<any>) => void
 const limitedServers = new WeakMap<HttpServerLike, HttpServerLike>()
 
 /**
+ * Checks whether an address is a loopback address, which other machines cannot connect from.
+ * @param address - The address of a socket. IPv4 can be mapped to IPv6, such as `::ffff:127.0.0.1`.
+ * @returns `true` for `::1` and all of `127.0.0.0/8`.
+ */
+function isLoopback(address: string | undefined): boolean {
+  return address !== undefined && /^(?:::1$|(?:::ffff:)?127\.)/.test(address)
+}
+
+/**
  * Checks whether a request was sent from this machine and not passed on by a proxy or a tunnel.
  * @param req - The request, also one for an upgrade to a WebSocket.
  * @returns `true` if both ends of the connection have the same address, as only this machine can
- * connect from its own addresses.
+ * connect from its own addresses, or if both are loopback addresses. Those can differ, as Linux
+ * connects to `127.0.1.1` from `127.0.0.1`.
  */
 function isFromThisMachine(req: IncomingMessage): boolean {
   const { headers } = req
@@ -19,7 +29,8 @@ function isFromThisMachine(req: IncomingMessage): boolean {
   const socket = req.socket as IncomingMessage['socket'] | undefined
   return (
     socket?.remoteAddress !== undefined &&
-    socket.remoteAddress === socket.localAddress &&
+    (socket.remoteAddress === socket.localAddress ||
+      (isLoopback(socket.remoteAddress) && isLoopback(socket.localAddress))) &&
     headers['x-forwarded-for'] === undefined &&
     headers.forwarded === undefined
   )

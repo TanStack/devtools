@@ -213,6 +213,26 @@ describe('event bus with an HTTPS dev server', () => {
     expect(onEvent).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['127.0.0.1', '127.0.1.1', 200],
+    ['::ffff:127.0.0.1', '::ffff:127.0.1.1', 200],
+    ['203.0.113.1', '127.0.0.1', 404],
+    ['127.0.0.1', '203.0.113.1', 404],
+  ])(
+    'should answer a request from %s to %s with status %i',
+    async (remoteAddress, localAddress, status) => {
+      const { server, port } = await createPlugin()()
+      // Runs before the listener of the event bus
+      server.prependListener('request', (req) =>
+        Object.defineProperties(req.socket, {
+          remoteAddress: { value: remoteAddress },
+          localAddress: { value: localAddress },
+        }),
+      )
+      expect((await send(port)).status).toBe(status)
+    },
+  )
+
   it('should ignore an HTTP/2 request that has lost its socket', async () => {
     const { server } = await createPlugin()()
     const req = { url: '/', headers: {}, socket: undefined }
