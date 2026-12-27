@@ -8,7 +8,6 @@ import {
   getDevServerOrigin,
   getDevtoolsConnection,
   injectRuntimeBridge,
-  isRootEntry,
   removeDevtools,
   setDevtoolsFileId,
 } from '@tanstack/devtools-bundler-core'
@@ -20,6 +19,8 @@ import type {
 } from '@tanstack/devtools-bundler-core'
 
 const EXCLUDE = /node_modules|\?raw|[\\/](dist|build)[\\/]/
+// The module that the plugin adds to every entry.
+const CONSOLE_PIPE_MODULE = /[\\/]console-pipe-entry\.[jt]s$/
 const isServerTarget = (target: string) => /node|async-node/.test(target)
 
 const DEFAULT_LEVELS: Array<ConsoleLevel> = [
@@ -131,22 +132,15 @@ export function runPipeline(
     if (enhanced) result = enhanced.code
   }
 
-  // 3. console-pipe injection into root entry files (dev, js/ts, not excluded, not already piped)
-  if (
-    isDev &&
-    pipeEnabled &&
-    !excluded &&
-    /\.[cm]?[jt]sx?$/.test(filePath) &&
-    !result.includes('__tsdConsolePipe') &&
-    isRootEntry(result)
-  ) {
+  // 3. console pipe (dev, replaces the module that the plugin adds to every entry)
+  if (isDev && pipeEnabled && CONSOLE_PIPE_MODULE.test(id)) {
     // The SSR runtime POSTs to `${serverUrl}/__tsd/console-pipe/server`, an
     // endpoint mounted on the DEV SERVER — use the dev-server origin, not the
     // event bus. Falls back to the connection origin when absent (unit tests).
     const origin = devServer ?? connection
     const serverUrl =
       consolePipeUrl ?? `${origin.protocol}://${origin.host}:${origin.port}`
-    result = `${generateConsolePipeCode(levels, serverUrl)}\n${result}`
+    result = generateConsolePipeCode(levels, serverUrl)
   }
 
   // 4. connection placeholder replacement (@tanstack/devtools|event-bus modules)

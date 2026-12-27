@@ -10,6 +10,9 @@ import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtoolsRspackPlugin } from '../src/plugin'
 
+// The paths of the entries that the plugin adds.
+const addedEntries: Array<string> = []
+
 function mockCompiler(mode: 'development' | 'production') {
   return {
     options: {
@@ -18,6 +21,18 @@ function mockCompiler(mode: 'development' | 'production') {
       devServer: {} as any,
       target: 'web',
       experiments: {} as any,
+    },
+    context: '/proj',
+    webpack: {
+      EntryPlugin: class {
+        constructor(
+          _context: string,
+          private entry: string,
+        ) {}
+        apply() {
+          addedEntries.push(this.entry)
+        }
+      },
     },
     hooks: {
       beforeCompile: {
@@ -34,6 +49,37 @@ function mockCompiler(mode: 'development' | 'production') {
 }
 
 describe('TanStackDevtoolsRspackPlugin', () => {
+  describe('console pipe entry', () => {
+    beforeEach(() => {
+      addedEntries.length = 0
+    })
+
+    it('adds the module that the loader fills to every entry', () => {
+      const c = mockCompiler('development')
+      new TanStackDevtoolsRspackPlugin().apply(c as any)
+
+      expect(addedEntries).toStrictEqual([
+        expect.stringMatching(/[\\/]console-pipe-entry\.js$/),
+      ])
+      const rule = c.options.module.rules.find(
+        (r: any) => r.include === addedEntries[0],
+      )
+      expect(rule.use[0].loader).toContain('loader')
+    })
+
+    it.each([
+      ['in production', 'production', {}],
+      [
+        'when console piping is disabled',
+        'development',
+        { consolePiping: { enabled: false } },
+      ],
+    ] as const)('is not added %s', (_, mode, args) => {
+      new TanStackDevtoolsRspackPlugin(args).apply(mockCompiler(mode) as any)
+      expect(addedEntries).toStrictEqual([])
+    })
+  })
+
   it('injects the loader rule for js/ts/jsx/tsx', () => {
     const c = mockCompiler('development')
     new TanStackDevtoolsRspackPlugin().apply(c as any)
@@ -52,8 +98,6 @@ describe('TanStackDevtoolsRspackPlugin', () => {
   it('also injects a node_modules-scoped rule for @tanstack/devtools|event-bus packages', () => {
     const c = mockCompiler('development')
     new TanStackDevtoolsRspackPlugin().apply(c as any)
-
-    expect(c.options.module.rules).toHaveLength(2)
 
     // Exactly one rule has no `exclude` and a narrow `include` matching only
     // @tanstack/devtools*/@tanstack/event-bus* packages under node_modules

@@ -149,6 +149,19 @@ export class TanStackDevtoolsRspackPlugin {
     // Server features are dev-only.
     if (!isDev) return
 
+    // Runs the console pipe before each entry of the app, on the client and on
+    // the server. An entry without a name is added to all others.
+    if (args.consolePiping?.enabled ?? true) {
+      const entry = path.join(DIRNAME, 'console-pipe-entry.js')
+      compiler.options.module.rules.push({
+        include: entry,
+        use: [{ loader: loaderPath, options: { config: args } }],
+      })
+      new compiler.webpack.EntryPlugin(compiler.context, entry, {
+        name: undefined,
+      }).apply(compiler)
+    }
+
     // Record the dev-server origin early so it is available even before the
     // first `setupMiddlewares` call. The `__tsd/*` endpoints are mounted on the
     // dev server, so enhanced-log / SSR-console-pipe URLs must target IT (not the
