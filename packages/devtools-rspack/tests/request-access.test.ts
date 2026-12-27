@@ -5,6 +5,11 @@ import { TanStackDevtoolsRspackPlugin } from '../src/plugin'
 // request through the middleware of its dev server.
 function createSetup() {
   const compiler = {
+    webpack: {
+      EntryPlugin: class {
+        apply() {}
+      },
+    },
     options: { mode: 'development', devServer: {} as any },
     hooks: {
       done: { tap: () => {} },

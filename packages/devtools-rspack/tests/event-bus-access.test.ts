@@ -15,6 +15,11 @@ function getBusConfig(
 ) {
   const compiler = {
     options: { mode: 'development', devServer: {} as any },
+    webpack: {
+      EntryPlugin: class {
+        apply() {}
+      },
+    },
     hooks: {
       beforeCompile: { tap: () => {}, tapPromise: () => {} },
       done: { tap: () => {} },

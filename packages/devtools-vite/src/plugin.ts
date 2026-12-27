@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events'
+import { existsSync } from 'node:fs'
 import {
   DEFAULT_EDITOR_CONFIG,
   TANSTACK_DEVTOOLS_PACKAGES,
@@ -17,6 +18,7 @@ import {
   installPackage,
   mergeAllowedHosts,
   normalizePath,
+  prependImport,
   readPackageJson,
   removeDevtools,
   stripEnhancedLogPrefix,
@@ -40,6 +42,25 @@ export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
 const CONNECTION_MODULE_ID = 'virtual:tanstack-devtools-connection'
 const RESOLVED_CONNECTION_MODULE_ID = `\0${CONNECTION_MODULE_ID}`
 const CONNECTION_MODULE_REGEX = /^\0?virtual:tanstack-devtools-connection$/
+
+// The virtual module that runs the console pipe.
+const CONSOLE_PIPE_MODULE_ID = 'virtual:tanstack-devtools-console-pipe'
+const RESOLVED_CONSOLE_PIPE_MODULE_ID = `\0${CONSOLE_PIPE_MODULE_ID}`
+const CONSOLE_PIPE_MODULE_REGEX = /^\0?virtual:tanstack-devtools-console-pipe$/
+
+// The modules that can be an entry. `html-proxy` is an inline script of an HTML file.
+const ENTRY_ID_FILTER = {
+  include: /\.(tsx?|jsx?|m[jt]s)$/,
+  exclude: /node_modules|\/dist\/|\?(?!html-proxy)/,
+}
+
+/**
+ * Checks whether a module is a file of the app, not a virtual module or an installed package.
+ * @param id - The resolved id of the module.
+ * @returns `true` if the file exists outside of `node_modules`.
+ */
+const isAppFile = (id: string | null) =>
+  !!id && !id.includes('/node_modules/') && existsSync(id.split('?')[0]!)
 
 /**
  * Options for {@link devtools}.
@@ -122,6 +143,9 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
     consolePipeDisconnects.get(environment)?.()
     consolePipeDisconnects.delete(environment)
   }
+  // The entries of the app. Remembered, because a module that an entry imports
+  // can import the entry back, which only shows once both are loaded.
+  const appEntries = new WeakMap<Environment, Set<string>>()
   // Kept between mounts, because looking them up runs the package manager.
   let outdatedDeps: ReturnType<typeof emitOutdatedDeps> = Promise.resolve(null)
 
@@ -710,10 +734,9 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
         }
       },
     },
-    // Enhanced logs must run BEFORE console-pipe-transform: the latter
-    // prepends a multi-line IIFE to root entry files, which would shift
-    // every line number computed by the oxc-parser AST and produce
-    // "Go to Source" links pointing past the end of the user's file.
+    // Enhanced logs must run BEFORE console-pipe-transform: the latter adds an
+    // import to the entries, which would shift the column that the "Go to
+    // Source" links of a log on the same line point to.
     {
       name: '@tanstack/devtools:better-console-logs',
       enforce: 'pre',
@@ -734,7 +757,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
         },
       },
     },
-    // Inject console piping code into entry files (both client and server)
+    // Import the console pipe in the entries of the app (both client and server)
     {
       name: '@tanstack/devtools:console-pipe-transform',
       enforce: 'pre',
@@ -745,49 +768,45 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           (consolePipingConfig.enabled ?? true)
         )
       },
-      transform: {
-        filter: {
-          id: {
-            include: /\.(tsx?|jsx?)$/,
-            exclude: [/node_modules/, /\/dist\//, /\?/],
-          },
-          code: {
-            // The root entry markers the handler looks for
-            include: [
-              /<html[\s>]/i,
-              'StartClient',
-              'hydrateRoot',
-              'createRoot',
-              'solid-js/web',
-              '@solidjs/web',
-            ],
-            exclude: /__tsdConsolePipe/, // avoid transforming files that already contain the console pipe code
-          },
+      resolveId: {
+        filter: { id: CONSOLE_PIPE_MODULE_REGEX },
+        handler(id) {
+          if (id !== CONSOLE_PIPE_MODULE_ID) return
+          return RESOLVED_CONSOLE_PIPE_MODULE_ID
         },
-        handler(code) {
-          // Check if this is a root entry file (with <html> JSX or client entry points)
-          // In SSR frameworks, this file runs on BOTH server (SSR) and client (hydration)
-          // so our runtime check (typeof window === 'undefined') handles both environments
-          const isRootEntry =
-            /<html[\s>]/i.test(code) ||
-            code.includes('StartClient') ||
-            code.includes('hydrateRoot') ||
-            code.includes('createRoot') ||
-            // Solid 1 renders from `solid-js/web`, Solid 2 from `@solidjs/web`.
-            ((code.includes('solid-js/web') || code.includes('@solidjs/web')) &&
-              code.includes('render('))
-
-          if (isRootEntry) {
-            const viteServerUrl = consolePipeUrl ?? `http://localhost:${port}`
-            const inlineCode = generateConsolePipeCode(
-              consolePipingLevels,
-              viteServerUrl,
-            )
-
-            return `${inlineCode}\n${code}`
+      },
+      load: {
+        filter: { id: CONSOLE_PIPE_MODULE_REGEX },
+        handler(id) {
+          if (id !== RESOLVED_CONSOLE_PIPE_MODULE_ID) return
+          return generateConsolePipeCode(
+            consolePipingLevels,
+            consolePipeUrl ?? `http://localhost:${port}`,
+          )
+        },
+      },
+      transform: {
+        filter: { id: ENTRY_ID_FILTER },
+        handler(code, id) {
+          if (!ENTRY_ID_FILTER.include.test(id)) return
+          if (ENTRY_ID_FILTER.exclude.test(id)) return
+          const { environment } = this
+          if (environment.mode !== 'dev') return
+          // An entry is a module that no other file of the app imports. This is
+          // the same for every framework, on the client and on the server.
+          const entries = appEntries.get(environment) ?? new Set()
+          appEntries.set(environment, entries)
+          if (!entries.has(id)) {
+            const importers =
+              environment.moduleGraph.getModuleById(id)?.importers ?? []
+            for (const importer of importers) {
+              if (isAppFile(importer.id)) return
+            }
+            entries.add(id)
           }
-
-          return undefined
+          // Before the other imports, so logs of those modules are piped too, and
+          // without a new line, so the lines of the module stay in place.
+          return prependImport(code, id, CONSOLE_PIPE_MODULE_ID)
         },
       },
     },

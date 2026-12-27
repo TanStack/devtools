@@ -62,9 +62,9 @@ describe('package management listeners', () => {
   // A dev server watches its compiler, and only closes the watching when it stops.
   const watch = (compiler: Compiler) =>
     new Promise<() => Promise<void>>((resolve, reject) => {
-      const watching = compiler.watch({}, (error) => {
-        if (error) {
-          reject(error)
+      const watching = compiler.watch({}, (error, stats) => {
+        if (error || stats!.hasErrors()) {
+          reject(error ?? new Error(stats!.toString()))
           return
         }
         resolve(() => new Promise((done) => watching.close(() => done())))

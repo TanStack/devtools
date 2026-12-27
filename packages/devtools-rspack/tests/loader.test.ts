@@ -15,6 +15,9 @@ const dev = (over = {}) => ({
   ...over,
 })
 
+const CONSOLE_PIPE_ENTRY =
+  '/proj/node_modules/@tanstack/devtools-rspack/dist/esm/console-pipe-entry.js'
+
 describe('runPipeline', () => {
   it('injects data-tsd-source into JSX in dev', () => {
     const out = runPipeline(
@@ -99,9 +102,10 @@ describe('runPipeline', () => {
 
   it('console-pipe SSR target uses the dev-server origin, not the event bus', () => {
     const out = runPipeline(
-      'createRoot(document.getElementById("root"))',
-      '/proj/src/main.tsx',
+      'export {}',
+      CONSOLE_PIPE_ENTRY,
       dev({
+        isConsolePipeEntry: true,
         devServer: { port: 8080, host: 'localhost', protocol: 'http' },
         connection: { port: 4206, host: 'localhost', protocol: 'http' },
       }),
@@ -123,27 +127,20 @@ describe('runPipeline', () => {
     expect(out).not.toContain('8080')
   })
 
-  it.each(['solid-js/web', '@solidjs/web'])(
-    'injects the console pipe into an entry that renders from %s',
-    (source) => {
-      const out = runPipeline(
-        `import { render } from '${source}'\nrender(() => null, document.body)`,
-        '/proj/src/main.ts',
-        dev(),
-      )
-      expect(out).toContain('__tsdConsolePipe')
-    },
-  )
+  it('fills the console pipe entry', () => {
+    const out = runPipeline(
+      'export {}',
+      CONSOLE_PIPE_ENTRY,
+      dev({ isConsolePipeEntry: true }),
+    )
+    expect(out).toContain('__tsdConsolePipe')
+  })
 
-  it.each(['solid-js/web', '@solidjs/web'])(
-    'leaves a module alone that imports %s without rendering',
-    (source) => {
-      const out = runPipeline(
-        `import { Portal } from '${source}'\nexport const P = Portal`,
-        '/proj/src/portal.ts',
-        dev(),
-      )
-      expect(out).not.toContain('__tsdConsolePipe')
+  it.each(['/proj/src/main.ts', '/proj/src/console-pipe-entry.ts'])(
+    'leaves %s of the app alone',
+    (id) => {
+      const code = `import { createRoot } from 'react-dom/client'\ncreateRoot(el)`
+      expect(runPipeline(code, id, dev())).toBe(code)
     },
   )
 })
@@ -184,11 +181,18 @@ describe('tanstackDevtoolsLoader', () => {
 })
 
 describe('console pipe URL', () => {
-  const load = (source: string) => {
+  const load = (resourcePath: string) => {
     const cacheable = vi.fn<(flag?: boolean) => void>()
     const result = tanstackDevtoolsLoader.call(
-      { resourcePath: '/proj/src/a.ts', mode: 'development', cacheable },
-      source,
+      {
+        resourcePath,
+        mode: 'development',
+        cacheable,
+        getOptions: () => ({
+          isConsolePipeEntry: resourcePath === CONSOLE_PIPE_ENTRY,
+        }),
+      },
+      'export {}',
     )
     return { cacheable, result }
   }
@@ -199,18 +203,18 @@ describe('console pipe URL', () => {
 
   it('is injected instead of the dev server and never cached', () => {
     setConsolePipeUrl('http://127.0.0.1:60237')
-    const { cacheable, result } = load('hydrateRoot()')
+    const { cacheable, result } = load(CONSOLE_PIPE_ENTRY)
     expect(result).toContain('VITE_SERVER_URL = "http://127.0.0.1:60237"')
     expect(cacheable).toHaveBeenCalledExactlyOnceWith(false)
   })
 
   it('keeps caching modules it is not injected into', () => {
     setConsolePipeUrl('http://127.0.0.1:60237')
-    expect(load('export const a = 1').cacheable).not.toHaveBeenCalled()
+    expect(load('/proj/src/a.ts').cacheable).not.toHaveBeenCalled()
   })
 
-  it('keeps caching entry files without it', () => {
-    const { cacheable, result } = load('hydrateRoot()')
+  it('keeps caching the entry without it', () => {
+    const { cacheable, result } = load(CONSOLE_PIPE_ENTRY)
     expect(result).toContain('__tsdConsolePipe')
     expect(cacheable).not.toHaveBeenCalled()
   })

@@ -156,40 +156,6 @@ describe('transform hook filters', () => {
     })
   })
 
-  describe('console-pipe-transform', () => {
-    const { passes, handler } = transformHook(
-      plugins,
-      '@tanstack/devtools:console-pipe-transform',
-    )
-
-    it.each([
-      ['/app/src/main.tsx', `createRoot(el).render(<App />)`],
-      [
-        '/app/src/solid.tsx',
-        `import { render } from '@solidjs/web'\nrender(() => <App />, el)`,
-      ],
-      ['/app/src/entry-client.tsx', `hydrateRoot(document, <App />)`],
-      ['/app/src/client.tsx', `hydrateRoot(document, <StartClient />)`],
-      ['/app/src/routes/__root.tsx', `const Doc = () => <html lang="en" />`],
-      ['/app/src/root.jsx', `const Doc = () => <HTML>{children}</HTML>`],
-      [
-        '/app/src/index.tsx',
-        `import { render } from 'solid-js/web'\nrender(() => <App />, el)`,
-      ],
-    ])('runs on %s', (id, code) => {
-      expect(handler(code, id)).toBeDefined()
-      expect(passes(id, code)).toBe(true)
-    })
-
-    it.each([
-      ['/app/src/App.tsx', 'export const App = () => <div />'],
-      ['/app/src/utils.ts', 'export const add = (a: number) => a + 1'],
-    ])('skips %s', (id, code) => {
-      expect(handler(code, id)).toBeUndefined()
-      expect(passes(id, code)).toBe(false)
-    })
-  })
-
   describe('inject-plugin', () => {
     const { passes } = transformHook(
       plugins,

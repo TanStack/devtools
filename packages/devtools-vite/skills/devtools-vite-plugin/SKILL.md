@@ -73,7 +73,7 @@ From `packages/devtools-vite/src/index.ts`:
 | `@tanstack/devtools:custom-server`            | Starts ServerEventBus, registers middleware for open-source/console-pipe endpoints                                 | dev mode                                                   |
 | `@tanstack/devtools:remove-devtools-on-build` | Strips devtools imports/JSX from production bundles                                                                | build command or production mode + `removeDevtoolsOnBuild` |
 | `@tanstack/devtools:event-client-setup`       | Marketplace: listens for install/add-plugin events via devtoolsEventClient                                         | dev mode + serve + not CI                                  |
-| `@tanstack/devtools:console-pipe-transform`   | Injects runtime console-pipe code into entry files                                                                 | dev mode + serve + `consolePiping.enabled`                 |
+| `@tanstack/devtools:console-pipe-transform`   | Imports the runtime console pipe in the app's entries                                                              | dev mode + serve + `consolePiping.enabled`                 |
 | `@tanstack/devtools:better-console-logs`      | AST transform prepending source location to `console.log`/`console.error`                                          | dev mode + `enhancedLogs.enabled`                          |
 | `@tanstack/devtools:inject-plugin`            | Detects which file imports TanStackDevtools (for marketplace injection)                                            | dev mode + serve                                           |
 | `@tanstack/devtools:connection-injection`     | Provides `__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__`, `__TANSTACK_DEVTOOLS_PROTOCOL__` placeholders | dev mode + serve                                           |
@@ -109,7 +109,7 @@ devtools({
 
 ### Console Piping
 
-Bidirectional console piping between client and server. Injects runtime code (IIFE) into entry files that:
+Bidirectional console piping between client and server. Imports runtime code in the entries of the app that:
 
 **Client side:**
 
@@ -123,7 +123,7 @@ Bidirectional console piping between client and server. Injects runtime code (II
 1. Wraps `console[level]` to batch and POST entries to `<viteServerUrl>/__tsd/console-pipe/server`, or with `server.https` to a local HTTP server on `127.0.0.1`, because the runtime may not trust the certificate
 2. These are then broadcast to all SSE clients
 
-**Entry file detection:** looks for `<html` tag, `StartClient`, `hydrateRoot`, `createRoot`, or `solid-js/web` / `@solidjs/web` + `render(` in code.
+**Entry detection:** an entry is a module that no other file of the app imports, on the client and on the server. It does not depend on the framework. The plugin adds an import of the virtual module `virtual:tanstack-devtools-console-pipe` before its other imports.
 
 **Source files:** `packages/devtools-vite/src/virtual-console.ts`, `packages/devtools-vite/src/utils.ts` (middleware handlers)
 
