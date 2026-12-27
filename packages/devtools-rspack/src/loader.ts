@@ -82,6 +82,11 @@ export interface PipelineCtx {
    * bridge.
    */
   target: string
+  /**
+   * Whether the module is the one that the plugin adds to every entry, which is replaced with the
+   * console pipe.
+   */
+  isConsolePipeEntry?: boolean
 }
 
 /**
@@ -130,31 +135,15 @@ export function runPipeline(
     if (enhanced) result = enhanced.code
   }
 
-  // 3. console-pipe injection into root entry files (dev, js/ts, not excluded, not already piped)
-  if (
-    isDev &&
-    pipeEnabled &&
-    !excluded &&
-    /\.[cm]?[jt]sx?$/.test(filePath) &&
-    !result.includes('__tsdConsolePipe')
-  ) {
-    const isRootEntry =
-      /<html[\s>]/i.test(result) ||
-      result.includes('StartClient') ||
-      result.includes('hydrateRoot') ||
-      result.includes('createRoot') ||
-      // Solid 1 renders from `solid-js/web`, Solid 2 from `@solidjs/web`.
-      ((result.includes('solid-js/web') || result.includes('@solidjs/web')) &&
-        result.includes('render('))
-    if (isRootEntry) {
-      // The SSR runtime POSTs to `${serverUrl}/__tsd/console-pipe/server`, an
-      // endpoint mounted on the DEV SERVER — use the dev-server origin, not the
-      // event bus. Falls back to the connection origin when absent (unit tests).
-      const origin = devServer ?? connection
-      const serverUrl =
-        consolePipeUrl ?? `${origin.protocol}://${origin.host}:${origin.port}`
-      result = `${generateConsolePipeCode(levels, serverUrl)}\n${result}`
-    }
+  // 3. console pipe (dev, replaces the module that the plugin adds to every entry)
+  if (isDev && pipeEnabled && ctx.isConsolePipeEntry) {
+    // The SSR runtime POSTs to `${serverUrl}/__tsd/console-pipe/server`, an
+    // endpoint mounted on the DEV SERVER — use the dev-server origin, not the
+    // event bus. Falls back to the connection origin when absent (unit tests).
+    const origin = devServer ?? connection
+    const serverUrl =
+      consolePipeUrl ?? `${origin.protocol}://${origin.host}:${origin.port}`
+    result = generateConsolePipeCode(levels, serverUrl)
   }
 
   // 4. connection placeholder replacement (@tanstack/devtools|event-bus modules)
@@ -208,6 +197,7 @@ export default function tanstackDevtoolsLoader(
 ): string {
   const opts = (this.getOptions?.() ?? {}) as {
     config?: TanStackDevtoolsConfig
+    isConsolePipeEntry?: boolean
   }
   // The bus can get another port on every start, so a result that contains the
   // connection must not be restored from Rspack's persistent cache.
@@ -223,6 +213,7 @@ export default function tanstackDevtoolsLoader(
     devServer: getDevServerOrigin() ?? undefined,
     consolePipeUrl,
     target,
+    isConsolePipeEntry: opts.isConsolePipeEntry,
   })
   // The console pipe server gets another port in every process, so a result that
   // contains its URL must not be restored from Rspack's persistent cache.

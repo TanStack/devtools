@@ -39,6 +39,11 @@ describe('bump-package-version', () => {
     let startWatching: (() => Promise<void>) | undefined
     new TanStackDevtoolsRspackPlugin().apply({
       options: { mode: 'development' },
+      webpack: {
+        EntryPlugin: class {
+          apply() {}
+        },
+      },
       hooks: {
         beforeCompile: { tap: () => {}, tapPromise: () => {} },
         watchRun: {

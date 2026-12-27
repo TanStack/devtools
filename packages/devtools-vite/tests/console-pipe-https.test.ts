@@ -26,7 +26,7 @@ describe('server console piping', () => {
     const { configureServer, closeBundle } = find(
       '@tanstack/devtools:custom-server',
     )
-    const { transform } = find('@tanstack/devtools:console-pipe-transform')
+    const { load } = find('@tanstack/devtools:console-pipe-transform')
 
     // Sets up a dev server as Vite does. In middleware mode it has no
     // `httpServer`.
@@ -43,9 +43,9 @@ describe('server console piping', () => {
       })
 
       return {
-        // The URL that is injected into the entry files for the server runtime.
+        // The URL that is written into the console pipe for the server runtime.
         url: /VITE_SERVER_URL = "(.*)"/.exec(
-          transform.handler('hydrateRoot()'),
+          load.handler('\0virtual:tanstack-devtools-console-pipe'),
         )![1]!,
         connectBrowser() {
           const write = vi.fn<(data: string) => void>()

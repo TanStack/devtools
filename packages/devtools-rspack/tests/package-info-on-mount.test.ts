@@ -42,6 +42,11 @@ describe('package info sent to a mounted client', () => {
     let done = () => {}
     const compiler = {
       options: { mode: 'development' },
+      webpack: {
+        EntryPlugin: class {
+          apply() {}
+        },
+      },
       modifiedFiles: undefined as Set<string> | undefined,
       hooks: {
         beforeCompile: { tap: () => {}, tapPromise: () => {} },
