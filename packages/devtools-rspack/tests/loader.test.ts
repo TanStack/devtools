@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { setConsolePipeUrl } from '@tanstack/devtools-bundler-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import tanstackDevtoolsLoader, { runPipeline } from '../src/loader'
@@ -35,9 +36,11 @@ describe('runPipeline', () => {
 
   it.each([
     '/proj/node_modules/@tanstack/devtools/x.js',
-    // Workspace links in this repository
-    '/repo/packages/event-bus/dist/esm/client/client.js',
-    'C:\\repo\\packages\\event-bus\\dist\\esm\\client\\client.js',
+    'C:\\proj\\node_modules\\@tanstack\\devtools\\x.js',
+    // The workspace link in this repository
+    createRequire(import.meta.url).resolve(
+      '@tanstack/devtools-event-bus/client',
+    ),
   ])('replaces connection placeholders in %s', (id) => {
     const code =
       'const p = __TANSTACK_DEVTOOLS_PORT__; const h = __TANSTACK_DEVTOOLS_HOST__'
@@ -48,6 +51,12 @@ describe('runPipeline', () => {
     )
     expect(out).toContain('9000')
     expect(out).toContain('"localhost"')
+  })
+
+  it("leaves another package in a directory named 'event-bus' untouched", () => {
+    const code = 'export const token = "__TANSTACK_DEVTOOLS_HOST__"'
+    const id = '/proj/packages/event-bus/src/index.js'
+    expect(runPipeline(code, id, dev())).toBe(code)
   })
 
   it('strips devtools code in production builds', () => {
