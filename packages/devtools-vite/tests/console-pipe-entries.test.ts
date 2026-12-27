@@ -15,6 +15,7 @@ const FILES = {
   'inline.html': `<script type="module">import '/app.ts'</script>`,
   'server.ts': `import './page'\nexport const value = 1`,
   'page.ts': `export const page = 1`,
+  'module.mjs': `import './page'`,
   'route.ts': `/* Route */\n'use client'\nimport './page'\nexport const route = 1`,
 }
 
@@ -56,6 +57,16 @@ describe('console pipe entries', () => {
   async function request(url: string) {
     const result = await server.environments.client.transformRequest(url)
     return result!.code
+  }
+
+  // Runs the hook without its filter.
+  function transform(code: string, id: string): string | undefined {
+    const plugin = devtools().find(
+      ({ name }) => name === '@tanstack/devtools:console-pipe-transform',
+    )!
+    const { handler } = plugin.transform as any
+    const { client: environment } = server.environments
+    return handler.call({ environment }, code, id)
   }
 
   it('should import the pipe first in an entry, but not in its imports', async () => {
@@ -103,17 +114,39 @@ describe('console pipe entries', () => {
     )
   })
 
+  it('should import the pipe in an .mjs entry', async () => {
+    await expect(request('/module.mjs')).resolves.toContain('console-pipe')
+  })
+
+  const PIPE = `import 'virtual:tanstack-devtools-console-pipe';`
+
+  it.each([
+    [
+      'a hashbang',
+      `#!/usr/bin/env node\nrun()`,
+      `#!/usr/bin/env node\n${PIPE}run()`,
+    ],
+    [
+      'a directive and a comment',
+      `'use client' // a\nrun()`,
+      `'use client' // a\n${PIPE}run()`,
+    ],
+    [
+      'a directive on the same line',
+      `"use client"; run()`,
+      `"use client"; ${PIPE}run()`,
+    ],
+    ['no directive but a string', `'use a'.length`, `${PIPE}'use a'.length`],
+    ['only a directive', `'use client'`, undefined],
+  ])('should keep the code valid with %s', (_name, code, expected) => {
+    expect(transform(code, '/entry.ts')).toBe(expected)
+  })
+
   // Vite before 6.3 ignores the filter of the hook.
   it.each(['/a.css', '/a.ts?raw', '/node_modules/a/index.js', '/dist/a.js'])(
     'should leave %s alone without the filter',
     (id) => {
-      const plugin = devtools().find(
-        ({ name }) => name === '@tanstack/devtools:console-pipe-transform',
-      )!
-      const { handler } = plugin.transform as any
-      const { client: environment } = server.environments
-
-      expect(handler.call({ environment }, 'code', id)).toBeUndefined()
+      expect(transform('code', id)).toBeUndefined()
     },
   )
 

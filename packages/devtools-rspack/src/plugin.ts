@@ -155,7 +155,12 @@ export class TanStackDevtoolsRspackPlugin {
       const entry = path.join(DIRNAME, 'console-pipe-entry.js')
       compiler.options.module.rules.push({
         include: entry,
-        use: [{ loader: loaderPath, options: { config: args } }],
+        use: [
+          {
+            loader: loaderPath,
+            options: { config: args, isConsolePipeEntry: true },
+          },
+        ],
       })
       new compiler.webpack.EntryPlugin(compiler.context, entry, {
         name: undefined,

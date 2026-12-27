@@ -19,8 +19,6 @@ import type {
 } from '@tanstack/devtools-bundler-core'
 
 const EXCLUDE = /node_modules|\?raw|[\\/](dist|build)[\\/]/
-// The module that the plugin adds to every entry.
-const CONSOLE_PIPE_MODULE = /[\\/]console-pipe-entry\.[jt]s$/
 const isServerTarget = (target: string) => /node|async-node/.test(target)
 
 const DEFAULT_LEVELS: Array<ConsoleLevel> = [
@@ -84,6 +82,11 @@ export interface PipelineCtx {
    * bridge.
    */
   target: string
+  /**
+   * Whether the module is the one that the plugin adds to every entry, which is replaced with the
+   * console pipe.
+   */
+  isConsolePipeEntry?: boolean
 }
 
 /**
@@ -133,7 +136,7 @@ export function runPipeline(
   }
 
   // 3. console pipe (dev, replaces the module that the plugin adds to every entry)
-  if (isDev && pipeEnabled && CONSOLE_PIPE_MODULE.test(id)) {
+  if (isDev && pipeEnabled && ctx.isConsolePipeEntry) {
     // The SSR runtime POSTs to `${serverUrl}/__tsd/console-pipe/server`, an
     // endpoint mounted on the DEV SERVER — use the dev-server origin, not the
     // event bus. Falls back to the connection origin when absent (unit tests).
@@ -194,6 +197,7 @@ export default function tanstackDevtoolsLoader(
 ): string {
   const opts = (this.getOptions?.() ?? {}) as {
     config?: TanStackDevtoolsConfig
+    isConsolePipeEntry?: boolean
   }
   // The bus can get another port on every start, so a result that contains the
   // connection must not be restored from Rspack's persistent cache.
@@ -209,6 +213,7 @@ export default function tanstackDevtoolsLoader(
     devServer: getDevServerOrigin() ?? undefined,
     consolePipeUrl,
     target,
+    isConsolePipeEntry: opts.isConsolePipeEntry,
   })
   // The console pipe server gets another port in every process, so a result that
   // contains its URL must not be restored from Rspack's persistent cache.

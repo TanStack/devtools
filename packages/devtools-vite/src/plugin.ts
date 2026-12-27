@@ -48,13 +48,14 @@ const CONSOLE_PIPE_MODULE_REGEX = /^\0?virtual:tanstack-devtools-console-pipe$/
 
 // The modules that can be an entry. `html-proxy` is an inline script of an HTML file.
 const ENTRY_ID_FILTER = {
-  include: /\.(tsx?|jsx?)$/,
+  include: /\.(tsx?|jsx?|m[jt]s)$/,
   exclude: /node_modules|\/dist\/|\?(?!html-proxy)/,
 }
 
-// The comments and directives, such as 'use client', at the start of a module.
+// The hashbang, comments and directives, such as 'use client', at the start of a
+// module. A directive is a whole statement, unlike the string in `'use a'.length`.
 const DIRECTIVES_REGEX =
-  /^(?:\s|\/\/.*|\/\*[\s\S]*?\*\/|(?:'use [^']*'|"use [^"]*");?)*/
+  /^(?:#!.*)?(?:\s|\/\/.*|\/\*[\s\S]*?\*\/|(?:'use [^'\n]*'|"use [^"\n]*")[^\S\n]*(?:;|(?=[\r\n]|\/[/*]|$)))*/
 
 /**
  * Checks whether a module is a file of the app, not a virtual module or an installed package.
@@ -805,6 +806,8 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           // Before the other imports, so logs of those modules are piped too, and
           // without a new line, so the lines of the module stay in place.
           const start = DIRECTIVES_REGEX.exec(code)![0].length
+          // Nothing runs in this module.
+          if (start === code.length) return
           return `${code.slice(0, start)}import '${CONSOLE_PIPE_MODULE_ID}';${code.slice(start)}`
         },
       },

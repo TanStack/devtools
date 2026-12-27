@@ -105,6 +105,7 @@ describe('runPipeline', () => {
       'export {}',
       CONSOLE_PIPE_ENTRY,
       dev({
+        isConsolePipeEntry: true,
         devServer: { port: 8080, host: 'localhost', protocol: 'http' },
         connection: { port: 4206, host: 'localhost', protocol: 'http' },
       }),
@@ -127,14 +128,21 @@ describe('runPipeline', () => {
   })
 
   it('fills the console pipe entry', () => {
-    const out = runPipeline('export {}', CONSOLE_PIPE_ENTRY, dev())
+    const out = runPipeline(
+      'export {}',
+      CONSOLE_PIPE_ENTRY,
+      dev({ isConsolePipeEntry: true }),
+    )
     expect(out).toContain('__tsdConsolePipe')
   })
 
-  it('leaves the entries of the app alone', () => {
-    const code = `import { createRoot } from 'react-dom/client'\ncreateRoot(el)`
-    expect(runPipeline(code, '/proj/src/main.ts', dev())).toBe(code)
-  })
+  it.each(['/proj/src/main.ts', '/proj/src/console-pipe-entry.ts'])(
+    'leaves %s of the app alone',
+    (id) => {
+      const code = `import { createRoot } from 'react-dom/client'\ncreateRoot(el)`
+      expect(runPipeline(code, id, dev())).toBe(code)
+    },
+  )
 })
 
 describe('tanstackDevtoolsLoader', () => {
@@ -176,7 +184,14 @@ describe('console pipe URL', () => {
   const load = (resourcePath: string) => {
     const cacheable = vi.fn<(flag?: boolean) => void>()
     const result = tanstackDevtoolsLoader.call(
-      { resourcePath, mode: 'development', cacheable },
+      {
+        resourcePath,
+        mode: 'development',
+        cacheable,
+        getOptions: () => ({
+          isConsolePipeEntry: resourcePath === CONSOLE_PIPE_ENTRY,
+        }),
+      },
       'export {}',
     )
     return { cacheable, result }

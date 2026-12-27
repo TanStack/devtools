@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TanStackDevtoolsRspackPlugin } from '../src/plugin'
 
 // The paths of the entries that the plugin adds.
-const addedEntries: Array<string> = []
+const addedEntries: Array<[entry: string, options: { name?: string }]> = []
 
 function mockCompiler(mode: 'development' | 'production') {
   return {
@@ -28,9 +28,10 @@ function mockCompiler(mode: 'development' | 'production') {
         constructor(
           _context: string,
           private entry: string,
+          private options: { name?: string },
         ) {}
         apply() {
-          addedEntries.push(this.entry)
+          addedEntries.push([this.entry, this.options])
         }
       },
     },
@@ -59,12 +60,17 @@ describe('TanStackDevtoolsRspackPlugin', () => {
       new TanStackDevtoolsRspackPlugin().apply(c as any)
 
       expect(addedEntries).toStrictEqual([
-        expect.stringMatching(/[\\/]console-pipe-entry\.js$/),
+        [
+          expect.stringMatching(/[\\/]console-pipe-entry\.js$/),
+          // Without a name, it is added to all entries.
+          { name: undefined },
+        ],
       ])
       const rule = c.options.module.rules.find(
-        (r: any) => r.include === addedEntries[0],
+        (r: any) => r.include === addedEntries[0]![0],
       )
       expect(rule.use[0].loader).toContain('loader')
+      expect(rule.use[0].options.isConsolePipeEntry).toBe(true)
     })
 
     it.each([
