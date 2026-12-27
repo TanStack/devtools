@@ -197,7 +197,9 @@ export class ClientEventBus {
 
       fetch(`${this.#protocol}://${this.#host}:${this.#port}/__devtools/send`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // Browsers ask before they send JSON to another origin, and with HTTPS
+        // the CORS settings of Vite answer that instead of the event bus
+        headers: { 'Content-Type': 'text/plain' },
         body: json,
       }).catch(() => {})
     }
