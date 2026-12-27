@@ -53,23 +53,24 @@ let busReady: Promise<unknown> = Promise.resolve()
 let consolePipeReady: Promise<void> = Promise.resolve()
 
 /**
- * Resolves the emitted loader module. At runtime the plugin executes from
- * `dist/esm/plugin.js` and the loader ships as `dist/esm/loader.js`. During unit
- * tests it runs from `src/plugin.ts` and the sibling is `src/loader.ts`. Try the
- * candidates in order; fall back to the expected built path so the injected rule
- * still carries a `loader` string even before the package is built.
- * @returns The absolute path of the loader.
+ * Resolves an emitted module next to the plugin, such as the loader. At runtime
+ * the plugin executes from `dist/esm/plugin.js` and the loader ships as
+ * `dist/esm/loader.js`. During unit tests it runs from `src/plugin.ts` and the
+ * sibling is `src/loader.ts`. Try the candidates in order; fall back to the
+ * expected built path so the injected rule still carries a `loader` string even
+ * before the package is built.
+ * @param name - The file name of the module, without its extension.
+ * @returns The absolute path of the module.
  */
-function resolveLoaderPath(): string {
-  const candidates = ['loader.js', 'loader.cjs', 'loader.mjs', 'loader.ts']
-  for (const candidate of candidates) {
+function resolveSiblingPath(name: string): string {
+  for (const extension of ['js', 'cjs', 'mjs', 'ts']) {
     try {
-      return require.resolve(path.join(DIRNAME, candidate))
+      return require.resolve(path.join(DIRNAME, `${name}.${extension}`))
     } catch {
       // try next candidate
     }
   }
-  return path.join(DIRNAME, 'loader.js')
+  return path.join(DIRNAME, `${name}.js`)
 }
 
 /**
@@ -111,7 +112,7 @@ export class TanStackDevtoolsRspackPlugin {
 
     // 1. inject the loader for every js/ts/jsx/tsx module. Injected in BOTH modes:
     //    production still needs the remove-devtools transform.
-    const loaderPath = resolveLoaderPath()
+    const loaderPath = resolveSiblingPath('loader')
     compiler.options.module = compiler.options.module ?? { rules: [] }
     compiler.options.module.rules = compiler.options.module.rules ?? []
     compiler.options.module.rules.push({
@@ -152,7 +153,7 @@ export class TanStackDevtoolsRspackPlugin {
     // Runs the console pipe before each entry of the app, on the client and on
     // the server. An entry without a name is added to all others.
     if (args.consolePiping?.enabled ?? true) {
-      const entry = path.join(DIRNAME, 'console-pipe-entry.js')
+      const entry = resolveSiblingPath('console-pipe-entry')
       compiler.options.module.rules.push({
         include: entry,
         use: [

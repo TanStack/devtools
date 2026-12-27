@@ -136,7 +136,18 @@ describe('console pipe entries', () => {
       `"use client"; run()`,
       `"use client"; ${PIPE}run()`,
     ],
+    [
+      'a comment in a directive',
+      `'use client' /* a */; run()`,
+      `'use client' /* a */; ${PIPE}run()`,
+    ],
     ['no directive but a string', `'use a'.length`, `${PIPE}'use a'.length`],
+    // Slow if the regular expression tries every way to split the comments.
+    [
+      'a string before many comments',
+      `'use a'${'/**/'.repeat(50)}.length`,
+      `${PIPE}'use a'${'/**/'.repeat(50)}.length`,
+    ],
     ['only a directive', `'use client'`, undefined],
   ])('should keep the code valid with %s', (_name, code, expected) => {
     expect(transform(code, '/entry.ts')).toBe(expected)

@@ -61,7 +61,7 @@ describe('TanStackDevtoolsRspackPlugin', () => {
 
       expect(addedEntries).toStrictEqual([
         [
-          expect.stringMatching(/[\\/]console-pipe-entry\.js$/),
+          expect.stringMatching(/[\\/]console-pipe-entry\.ts$/),
           // Without a name, it is added to all entries.
           { name: undefined },
         ],

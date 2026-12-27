@@ -55,7 +55,7 @@ const ENTRY_ID_FILTER = {
 // The hashbang, comments and directives, such as 'use client', at the start of a
 // module. A directive is a whole statement, unlike the string in `'use a'.length`.
 const DIRECTIVES_REGEX =
-  /^(?:#!.*)?(?:\s|\/\/.*|\/\*[\s\S]*?\*\/|(?:'use [^'\n]*'|"use [^"\n]*")[^\S\n]*(?:;|(?=[\r\n]|\/[/*]|$)))*/
+  /^(?:#!.*)?(?:\s|\/\/.*|\/\*[\s\S]*?\*\/|(?:'use [^'\n]*'|"use [^"\n]*")(?:[^\S\n]|\/\*(?:[^*]|\*(?!\/))*\*\/)*(?:;|(?=[\r\n]|\/\/|$)))*/
 
 /**
  * Checks whether a module is a file of the app, not a virtual module or an installed package.
