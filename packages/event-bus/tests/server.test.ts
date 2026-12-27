@@ -3,6 +3,7 @@ import http from 'node:http'
 import { connect } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
+import { ClientEventBus } from '../src/client/client'
 import { ServerEventBus } from '../src/server/server'
 import type { ServerEventBusConfig } from '../src/server/server'
 
@@ -456,6 +457,45 @@ describe('ServerEventBus', () => {
       )
       await bus.start()
       expect(connected).toHaveBeenCalledTimes(1)
+    })
+
+    it('should connect the browser when another listener closes the WebSockets it does not know', async () => {
+      // Sends every WebSocket but those of Vite to the app, which accepts none
+      externalServer.on('upgrade', async (req, socket) => {
+        if (req.headers['sec-websocket-protocol']?.startsWith('vite')) return
+        await Promise.resolve()
+        socket.destroy()
+      })
+      bus = new ServerEventBus({ httpServer: externalServer })
+      const port = await bus.start()
+
+      const onServer = vi.fn<(event: Event) => void>()
+      const onClient = vi.fn<(event: Event) => void>()
+      const target = globalThis.__TANSTACK_EVENT_TARGET__!
+      target.addEventListener('test:from-client', onServer)
+      window.addEventListener('test:from-server', onClient)
+      vi.stubGlobal('WebSocket', WebSocket)
+      const client = new ClientEventBus({ connectToServerBus: true, port })
+      try {
+        client.start()
+        window.dispatchEvent(
+          new CustomEvent('tanstack-dispatch-event', {
+            detail: { type: 'test:from-client' },
+          }),
+        )
+        await vi.waitFor(() => expect(onServer).toHaveBeenCalledTimes(1))
+        target.dispatchEvent(
+          new CustomEvent('tanstack-dispatch-event', {
+            detail: { type: 'test:from-server' },
+          }),
+        )
+        await vi.waitFor(() => expect(onClient).toHaveBeenCalledTimes(1))
+      } finally {
+        client.stop()
+        vi.unstubAllGlobals()
+        target.removeEventListener('test:from-client', onServer)
+        window.removeEventListener('test:from-server', onClient)
+      }
     })
 
     it('should resolve port from external server address', async () => {
