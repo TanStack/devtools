@@ -135,6 +135,39 @@ describe('access to the __tsd endpoints', () => {
       expectNothingHandled()
     })
 
+    it('should not trust other subdomains of an allowed host', async () => {
+      accessPolicy = {
+        host: 'app.dev.test',
+        allowedHosts: [],
+        allowedOrigins: [],
+      }
+      const sameSite = (dest: string) => ({
+        ...crossSite(dest),
+        host: 'app.dev.test:5173',
+        'sec-fetch-site': 'same-site',
+      })
+      const image = await request(OPEN_SOURCE, sameSite('image'))
+      expect(image.status).toBe(403)
+      const link = await request(OPEN_SOURCE, sameSite('document'))
+      expect(link.status).toBe(200)
+      expect(link.body).toContain('<button')
+      expectNothingHandled()
+    })
+
+    it('should not trust a host that is not valid', async () => {
+      accessPolicy = {
+        host: 'localhost',
+        allowedHosts: true,
+        allowedOrigins: [],
+      }
+      const { status } = await request(OPEN_SOURCE, {
+        host: '[',
+        'sec-fetch-site': 'same-site',
+      })
+      expect(status).toBe(403)
+      expectNothingHandled()
+    })
+
     it('should escape the file name on the page that asks', async () => {
       const source = encodeURIComponent('<img src=x onerror=alert(1)>&lt;:1:1')
       const { body } = await request(
@@ -167,6 +200,10 @@ describe('access to the __tsd endpoints', () => {
     it.each([
       ['the same origin', { 'sec-fetch-site': 'same-origin' }],
       ['another port of localhost', { 'sec-fetch-site': 'same-site' }],
+      [
+        'another port of an IP address',
+        { host: '[::1]:5173', 'sec-fetch-site': 'same-site' },
+      ],
       ['the address bar', { 'sec-fetch-site': 'none' }],
       ['a browser without Sec-Fetch headers', {}],
       ['an IP address', { host: '192.168.0.10:5173' }],

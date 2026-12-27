@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
+import { isIP } from 'node:net'
 import { checkAccess } from '@tanstack/devtools-event-bus/server'
 import { normalizePath } from './normalize-path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -29,6 +30,26 @@ const DEFAULT_ACCESS_POLICY: AccessPolicy = {
   host: 'localhost',
   allowedHosts: [],
   allowedOrigins: [],
+}
+
+/**
+ * Checks whether a request without an `Origin` comes from another website. Browsers send no `Origin`
+ * with links, images and frames.
+ * @param req - The request.
+ * @returns `true` if the browser reports another site, or another origin of the same site. The latter
+ * is trusted on localhost and IP addresses, where it can only be another port, but the subdomains of
+ * a domain can belong to someone else.
+ */
+const isFromOtherWebsite = (req: IncomingMessage) => {
+  if (req.headers.origin !== undefined) return false
+  const site = req.headers['sec-fetch-site']
+  if (site !== 'same-site') return site === 'cross-site'
+  // HTTP/2 requests have `:authority` instead of `Host`
+  const url = `http://${req.headers.host ?? req.headers[':authority']}`
+  // `allowedHosts: true` also allows a `Host` that is not valid
+  if (!URL.canParse(url)) return true
+  const hostname = new URL(url).hostname.replace(/^\[|\]$|\.$/g, '')
+  return isIP(hostname) === 0 && !/(?:^|\.)localhost$/.test(hostname)
 }
 
 /**
@@ -98,14 +119,11 @@ export const handleDevToolsRequest = (
     return
   }
 
-  // Browsers send no `Origin` with links, images and frames
-  const isCrossSite =
-    req.headers.origin === undefined &&
-    req.headers['sec-fetch-site'] === 'cross-site'
+  const isOtherWebsite = isFromOtherWebsite(req)
   const isOpenSource = req.url.includes('__tsd/open-source')
   // `document` is a whole tab. A frame could hide the page that asks.
   if (
-    isCrossSite &&
+    isOtherWebsite &&
     !(isOpenSource && req.headers['sec-fetch-dest'] === 'document')
   ) {
     res.statusCode = 403
@@ -126,7 +144,7 @@ export const handleDevToolsRequest = (
     }
     const { file, line, column } = parsed
 
-    if (isCrossSite) {
+    if (isOtherWebsite) {
       res.setHeader('Content-Type', 'text/html')
       res.end(createConfirmPage(source))
       return
