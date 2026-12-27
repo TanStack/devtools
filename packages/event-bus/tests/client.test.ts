@@ -279,7 +279,8 @@ describe('ClientEventBus', () => {
         'https://myhost:9999/__devtools/send',
         expect.objectContaining({
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          // JSON would make the browser send a preflight request first
+          headers: { 'Content-Type': 'text/plain' },
         }),
       )
       bus.stop()
