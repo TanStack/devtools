@@ -35,6 +35,7 @@ export {
   installPackage,
   emitOutdatedDeps,
 } from './package-manager'
+export { prependImport } from './prepend-import'
 export { removeDevtools } from './remove-devtools'
 export {
   generateRuntimeBridgeCode,

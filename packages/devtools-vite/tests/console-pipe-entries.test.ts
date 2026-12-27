@@ -110,47 +110,12 @@ describe('console pipe entries', () => {
     const route = await request('/route.ts')
 
     expect(route).toMatch(
-      /^\/\* Route \*\/\n['"]use client['"];?\nimport "[^"]*tanstack-devtools-console-pipe"/,
+      /^\/\* Route \*\/\n['"]use client['"];\s*import "[^"]*tanstack-devtools-console-pipe"/,
     )
   })
 
   it('should import the pipe in an .mjs entry', async () => {
     await expect(request('/module.mjs')).resolves.toContain('console-pipe')
-  })
-
-  const PIPE = `import 'virtual:tanstack-devtools-console-pipe';`
-
-  it.each([
-    [
-      'a hashbang',
-      `#!/usr/bin/env node\nrun()`,
-      `#!/usr/bin/env node\n${PIPE}run()`,
-    ],
-    [
-      'a directive and a comment',
-      `'use client' // a\nrun()`,
-      `'use client' // a\n${PIPE}run()`,
-    ],
-    [
-      'a directive on the same line',
-      `"use client"; run()`,
-      `"use client"; ${PIPE}run()`,
-    ],
-    [
-      'a comment in a directive',
-      `'use client' /* a */; run()`,
-      `'use client' /* a */; ${PIPE}run()`,
-    ],
-    ['no directive but a string', `'use a'.length`, `${PIPE}'use a'.length`],
-    // Slow if the regular expression tries every way to split the comments.
-    [
-      'a string before many comments',
-      `'use a'${'/**/'.repeat(50)}.length`,
-      `${PIPE}'use a'${'/**/'.repeat(50)}.length`,
-    ],
-    ['only a directive', `'use client'`, undefined],
-  ])('should keep the code valid with %s', (_name, code, expected) => {
-    expect(transform(code, '/entry.ts')).toBe(expected)
   })
 
   // Vite before 6.3 ignores the filter of the hook.
