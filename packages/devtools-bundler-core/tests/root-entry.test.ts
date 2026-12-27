@@ -63,6 +63,18 @@ describe('isRootEntry', () => {
       'a default import next to the named one',
       `import preact, { render } from 'preact'\nrender(<App />, el)`,
     ],
+    [
+      'a namespace import',
+      `import * as web from '@solidjs/web'\nweb.render(() => <App />, el)`,
+    ],
+    [
+      'an import with comments',
+      `import { render as start /* [ */ } from 'preact'\nstart(null, el)`,
+    ],
+    [
+      'TypeScript that is not valid TSX',
+      `import { mount } from 'svelte'\nmount(App, { target: <HTMLElement>el })`,
+    ],
   ])('detects %s', (_, code) => {
     expect(isRootEntry(code)).toBe(true)
     expect(matchesPattern(code)).toBe(true)
@@ -73,6 +85,22 @@ describe('isRootEntry', () => {
     [
       'a Preact class component',
       `import { Component } from 'preact'\nclass A extends Component { render() { return null } }`,
+    ],
+    [
+      'a Preact class component that exports render',
+      `import { Component, render } from 'preact'\nexport { render }\nclass A extends Component { render() { return null } }`,
+    ],
+    [
+      'a call in a comment',
+      `import { createApp } from 'vue'\nexport { createApp } // createApp(App)`,
+    ],
+    [
+      'a package named like an object property',
+      `import { x } from 'constructor'\nimport { ref } from 'vue'\nx(ref)`,
+    ],
+    [
+      'code that cannot be parsed',
+      `import { createApp } from 'vue'\ncreateApp(`,
     ],
     [
       'render from another package',
