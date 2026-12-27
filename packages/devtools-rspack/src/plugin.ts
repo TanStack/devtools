@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { isIPv6 } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -23,13 +24,18 @@ import {
 import { devtoolsEventClient } from '@tanstack/devtools-client'
 import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
 import chalk from 'chalk'
+import { limitToThisMachine } from './local-server'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type {
   ConsoleLevel,
+  DevtoolsConnection,
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { AccessPolicy } from '@tanstack/devtools-event-bus/server'
+import type {
+  AccessPolicy,
+  HttpServerLike,
+} from '@tanstack/devtools-event-bus/server'
 
 const require = createRequire(import.meta.url)
 const DIRNAME = path.dirname(fileURLToPath(import.meta.url))
@@ -88,6 +94,16 @@ function getWebSocketHost(client: any): string | undefined {
   } catch {
     return undefined
   }
+}
+
+/**
+ * Picks the host at which the browser reaches the dev server.
+ * @param host - The `host` option of the dev server, with names like `local-ip` already resolved.
+ * @returns The host for a URL. This is `localhost` if the dev server listens on all interfaces.
+ */
+function getReachableHost(host: string | undefined): string {
+  if (!host || host === '0.0.0.0' || host === '::') return 'localhost'
+  return isIPv6(host) ? `[${host}]` : host
 }
 
 /**
@@ -200,9 +216,10 @@ export class TanStackDevtoolsRspackPlugin {
 
     // Resolve the event-bus connection (devtools client <-> event bus).
     // `host` honors a user-supplied `eventBusConfig.host` and is NOT hardcoded.
-    // Protocol is always 'http': unlike Vite (which can piggyback its own https
-    // server), the rspack event bus is a standalone plain-http server on
-    // localhost, so 'http' is correct here — this is not a hardcoding bug.
+    // Protocol is 'http' until the dev server is known: the bus is a standalone
+    // plain-http server on localhost, unless the dev server uses HTTPS. Then it
+    // piggybacks on the dev server, as with Vite, because Safari blocks plain-http
+    // connections from https pages, even to localhost.
     const preferredPort = args.eventBusConfig?.port ?? 4206
     const busHost = args.eventBusConfig?.host ?? 'localhost'
 
@@ -265,7 +282,8 @@ export class TanStackDevtoolsRspackPlugin {
 
     const sseClients: Array<{ res: ServerResponse; id: number }> = []
     let sseClientId = 0
-    let busStarted = false
+    // The server the bus was started for, or `null` for a standalone bus
+    let busStartedFor: HttpServerLike | null | undefined
 
     const onServerConsolePipe = (entries: Array<any>) => {
       try {
@@ -351,23 +369,53 @@ export class TanStackDevtoolsRspackPlugin {
         ],
       }
 
-      // Start the event bus once (deferred here rather than in `apply` so unit
-      // tests that never boot a dev server don't open real sockets). The
+      // The dev server creates its server before it calls this, but only listens
+      // afterwards. With `ipc` it has no port that a browser could connect to.
+      const tlsServer: HttpServerLike | null =
+        serverBusEnabled && server?.isTlsServer && !server.options?.ipc
+          ? (server.server ?? null)
+          : null
+
+      // Start the event bus once per server (deferred here rather than in `apply`
+      // so unit tests that never boot a dev server don't open real sockets). The
       // connection was already set eagerly in the dev block above; here we
-      // refine it to the actual bound port and surface any start failure.
-      if (serverBusEnabled && !busStarted) {
-        busStarted = true
+      // refine it to the actual bound port and surface any start failure. A bus on
+      // the dev server stops with it, so a restart needs another one.
+      if (serverBusEnabled && busStartedFor !== tlsServer) {
+        busStartedFor = tlsServer
+        const connection: DevtoolsConnection = tlsServer
+          ? {
+              port: Number(devServerPort),
+              host:
+                args.eventBusConfig?.host ?? getReachableHost(devServerHost),
+              protocol: 'https',
+            }
+          : { port: preferredPort, host: busHost, protocol: 'http' }
+        setDevtoolsConnection(connection)
         const bus = new ServerEventBus({
           ...args.eventBusConfig,
           ...accessPolicy,
-          port: preferredPort,
+          port: connection.port,
+          ...(tlsServer ? { httpServer: limitToThisMachine(tlsServer) } : {}),
         })
+        // The dev server only knows its port once it listens, which is after start()
+        const devServerListens =
+          tlsServer &&
+          new Promise<number>((resolve) =>
+            tlsServer.on('listening', () => {
+              const address = tlsServer.address()
+              resolve(
+                address && typeof address === 'object'
+                  ? address.port
+                  : connection.port,
+              )
+            }),
+          )
         // start() handles EADDRINUSE and returns the actual bound port.
         const started = bus
           .start()
-          .then((port) =>
-            setDevtoolsConnection({ port, host: busHost, protocol: 'http' }),
-          )
+          .then((port) => devServerListens ?? port)
+          .then((port) => setDevtoolsConnection({ ...connection, port }))
           .catch((err) =>
             console.error(
               chalk.red(
@@ -441,6 +489,27 @@ export class TanStackDevtoolsRspackPlugin {
               : {}),
           }),
       })
+      // A bus on the dev server answers from its own `request` listener, which runs
+      // after this one. Wait for it, so that the other middlewares do not answer the
+      // same request.
+      if (tlsServer) {
+        base.unshift({
+          name: 'tanstack-devtools-event-bus',
+          middleware: (
+            req: IncomingMessage,
+            res: ServerResponse,
+            next: (err?: unknown) => void,
+          ) => {
+            if (!req.url?.startsWith('/__devtools/')) {
+              next()
+              return
+            }
+            process.nextTick(() => {
+              if (!res.headersSent) next()
+            })
+          },
+        })
+      }
       return base
     }
   }

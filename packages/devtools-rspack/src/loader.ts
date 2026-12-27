@@ -43,7 +43,9 @@ function hasConnectionPlaceholder(code: string, id: string): boolean {
   return (
     /__TANSTACK_DEVTOOLS_(?:PORT|HOST|PROTOCOL)__/.test(code) &&
     (posixId.includes('@tanstack/devtools') ||
-      posixId.includes('@tanstack/event-bus'))
+      posixId.includes('@tanstack/event-bus') ||
+      // Rspack resolves workspace links to the real path in this repository.
+      posixId.includes('/packages/event-bus/'))
   )
 }
 

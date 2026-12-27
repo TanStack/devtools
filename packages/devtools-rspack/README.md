@@ -44,6 +44,12 @@ module.exports = async () => {
 > or `mode: 'production'` in the config) — unlike some bundlers, `rspack build`
 > does not force production mode on its own.
 
+## HTTPS
+
+When the dev server uses HTTPS (`devServer.server`), the event bus runs on the dev server instead of on its own port, because Safari blocks plain HTTP connections from HTTPS pages, even to `localhost`. `eventBusConfig.port` and `eventBusConfig.httpServer` are not used then, and only browsers on the same machine can connect.
+
+The browser connects to `devServer.host`, or to `localhost` if the dev server listens on all interfaces. If your certificate is only valid for another host name, set it as `eventBusConfig.host`.
+
 ## Parity caveats
 
 This package aims for 1:1 feature parity with `@tanstack/devtools-vite`, with two known caveats:

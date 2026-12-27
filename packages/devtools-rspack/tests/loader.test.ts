@@ -33,12 +33,17 @@ describe('runPipeline', () => {
     expect(out).not.toBe('console.log("x")') // enhanced with source location
   })
 
-  it('replaces connection placeholders', () => {
+  it.each([
+    '/proj/node_modules/@tanstack/devtools/x.js',
+    // Workspace links in this repository
+    '/repo/packages/event-bus/dist/esm/client/client.js',
+    'C:\\repo\\packages\\event-bus\\dist\\esm\\client\\client.js',
+  ])('replaces connection placeholders in %s', (id) => {
     const code =
       'const p = __TANSTACK_DEVTOOLS_PORT__; const h = __TANSTACK_DEVTOOLS_HOST__'
     const out = runPipeline(
       code,
-      '/proj/node_modules/@tanstack/devtools/x.js',
+      id,
       dev({ connection: { port: 9000, host: 'localhost', protocol: 'http' } }),
     )
     expect(out).toContain('9000')
