@@ -123,7 +123,7 @@ Bidirectional console piping between client and server. Injects runtime code (II
 1. Wraps `console[level]` to batch and POST entries to `<viteServerUrl>/__tsd/console-pipe/server`, or with `server.https` to a local HTTP server on `127.0.0.1`, because the runtime may not trust the certificate
 2. These are then broadcast to all SSE clients
 
-**Entry file detection:** looks for `<html` tag, `StartClient`, `hydrateRoot`, `createRoot`, or `solid-js/web` / `@solidjs/web` + `render(` in code.
+**Entry file detection:** looks for `<html` tag, `StartClient`, `hydrateRoot`, `createRoot`, or a call to a function that the file imports by name to start an app: `render` / `hydrate` (Preact, Solid), `createApp` / `createSSRApp` (Vue), `mount` / `hydrate` (Svelte).
 
 **Source files:** `packages/devtools-vite/src/virtual-console.ts`, `packages/devtools-vite/src/utils.ts` (middleware handlers)
 

@@ -8,6 +8,7 @@ import {
   getDevServerOrigin,
   getDevtoolsConnection,
   injectRuntimeBridge,
+  isRootEntry,
   removeDevtools,
   setDevtoolsFileId,
 } from '@tanstack/devtools-bundler-core'
@@ -136,25 +137,16 @@ export function runPipeline(
     pipeEnabled &&
     !excluded &&
     /\.[cm]?[jt]sx?$/.test(filePath) &&
-    !result.includes('__tsdConsolePipe')
+    !result.includes('__tsdConsolePipe') &&
+    isRootEntry(result)
   ) {
-    const isRootEntry =
-      /<html[\s>]/i.test(result) ||
-      result.includes('StartClient') ||
-      result.includes('hydrateRoot') ||
-      result.includes('createRoot') ||
-      // Solid 1 renders from `solid-js/web`, Solid 2 from `@solidjs/web`.
-      ((result.includes('solid-js/web') || result.includes('@solidjs/web')) &&
-        result.includes('render('))
-    if (isRootEntry) {
-      // The SSR runtime POSTs to `${serverUrl}/__tsd/console-pipe/server`, an
-      // endpoint mounted on the DEV SERVER — use the dev-server origin, not the
-      // event bus. Falls back to the connection origin when absent (unit tests).
-      const origin = devServer ?? connection
-      const serverUrl =
-        consolePipeUrl ?? `${origin.protocol}://${origin.host}:${origin.port}`
-      result = `${generateConsolePipeCode(levels, serverUrl)}\n${result}`
-    }
+    // The SSR runtime POSTs to `${serverUrl}/__tsd/console-pipe/server`, an
+    // endpoint mounted on the DEV SERVER — use the dev-server origin, not the
+    // event bus. Falls back to the connection origin when absent (unit tests).
+    const origin = devServer ?? connection
+    const serverUrl =
+      consolePipeUrl ?? `${origin.protocol}://${origin.host}:${origin.port}`
+    result = `${generateConsolePipeCode(levels, serverUrl)}\n${result}`
   }
 
   // 4. connection placeholder replacement (@tanstack/devtools|event-bus modules)

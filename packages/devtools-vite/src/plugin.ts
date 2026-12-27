@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import {
   DEFAULT_EDITOR_CONFIG,
+  ROOT_ENTRY_PATTERNS,
   TANSTACK_DEVTOOLS_PACKAGES,
   addPluginToDevtools,
   addSourceToJsx,
@@ -15,6 +16,7 @@ import {
   injectPluginIntoFile,
   injectRuntimeBridge,
   installPackage,
+  isRootEntry,
   mergeAllowedHosts,
   normalizePath,
   readPackageJson,
@@ -747,32 +749,14 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             exclude: [/node_modules/, /\/dist\//, /\?/],
           },
           code: {
-            // The root entry markers the handler looks for
-            include: [
-              /<html[\s>]/i,
-              'StartClient',
-              'hydrateRoot',
-              'createRoot',
-              'solid-js/web',
-              '@solidjs/web',
-            ],
+            include: [...ROOT_ENTRY_PATTERNS],
             exclude: /__tsdConsolePipe/, // avoid transforming files that already contain the console pipe code
           },
         },
         handler(code) {
-          // Check if this is a root entry file (with <html> JSX or client entry points)
-          // In SSR frameworks, this file runs on BOTH server (SSR) and client (hydration)
+          // In SSR frameworks, a root entry file runs on BOTH server (SSR) and client (hydration)
           // so our runtime check (typeof window === 'undefined') handles both environments
-          const isRootEntry =
-            /<html[\s>]/i.test(code) ||
-            code.includes('StartClient') ||
-            code.includes('hydrateRoot') ||
-            code.includes('createRoot') ||
-            // Solid 1 renders from `solid-js/web`, Solid 2 from `@solidjs/web`.
-            ((code.includes('solid-js/web') || code.includes('@solidjs/web')) &&
-              code.includes('render('))
-
-          if (isRootEntry) {
+          if (isRootEntry(code)) {
             const viteServerUrl = consolePipeUrl ?? `http://localhost:${port}`
             const inlineCode = generateConsolePipeCode(
               consolePipingLevels,

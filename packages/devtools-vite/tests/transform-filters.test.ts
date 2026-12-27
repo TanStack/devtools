@@ -176,6 +176,18 @@ describe('transform hook filters', () => {
         '/app/src/index.tsx',
         `import { render } from 'solid-js/web'\nrender(() => <App />, el)`,
       ],
+      [
+        '/app/src/preact.tsx',
+        `import { render } from 'preact'\nrender(<App />, el)`,
+      ],
+      [
+        '/app/src/vue.ts',
+        `import { createApp } from 'vue'\ncreateApp(App).mount('#app')`,
+      ],
+      [
+        '/app/src/svelte.ts',
+        `import { mount } from 'svelte'\nmount(App, { target })`,
+      ],
     ])('runs on %s', (id, code) => {
       expect(handler(code, id)).toBeDefined()
       expect(passes(id, code)).toBe(true)
@@ -187,6 +199,11 @@ describe('transform hook filters', () => {
     ])('skips %s', (id, code) => {
       expect(handler(code, id)).toBeUndefined()
       expect(passes(id, code)).toBe(false)
+    })
+
+    it('does not inject into a component that only imports the framework', () => {
+      const code = `import { ref } from 'vue'\nexport const count = ref(0)`
+      expect(handler(code, '/app/src/count.ts')).toBeUndefined()
     })
   })
 

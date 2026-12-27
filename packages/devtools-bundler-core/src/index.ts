@@ -36,6 +36,7 @@ export {
   emitOutdatedDeps,
 } from './package-manager'
 export { removeDevtools } from './remove-devtools'
+export { ROOT_ENTRY_PATTERNS, isRootEntry } from './root-entry'
 export {
   generateRuntimeBridgeCode,
   injectRuntimeBridge,

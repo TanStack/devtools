@@ -135,6 +135,15 @@ describe('runPipeline', () => {
     },
   )
 
+  it.each([
+    ['preact', `import { render } from 'preact'\nrender(null, root)`],
+    ['vue', `import { createApp } from 'vue'\ncreateApp(App).mount(root)`],
+    ['svelte', `import { mount } from 'svelte'\nmount(App, { target })`],
+  ])('injects the console pipe into a %s entry', (_, source) => {
+    const out = runPipeline(source, '/proj/src/main.ts', dev())
+    expect(out).toContain('__tsdConsolePipe')
+  })
+
   it.each(['solid-js/web', '@solidjs/web'])(
     'leaves a module alone that imports %s without rendering',
     (source) => {
