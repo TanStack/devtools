@@ -71,7 +71,7 @@ From `packages/devtools-vite/src/index.ts`:
 | `@tanstack/devtools:inject-source`            | AST transform adding `data-tsd-source` attrs to JSX                                                                | dev mode + `injectSource.enabled`                          |
 | `@tanstack/devtools:config`                   | Reserved for future config modifications                                                                           | serve command only                                         |
 | `@tanstack/devtools:custom-server`            | Starts ServerEventBus, registers middleware for open-source/console-pipe endpoints                                 | dev mode                                                   |
-| `@tanstack/devtools:remove-devtools-on-build` | Strips devtools imports/JSX from production bundles                                                                | build command or production mode + `removeDevtoolsOnBuild` |
+| `@tanstack/devtools:remove-devtools-on-build` | Strips devtools imports/JSX from production bundles                                                                | non-dev build or production mode + `removeDevtoolsOnBuild` |
 | `@tanstack/devtools:event-client-setup`       | Marketplace: listens for install/add-plugin events via devtoolsEventClient                                         | dev mode + serve + not CI                                  |
 | `@tanstack/devtools:console-pipe-transform`   | Imports the runtime console pipe in the app's entries                                                              | dev mode + serve + `consolePiping.enabled`                 |
 | `@tanstack/devtools:better-console-logs`      | AST transform prepending source location to `console.log`/`console.error`                                          | dev mode + `enhancedLogs.enabled`                          |
@@ -161,7 +161,7 @@ Removes all devtools code from production builds. The transform:
 3. Removes the JSX elements that use the imported components
 4. Cleans up leftover imports that were only used inside the removed JSX (e.g., plugin panel components)
 
-Active when: `command !== 'serve'` OR `config.mode === 'production'` (handles hosting providers like Cloudflare/Netlify that may not use `build` command but set mode to production).
+Active when: `command !== 'serve'` AND `NODE_ENV` is not `development`, OR `config.mode === 'production'` (handles hosting providers like Cloudflare/Netlify that may not use `build` command but set mode to production). Builds that the dev server starts, such as a service worker, have `NODE_ENV=development` and keep the devtools.
 
 **Source file:** `packages/devtools-vite/src/remove-devtools.ts`
 

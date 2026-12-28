@@ -463,11 +463,16 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
     {
       name: '@tanstack/devtools:remove-devtools-on-build',
       apply(config, { command }) {
+        // Builds that a dev server starts, such as a service worker, must match
+        // the pages it serves. It sets NODE_ENV to 'development'. The mode can't
+        // tell, as `vite build --mode development` is a production build.
+        const isProductionBuild =
+          command !== 'serve' && process.env.NODE_ENV !== 'development'
         // Check both command and mode to support various hosting providers
         // Some providers (Cloudflare, Netlify, Heroku) might not use 'build' command
         // but will always set mode to 'production' for production builds
         return (
-          (command !== 'serve' || config.mode === 'production') &&
+          (isProductionBuild || config.mode === 'production') &&
           removeDevtoolsOnBuild
         )
       },

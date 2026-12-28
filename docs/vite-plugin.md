@@ -273,6 +273,8 @@ By default (`removeDevtoolsOnBuild: true`), the Vite plugin replaces all devtool
 
 This ensures zero devtools code reaches production. Set `removeDevtoolsOnBuild: false` to keep devtools in production (see [Production](./production) docs).
 
+Development builds keep the devtools, for example a service worker that the dev server builds. These are builds with `NODE_ENV=development` and a mode other than `production`. `vite build --mode development` is still a production build, because Vite sets `NODE_ENV` to `production` for it.
+
 ### Plugin Marketplace
 
 The Vite plugin enables the in-devtools plugin marketplace. When you browse available plugins in the devtools Settings tab and click "Install", the Vite plugin handles the npm/pnpm/yarn installation and automatically injects the plugin import into your devtools setup file. This only works during development with the Vite dev server running.
