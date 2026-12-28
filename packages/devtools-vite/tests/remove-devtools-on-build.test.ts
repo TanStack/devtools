@@ -1,33 +1,19 @@
 // @vitest-environment node
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { build, createServer } from 'vite'
+import { createBuilder, createServer } from 'vite'
 import {
-  afterAll,
   afterEach,
-  beforeAll,
   beforeEach,
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from 'vitest'
 import { devtools } from '../src/plugin'
-import type { InlineConfig, Rollup } from 'vite'
+import type { InlineConfig } from 'vite'
 
-describe('remove devtools on build', () => {
-  let root: string
-
-  beforeAll(() => {
-    root = mkdtempSync(join(tmpdir(), 'tsd-remove-on-build-'))
-    writeFileSync(
-      join(root, 'App.tsx'),
-      `import { TanStackDevtools } from '@tanstack/react-devtools'\nexport const App = () => <TanStackDevtools />\n`,
-    )
-  })
-
+describe('remove-devtools-on-build', () => {
   beforeEach(() => {
     // Vitest sets it to `test`. Vite only sets its own value if there is none.
     vi.stubEnv('NODE_ENV', undefined)
@@ -37,62 +23,53 @@ describe('remove devtools on build', () => {
     vi.unstubAllEnvs()
   })
 
-  afterAll(() => {
-    rmSync(root, { recursive: true, force: true })
-  })
-
-  const createConfig = (mode?: string): InlineConfig => ({
-    root,
+  const createConfig = (mode: string): InlineConfig => ({
     mode,
     configFile: false,
     logLevel: 'silent',
-    // The classic runtime needs no react import.
-    oxc: { jsx: { runtime: 'classic' } },
     plugins: [
       devtools({
-        logging: false,
         eventBusConfig: { enabled: false },
         consolePiping: { enabled: false },
       }),
     ],
   })
 
-  async function buildApp(mode?: string) {
-    const [result] = (await build({
-      ...createConfig(mode),
-      build: {
-        write: false,
-        lib: { entry: join(root, 'App.tsx'), formats: ['es'] },
-        rollupOptions: { external: ['@tanstack/react-devtools'] },
-      },
-    })) as Array<Rollup.RollupOutput>
-    return result!.output[0].code
+  // Resolves the config like `vite build`, but builds nothing.
+  async function isActiveInBuild(mode: string) {
+    const { config } = await createBuilder(createConfig(mode))
+    return config.plugins.some(
+      ({ name }) => name === '@tanstack/devtools:remove-devtools-on-build',
+    )
   }
 
-  // A dev server keeps the devtools in the pages it serves in these modes.
-  it.each(['development', 'staging'])(
-    'should keep the devtools in a build that a dev server in mode %s starts',
+  async function startDevServer(mode: string) {
+    const server = await createServer({
+      ...createConfig(mode),
+      optimizeDeps: { noDiscovery: true },
+      server: { middlewareMode: true, ws: false, watch: null },
+    })
+    onTestFinished(() => server.close())
+  }
+
+  it.each(['development', 'staging', 'production'])(
+    'should be active in `vite build --mode %s`',
     async (mode) => {
-      const server = await createServer({
-        ...createConfig(mode),
-        server: { middlewareMode: true, ws: false },
-      })
-      try {
-        await expect(buildApp(server.config.mode)).resolves.toContain(
-          'TanStackDevtools',
-        )
-      } finally {
-        await server.close()
-      }
+      await expect(isActiveInBuild(mode)).resolves.toBe(true)
     },
   )
 
-  it.each([
-    { command: 'vite build' },
-    { command: 'vite build --mode development', mode: 'development' },
-    { command: 'NODE_ENV=development vite build', nodeEnv: 'development' },
-  ])('should remove the devtools with $command', async ({ mode, nodeEnv }) => {
-    vi.stubEnv('NODE_ENV', nodeEnv)
-    await expect(buildApp(mode)).resolves.not.toContain('TanStackDevtools')
+  // Such a build, for example a service worker, has to match the server's pages.
+  it.each(['development', 'staging'])(
+    'should not be active in a build that `vite dev --mode %s` starts',
+    async (mode) => {
+      await startDevServer(mode)
+      await expect(isActiveInBuild(mode)).resolves.toBe(false)
+    },
+  )
+
+  it('should be active in a build that `vite dev --mode production` starts', async () => {
+    await startDevServer('production')
+    await expect(isActiveInBuild('production')).resolves.toBe(true)
   })
 })

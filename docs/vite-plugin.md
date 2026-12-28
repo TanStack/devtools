@@ -273,7 +273,7 @@ By default (`removeDevtoolsOnBuild: true`), the Vite plugin replaces all devtool
 
 This ensures zero devtools code reaches production. Set `removeDevtoolsOnBuild: false` to keep devtools in production (see [Production](./production) docs).
 
-Development builds keep the devtools, for example a service worker that the dev server builds. These are builds with `NODE_ENV=development` and a mode other than `production`. `vite build --mode development` is still a production build, because Vite sets `NODE_ENV` to `production` for it.
+Builds that the dev server starts, such as a service worker, keep the devtools, like the pages it serves. `vite build` removes them in every mode, unless you run it with `NODE_ENV=development` in your shell and a mode other than `production`. Setting `NODE_ENV` in an `.env` file has no effect on this.
 
 ### Plugin Marketplace
 
