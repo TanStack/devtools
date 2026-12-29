@@ -319,21 +319,86 @@ function filterClasses(classList: DOMTokenList): Array<string> {
 }
 
 /**
+ * Escapes a string for use as a CSS identifier, following CSSOM 2.1 `CSS.escape`.
+ * Delegates to `globalThis.CSS.escape` when available, and falls back to the spec
+ * algorithm when `CSS.escape` is missing (for example in jsdom).
+ * @param value - The raw ID or class name to escape.
+ * @returns The escaped CSS identifier.
+ */
+function escapeCssIdentifier(value: string): string {
+  const css = (
+    globalThis as { CSS?: { escape?: (ident: string) => string } | null }
+  ).CSS
+  if (typeof css?.escape === 'function') {
+    return css.escape(value)
+  }
+
+  const length = value.length
+  let result = ''
+  const firstCodeUnit = value.charCodeAt(0)
+
+  for (let index = 0; index < length; index++) {
+    const codeUnit = value.charCodeAt(index)
+
+    if (codeUnit === 0x0000) {
+      result += '\uFFFD'
+      continue
+    }
+
+    if (
+      (codeUnit >= 0x0001 && codeUnit <= 0x001f) ||
+      codeUnit === 0x007f ||
+      (index === 0 && codeUnit >= 0x0030 && codeUnit <= 0x0039) ||
+      (index === 1 &&
+        codeUnit >= 0x0030 &&
+        codeUnit <= 0x0039 &&
+        firstCodeUnit === 0x002d)
+    ) {
+      result += `\\${codeUnit.toString(16)} `
+      continue
+    }
+
+    if (index === 0 && length === 1 && codeUnit === 0x002d) {
+      result += `\\${value.charAt(index)}`
+      continue
+    }
+
+    if (
+      codeUnit >= 0x0080 ||
+      codeUnit === 0x002d ||
+      codeUnit === 0x005f ||
+      (codeUnit >= 0x0030 && codeUnit <= 0x0039) ||
+      (codeUnit >= 0x0041 && codeUnit <= 0x005a) ||
+      (codeUnit >= 0x0061 && codeUnit <= 0x007a)
+    ) {
+      result += value.charAt(index)
+      continue
+    }
+
+    result += `\\${value.charAt(index)}`
+  }
+
+  return result
+}
+
+/**
  * Builds a CSS selector for an element from its ID, or from its path below the closest ancestor
- * with an ID or below the body. It can match other elements too, and IDs and class names are not
- * escaped.
+ * with an ID or below the body. It can match other elements too, and IDs and class names are
+ * escaped for CSS selectors.
  * @param element - The element that the selector should match.
- * @returns The path, or `#` and the ID if the element has one.
+ * @returns The path, or `#` and the escaped ID if the element has one.
  */
 function getSelector(element: Element): string {
   // Try to build a unique selector
   if (element.id) {
-    return `#${element.id}`
+    return `#${escapeCssIdentifier(element.id)}`
   }
 
   const tagName = element.tagName.toLowerCase()
   // Filter out devtools overlay classes (tsd-a11y-highlight, etc.)
-  const classes = filterClasses(element.classList).join('.')
+  const classes = filterClasses(element.classList)
+    .map(escapeCssIdentifier)
+    .join('.')
   const classSelector = classes ? `.${classes}` : ''
 
   // Build path from parent
