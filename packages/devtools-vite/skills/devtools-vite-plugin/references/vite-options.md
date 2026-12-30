@@ -174,7 +174,7 @@ Controls whether devtools code is stripped from production builds.
 - `@tanstack/vue-devtools`
 - `@tanstack/devtools`
 
-**Activation condition:** Active when `command !== 'serve'` OR `config.mode === 'production'`. This dual check supports hosting providers (Cloudflare, Netlify, Heroku) that may not use the `build` command but always set mode to `production`.
+**Activation condition:** Active when `command !== 'serve'` AND `NODE_ENV` is not `development`, OR `config.mode === 'production'`. The mode check supports hosting providers (Cloudflare, Netlify, Heroku) that may not use the `build` command but always set mode to `production`. The `NODE_ENV` check keeps the devtools in builds that the dev server starts, such as a service worker. `vite build --mode development` still removes them, because Vite sets `NODE_ENV` to `production` for it. `NODE_ENV` in an `.env` file has no effect, because Vite loads it later.
 
 **What gets removed:**
 
