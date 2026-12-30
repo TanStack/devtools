@@ -10,6 +10,7 @@ import {
   emitOutdatedDeps,
   enhanceConsoleLog,
   generateConsolePipeCode,
+  generateRuntimeBridgeCode,
   getNamedOrigins,
   handleDevToolsRequest,
   handleOpenSource,
@@ -47,6 +48,12 @@ const CONNECTION_MODULE_REGEX = /^\0?virtual:tanstack-devtools-connection$/
 const CONSOLE_PIPE_MODULE_ID = 'virtual:tanstack-devtools-console-pipe'
 const RESOLVED_CONSOLE_PIPE_MODULE_ID = `\0${CONSOLE_PIPE_MODULE_ID}`
 const CONSOLE_PIPE_MODULE_REGEX = /^\0?virtual:tanstack-devtools-console-pipe$/
+
+// The virtual module that runs the runtime bridge.
+const RUNTIME_BRIDGE_MODULE_ID = 'virtual:tanstack-devtools-runtime-bridge'
+const RESOLVED_RUNTIME_BRIDGE_MODULE_ID = `\0${RUNTIME_BRIDGE_MODULE_ID}`
+const RUNTIME_BRIDGE_MODULE_REGEX =
+  /^\0?virtual:tanstack-devtools-runtime-bridge$/
 
 // The modules that can be an entry. `html-proxy` is an inline script of an HTML file.
 const ENTRY_ID_FILTER = {
@@ -146,6 +153,24 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   // The entries of the app. Remembered, because a module that an entry imports
   // can import the entry back, which only shows once both are loaded.
   const appEntries = new WeakMap<Environment, Set<string>>()
+  // An entry is a module that no other file of the app imports. This is the same
+  // for every framework, on the client and on the server.
+  const isAppEntry = (environment: Environment, id: string) => {
+    if (!ENTRY_ID_FILTER.include.test(id)) return false
+    if (ENTRY_ID_FILTER.exclude.test(id)) return false
+    if (environment.mode !== 'dev') return false
+    const entries = appEntries.get(environment) ?? new Set()
+    appEntries.set(environment, entries)
+    if (!entries.has(id)) {
+      const importers =
+        environment.moduleGraph.getModuleById(id)?.importers ?? []
+      for (const importer of importers) {
+        if (isAppFile(importer.id)) return false
+      }
+      entries.add(id)
+    }
+    return true
+  }
   // Kept between mounts, because looking them up runs the package manager.
   let outdatedDeps: ReturnType<typeof emitOutdatedDeps> = Promise.resolve(null)
 
@@ -788,22 +813,7 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       transform: {
         filter: { id: ENTRY_ID_FILTER },
         handler(code, id) {
-          if (!ENTRY_ID_FILTER.include.test(id)) return
-          if (ENTRY_ID_FILTER.exclude.test(id)) return
-          const { environment } = this
-          if (environment.mode !== 'dev') return
-          // An entry is a module that no other file of the app imports. This is
-          // the same for every framework, on the client and on the server.
-          const entries = appEntries.get(environment) ?? new Set()
-          appEntries.set(environment, entries)
-          if (!entries.has(id)) {
-            const importers =
-              environment.moduleGraph.getModuleById(id)?.importers ?? []
-            for (const importer of importers) {
-              if (isAppFile(importer.id)) return
-            }
-            entries.add(id)
-          }
+          if (!isAppEntry(this.environment, id)) return
           // Before the other imports, so logs of those modules are piped too, and
           // without a new line, so the lines of the module stay in place.
           return prependImport(code, id, CONSOLE_PIPE_MODULE_ID)
@@ -918,6 +928,39 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
             id,
             (this as any).environment?.name as string | undefined,
           )
+        },
+      },
+    },
+    // The transform above misses an event client that Vite externalizes, which
+    // is the default for an installed package on the server. Import the bridge in
+    // the server entries too: the global target it sets reaches every client.
+    {
+      name: '@tanstack/devtools:runtime-bridge-entries',
+      enforce: 'pre',
+      apply(config, { command }) {
+        return config.mode === 'development' && command === 'serve'
+      },
+      resolveId: {
+        filter: { id: RUNTIME_BRIDGE_MODULE_REGEX },
+        handler(id) {
+          if (id !== RUNTIME_BRIDGE_MODULE_ID) return
+          return RESOLVED_RUNTIME_BRIDGE_MODULE_ID
+        },
+      },
+      load: {
+        filter: { id: RUNTIME_BRIDGE_MODULE_REGEX },
+        handler(id) {
+          if (id !== RESOLVED_RUNTIME_BRIDGE_MODULE_ID) return
+          return generateRuntimeBridgeCode()
+        },
+      },
+      transform: {
+        filter: { id: ENTRY_ID_FILTER },
+        handler(code, id) {
+          if (this.environment.name === 'client') return
+          if (!isAppEntry(this.environment, id)) return
+          // Before the other imports, so the target is set when they run.
+          return prependImport(code, id, RUNTIME_BRIDGE_MODULE_ID)
         },
       },
     },
