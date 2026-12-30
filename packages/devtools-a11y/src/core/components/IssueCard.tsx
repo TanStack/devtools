@@ -49,7 +49,7 @@ export function A11yIssueCard(props: A11yIssueCardProps) {
             },
           ]}
           aria-pressed={props.selected ? 'true' : 'false'}
-          onClick={props.onSelect}
+          onClick={() => props.onSelect()}
         >
           <div class={styles().issueTitleRow}>
             <span class={styles().dot(props.impact)} />
@@ -86,6 +86,7 @@ export function A11yIssueCard(props: A11yIssueCardProps) {
           <Button
             variant="secondary"
             ghost
+            // oxlint-disable-next-line solid/no-react-specific-props -- `Button` takes extra classes as `className` and ignores `class`
             className={
               props.selected ? styles().issueGhostControlSelected : undefined
             }

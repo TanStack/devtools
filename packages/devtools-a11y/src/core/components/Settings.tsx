@@ -122,11 +122,12 @@ export function A11ySettingsOverlay(props: A11ySettingsOverlayProps) {
               <Button
                 variant="danger"
                 outline
-                onClick={() =>
+                onClick={() => {
+                  const ruleIds = availableRules().map((rule) => rule.id)
                   setConfig((c) => {
-                    c.disabledRules = availableRules().map((rule) => rule.id)
+                    c.disabledRules = ruleIds
                   })
-                }
+                }}
               >
                 Disable All
               </Button>
