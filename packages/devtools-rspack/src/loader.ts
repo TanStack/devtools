@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import path from 'node:path'
 import {
   TANSTACK_DEVTOOLS_PACKAGES,
   addSourceToJsx,
@@ -21,6 +23,17 @@ import type {
 const EXCLUDE = /node_modules|\?raw|[\\/](dist|build)[\\/]/
 const isServerTarget = (target: string) => /node|async-node/.test(target)
 
+const toPosix = (file: string) => file.replace(/\\/g, '/')
+
+// Rspack resolves workspace links to the real path, which has no package name in this repository
+const EVENT_BUS_DIR = `${toPosix(
+  path.dirname(
+    createRequire(import.meta.url).resolve(
+      '@tanstack/devtools-event-bus/package.json',
+    ),
+  ),
+)}/`
+
 const DEFAULT_LEVELS: Array<ConsoleLevel> = [
   'log',
   'warn',
@@ -39,11 +52,12 @@ function hasConnectionPlaceholder(code: string, id: string): boolean {
   // `id` is the loader's `resourcePath`, which on Windows uses native `\`
   // separators (rspack/webpack do not normalize it) -- normalize before the
   // substring check below so this gate isn't silently skipped on Windows.
-  const posixId = id.replace(/\\/g, '/')
+  const posixId = toPosix(id)
   return (
     /__TANSTACK_DEVTOOLS_(?:PORT|HOST|PROTOCOL)__/.test(code) &&
     (posixId.includes('@tanstack/devtools') ||
-      posixId.includes('@tanstack/event-bus'))
+      posixId.includes('@tanstack/event-bus') ||
+      posixId.startsWith(EVENT_BUS_DIR))
   )
 }
 
