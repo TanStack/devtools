@@ -1,16 +1,10 @@
-import pluginSolid from 'eslint-plugin-solid/configs/v2'
 import { defineConfig } from 'oxlint'
-import rootConfig from '../../oxlint.config.ts'
+import rootConfig, { solidConfig } from '../../oxlint.config.ts'
 
 export default defineConfig({
-  extends: [rootConfig],
+  extends: [rootConfig, solidConfig],
   env: rootConfig.env,
-  // `solid.version: 2` switches the version-aware rules to Solid 2 semantics
-  settings: { ...rootConfig.settings, ...pluginSolid.settings },
-  jsPlugins: ['eslint-plugin-solid'],
-  rules: {
-    ...pluginSolid.rules,
-  },
+  settings: { ...rootConfig.settings, ...solidConfig.settings },
   overrides: [
     {
       files: ['tests/**'],

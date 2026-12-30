@@ -73,7 +73,6 @@
     "solid-js": "^2.0.0"
   },
   "devDependencies": {
-    "@solidjs/vite-plugin": "^3.0.0",
-    "eslint-plugin-solid": "^0.20.1"
+    "@solidjs/vite-plugin": "^3.0.0"
   }
 }
