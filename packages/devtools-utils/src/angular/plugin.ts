@@ -8,18 +8,52 @@ export interface DevtoolsPluginProps extends TanStackDevtoolsPluginProps {
   [key: string]: any
 }
 
+interface DefaultExport<T> {
+  /**
+   * Default exports are bound under the name `"default"`, per the ES Module spec:
+   * https://tc39.es/ecma262/#table-export-forms-mapping-to-exportentry-records
+   */
+  default: T
+}
+
+type ComponentResult =
+  | DefaultExport<Type<unknown> | null>
+  | Type<unknown>
+  | null
+
 /**
- * What the `render` function of a plugin can return: a component, or a function that fills
- * `hostElement` itself and returns its cleanup. `inputs` reads signals, so an `effect` that calls
- * it runs again when the inputs change. With `null` the pane stays empty.
+ * What the `render` function of a plugin can return: a component, a module with a component as its
+ * default export, or a function that fills `hostElement` itself and returns its cleanup. `inputs`
+ * reads signals, so an `effect` that calls it runs again when the inputs change. With `null` the
+ * pane stays empty.
  * @template TInputs - The type of the inputs the plugin receives.
  */
 export type TanStackDevtoolsAngularPluginRenderFn<
   TInputs extends DevtoolsPluginProps,
 > =
   | ((inputs: () => TInputs, hostElement: HTMLElement) => () => void)
-  | Type<unknown>
-  | null
+  | ComponentResult
+
+/**
+ * What a `render` function can load. This is {@link TanStackDevtoolsAngularPluginRenderFn} for any
+ * actual `TInputs`. While TypeScript infers `TInputs`, it types the callback of a `.then()` in
+ * `render` with `never` in its place, which would leave an `inputs: () => never` in the loaded type
+ * that no plugin accepts.
+ */
+type LoadedRenderFn<TInputs extends DevtoolsPluginProps> = [TInputs] extends [
+  never,
+]
+  ? | {
+        // The parameters of a method are not checked strictly, so a generic function can still load
+        // a render function with its own inputs.
+        // oxlint-disable-next-line typescript/method-signature-style
+        render(
+          inputs: () => DevtoolsPluginProps,
+          hostElement: HTMLElement,
+        ): () => void
+      }['render']
+    | ComponentResult
+  : TanStackDevtoolsAngularPluginRenderFn<TInputs>
 
 /**
  * What a plugin renders in its pane: a component, or a function that returns one or loads it with a
@@ -34,7 +68,7 @@ export type TanStackDevtoolsAngularPluginRender<
   | Type<any>
   | (() =>
       | TanStackDevtoolsAngularPluginRenderFn<T>
-      | Promise<TanStackDevtoolsAngularPluginRenderFn<T>>)
+      | Promise<LoadedRenderFn<T>>)
 
 type AngularPlugin<T extends DevtoolsPluginProps> = (
   inputs?: T | (() => T),
