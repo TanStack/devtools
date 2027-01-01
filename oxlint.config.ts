@@ -1,6 +1,8 @@
+import pluginReact from '@eslint-react/eslint-plugin'
 import { tanstackConfig } from '@tanstack/oxlint-config'
 import pluginVitest from '@vitest/eslint-plugin'
 import pluginJestDom from 'eslint-plugin-jest-dom'
+import pluginSolid from 'eslint-plugin-solid/configs/v2'
 import pluginTestingLibrary from 'eslint-plugin-testing-library'
 import { defineConfig } from 'oxlint'
 
@@ -249,4 +251,185 @@ export default defineConfig({
       },
     },
   ],
+})
+
+/**
+ * Native Oxlint equivalent of 'eslint-config-preact'.
+ *
+ * Not ported because Oxlint does not implement them: `no-dupe-args`,
+ * `no-undef-init`, `strict`, `react/jsx-no-bind`, `react/jsx-uses-react`,
+ * `react/jsx-uses-vars`, `react/no-deprecated` and
+ * `react/prefer-stateless-function`.
+ *
+ * `no-empty-pattern`, `no-useless-escape` and `no-var` are left to the root
+ * config, which is stricter.
+ */
+export const preactConfig = defineConfig({
+  plugins: ['react'],
+  rules: {
+    // 'eslint:recommended'
+    'constructor-super': 'error',
+    'getter-return': 'error',
+    'no-case-declarations': 'error',
+    'no-const-assign': 'error',
+    'no-dupe-class-members': 'error',
+    'no-dupe-keys': 'error',
+    'no-func-assign': 'error',
+    'no-new-native-nonconstructor': 'error',
+    'no-obj-calls': 'error',
+    'no-prototype-builtins': 'error',
+    'no-setter-return': 'error',
+    'no-this-before-super': 'error',
+    'no-undef': 'error',
+    'no-unexpected-multiline': 'error',
+    'no-unreachable': 'error',
+    'no-unsafe-negation': 'error',
+
+    // Preact / JSX
+    'react/display-name': ['warn', { ignoreTranspilerName: false }],
+    'react/jsx-key': ['error', { checkFragmentShorthand: true }],
+    'react/jsx-no-comment-textnodes': 'error',
+    'react/jsx-no-duplicate-props': 'error',
+    'react/jsx-no-target-blank': 'error',
+    'react/jsx-no-undef': 'error',
+    'react/no-danger': 'warn',
+    'react/no-did-mount-set-state': 'error',
+    'react/no-did-update-set-state': 'error',
+    'react/no-find-dom-node': 'error',
+    'react/no-is-mounted': 'error',
+    'react/no-string-refs': 'error',
+    'react/prefer-es6-class': 'error',
+    'react/require-render-return': 'error',
+    'react/self-closing-comp': 'error',
+
+    // Hooks
+    'react/exhaustive-deps': 'error',
+    'react/rules-of-hooks': 'error',
+
+    // General JavaScript error avoidance
+    'no-caller': 'error',
+    'no-else-return': 'warn',
+    'no-iterator': 'error',
+    'no-lonely-if': 'error',
+    'no-multi-str': 'warn',
+    'no-new-wrappers': 'error',
+    'no-proto': 'error',
+    'no-unneeded-ternary': 'error',
+    'no-useless-call': 'warn',
+    'no-useless-computed-key': 'warn',
+    'no-useless-concat': 'warn',
+    'no-useless-constructor': 'warn',
+    'no-useless-rename': 'warn',
+
+    // General JavaScript style
+    'object-shorthand': 'warn',
+    'prefer-arrow-callback': 'warn',
+    'prefer-rest-params': 'warn',
+    'prefer-spread': 'warn',
+    'prefer-template': 'warn',
+    radix: 'warn',
+    'unicode-bom': 'error',
+  },
+})
+
+/**
+ * '@eslint-react' `recommended`, with native Oxlint rules where available.
+ */
+export const reactConfig = defineConfig({
+  plugins: ['react'],
+  jsPlugins: ['@eslint-react/eslint-plugin'],
+  rules: {
+    'react/error-boundaries': 'error',
+    'react/exhaustive-deps': 'error',
+    'react/globals': 'error',
+    'react/immutability': 'error',
+    'react/incompatible-library': 'error',
+    'react/preserve-manual-memoization': 'error',
+    'react/purity': 'error',
+    'react/refs': 'error',
+    'react/rules-of-hooks': 'error',
+    'react/set-state-in-effect': 'error',
+    'react/set-state-in-render': 'error',
+    'react/static-components': 'error',
+    'react/unsupported-syntax': 'error',
+    'react/use-memo': 'error',
+    ...pluginReact.configs.recommended.rules,
+    '@eslint-react/no-context-provider': 'off', // We need to be React 18 compatible
+    '@eslint-react/no-use-context': 'off', // We need to be React 18 compatible
+    // Covered by Oxlint's native 'react' plugin
+    '@eslint-react/error-boundaries': 'off',
+    '@eslint-react/exhaustive-deps': 'off',
+    '@eslint-react/globals': 'off',
+    '@eslint-react/immutability': 'off',
+    '@eslint-react/purity': 'off',
+    '@eslint-react/refs': 'off',
+    '@eslint-react/rules-of-hooks': 'off',
+    '@eslint-react/set-state-in-effect': 'off',
+    '@eslint-react/set-state-in-render': 'off',
+    '@eslint-react/static-components': 'off',
+    '@eslint-react/unsupported-syntax': 'off',
+    '@eslint-react/use-memo': 'off',
+  },
+})
+
+/**
+ * 'eslint-plugin-solid' `v2`.
+ *
+ * Oxlint does not inherit `settings` through `extends`, so package configs spread them.
+ */
+export const solidConfig = defineConfig({
+  // `solid.version: 2` switches the version-aware rules to Solid 2 semantics
+  settings: pluginSolid.settings,
+  jsPlugins: ['eslint-plugin-solid'],
+  rules: {
+    ...pluginSolid.rules,
+  },
+})
+
+/**
+ * Native Oxlint equivalent of 'eslint-plugin-vue' 'flat/recommended'.
+ *
+ * Only the rules Oxlint implements are ported. Template rules are not, because
+ * Oxlint only lints the `<script>` blocks of `.vue` files.
+ */
+export const vueConfig = defineConfig({
+  plugins: ['vue'],
+  rules: {
+    'vue/component-definition-name-casing': 'warn',
+    'vue/no-arrow-functions-in-watch': 'error',
+    'vue/no-async-in-computed-properties': 'error',
+    'vue/no-computed-properties-in-data': 'error',
+    'vue/no-deprecated-data-object-declaration': 'error',
+    'vue/no-deprecated-delete-set': 'error',
+    'vue/no-deprecated-destroyed-lifecycle': 'error',
+    'vue/no-deprecated-events-api': 'error',
+    'vue/no-deprecated-model-definition': 'error',
+    'vue/no-deprecated-props-default-this': 'error',
+    'vue/no-deprecated-vue-config-keycodes': 'error',
+    'vue/no-dupe-keys': 'error',
+    'vue/no-export-in-script-setup': 'error',
+    'vue/no-expose-after-await': 'error',
+    'vue/no-lifecycle-after-await': 'error',
+    'vue/no-multiple-slot-args': 'warn',
+    'vue/no-required-prop-with-default': 'warn',
+    'vue/no-reserved-component-names': 'error',
+    'vue/no-reserved-keys': 'error',
+    'vue/no-reserved-props': 'error',
+    'vue/no-shared-component-data': 'error',
+    'vue/no-side-effects-in-computed-properties': 'error',
+    'vue/no-watch-after-await': 'error',
+    'vue/prefer-import-from-vue': 'error',
+    'vue/prop-name-casing': 'warn',
+    'vue/require-default-prop': 'warn',
+    'vue/require-prop-type-constructor': 'error',
+    'vue/require-prop-types': 'warn',
+    'vue/require-render-return': 'error',
+    'vue/require-slots-as-functions': 'error',
+    'vue/return-in-computed-property': 'error',
+    'vue/return-in-emits-validator': 'error',
+    'vue/valid-define-emits': 'error',
+    'vue/valid-define-options': 'error',
+    'vue/valid-define-props': 'error',
+    'vue/valid-next-tick': 'error',
+  },
 })
