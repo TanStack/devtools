@@ -391,6 +391,8 @@ The returned functions:
 
 Both accept an optional `inputs` object, or a function that returns one and can read signals. The devtools pass the inputs of `Plugin` to what `render` provides, where they override the plugin props of the same name, such as `theme`.
 
+The type of `inputs` includes the plugin props, so TypeScript requires `theme` and `devtoolsOpen` in it. A fixed value for either replaces the live one from the devtools, so the component no longer follows its changes.
+
 ### createAngularPanel
 
 For class-based devtools cores, Angular provides `createAngularPanel`. It returns render functions for the Angular devtools that handle mounting and unmounting the core class:
