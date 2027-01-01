@@ -94,7 +94,8 @@ describe('createReactPlugin', () => {
       Component: PanelComponent,
     })
 
-    expectTypeOf(Plugin).parameters.toEqualTypeOf<[props: PluginCustomProps]>()
+    expectTypeOf<Parameters<typeof Plugin>[0]>().toExtend<PluginCustomProps>()
+    expectTypeOf<PluginCustomProps>().toExtend<Parameters<typeof Plugin>[0]>()
     expectTypeOf(NoOpPlugin).toEqualTypeOf<typeof Plugin>()
   })
 
@@ -200,9 +201,10 @@ describe('createReactPlugin', () => {
         createElement('div'),
     })
 
-    expectTypeOf(Plugin).parameters.toEqualTypeOf<
-      [props: { theme: 'dark' | undefined; devtoolsOpen?: boolean }]
-    >()
+    Plugin({ theme: 'dark' })
+    Plugin({ theme: undefined, devtoolsOpen: true })
+    // @ts-expect-error - 'theme' must be one the component accepts
+    Plugin({ theme: 'light' })
     // @ts-expect-error - 'theme' is required
     Plugin()
     // @ts-expect-error - 'theme' is required
@@ -235,6 +237,43 @@ describe('createReactPlugin', () => {
     Plugin({ other: 1 })
     // @ts-expect-error - an overridden plugin prop must keep its type
     Plugin({ extra: 'value', theme: 'blue' })
+  })
+
+  it('should reject an undefined plugin prop unless the component accepts it', () => {
+    const [Plugin, NoOpPlugin] = createReactPlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+    const [OptionalPlugin] = createReactPlugin({
+      name: 'Test',
+      Component: (_props: Partial<DevtoolsPanelProps>) => createElement('div'),
+    })
+    const theme = undefined as 'light' | 'dark' | undefined
+
+    Plugin({ extra: 'value', visible: undefined })
+    OptionalPlugin({ theme, devtoolsOpen: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ extra: 'value', theme: undefined })
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin({ extra: 'value', theme })
+    // @ts-expect-error - 'devtoolsOpen' must not be undefined
+    NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
+  })
+
+  it('should reject unknown props and infer the types of callbacks', () => {
+    const [Plugin] = createReactPlugin({
+      name: 'Test',
+      Component: (
+        _props: DevtoolsPanelProps & { onSelect: (id: number) => void },
+      ) => createElement('div'),
+    })
+
+    Plugin({
+      theme: 'dark',
+      onSelect: (id) => expectTypeOf(id).toEqualTypeOf<number>(),
+    })
+    // @ts-expect-error - the component has no such prop
+    Plugin({ onSelect: () => {}, unknown: 1 })
   })
 
   it('should require the plugin props that an index signature does not accept', () => {

@@ -110,7 +110,7 @@ MyPlugin({ storeName: 'cart' })
 ```
 
 - The custom props that the component requires are required. When it requires none, you can call `Plugin()` without arguments.
-- `theme`, `devtoolsOpen` and `visible` are optional, since the devtools pass them. If you pass one, it overrides the value from the devtools.
+- `theme`, `devtoolsOpen` and `visible` are optional, since the devtools pass them. If you pass one, it overrides the value from the devtools, so `undefined` is only accepted when the component accepts it.
 - If the component does not accept every value the devtools pass for one of them, such as `theme: 'dark'`, that prop is required.
 
 `NoOpPlugin` takes the same props and ignores them.

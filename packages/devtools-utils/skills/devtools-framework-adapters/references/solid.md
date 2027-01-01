@@ -56,7 +56,7 @@ A `readonly [Plugin, NoOpPlugin]` tuple:
 The type of `props` is inferred from `Component`:
 
 - Its custom props keep their types. When one is required, calling `Plugin()` without arguments is an error.
-- `theme`, `devtoolsOpen` and `visible` are optional, since the devtools pass them. A passed one overrides the value from the devtools.
+- `theme`, `devtoolsOpen` and `visible` are optional, since the devtools pass them. A passed one overrides the value from the devtools, so `undefined` is only accepted when the component accepts it.
 - A plugin prop that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
 
 ### Source
@@ -82,7 +82,9 @@ export function createSolidPlugin<
   defaultOpen?: boolean
   Component: (props: TComponentProps) => JSX.Element
 }) {
-  function Plugin(...args: PluginArgs<TComponentProps>) {
+  function Plugin<TPassedProps>(
+    ...args: PluginArgs<NonNullable<TComponentProps>, TPassedProps>
+  ) {
     const [customProps] = args
     return {
       ...config,
@@ -93,7 +95,9 @@ export function createSolidPlugin<
       },
     }
   }
-  function NoOpPlugin(..._args: PluginArgs<TComponentProps>) {
+  function NoOpPlugin<TPassedProps>(
+    ..._args: PluginArgs<NonNullable<TComponentProps>, TPassedProps>
+  ) {
     return {
       ...config,
       render: (_el: HTMLElement, _props: TanStackDevtoolsPluginProps) => <></>,

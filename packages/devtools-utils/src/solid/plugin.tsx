@@ -62,17 +62,42 @@ type CustomProps<TComponentProps> = TComponentProps extends unknown
     >
   : never
 
-type OptionalIfEmpty<TProps> = {} extends TProps
-  ? [props?: TProps]
-  : [props: TProps]
+/**
+ * The type of `TKey` in `TComponentProps`, or in each member of a union that has it.
+ */
+type PropType<TComponentProps, TKey> = TComponentProps extends unknown
+  ? TKey extends keyof TComponentProps
+    ? TComponentProps[TKey]
+    : never
+  : never
+
+/**
+ * Checks the plugin props among the props passed to a plugin, `TPassedProps`, against their types in
+ * the component. An optional prop also accepts an explicit `undefined`, which would override the
+ * value the devtools pass, so this rejects it unless the component accepts it. The second mapped
+ * type only lets TypeScript infer `TPassedProps`.
+ */
+type CheckedPluginProps<TComponentProps, TPassedProps> = {
+  [TKey in keyof TPassedProps & keyof TanStackDevtoolsPluginProps]: PropType<
+    TComponentProps,
+    TKey
+  >
+} & { [TKey in keyof TPassedProps]: unknown }
 
 /**
  * The arguments of `Plugin` and `NoOpPlugin`: the custom props of the component, which can be left
  * out when none of them is required.
  */
-type PluginArgs<TComponentProps> = OptionalIfEmpty<
-  CustomProps<NonNullable<TComponentProps>>
->
+type PluginArgs<TComponentProps, TPassedProps> =
+  {} extends CustomProps<TComponentProps>
+    ? [
+        props?: CustomProps<TComponentProps> &
+          CheckedPluginProps<TComponentProps, TPassedProps>,
+      ]
+    : [
+        props: CustomProps<TComponentProps> &
+          CheckedPluginProps<TComponentProps, TPassedProps>,
+      ]
 
 /**
  * Creates a devtools plugin from a Solid component, and a no-op version of it for production.
@@ -125,7 +150,9 @@ export function createSolidPlugin<
    * @param args - Extra props for the component. They override the plugin props of the same name.
    * @returns The plugin, which renders `Component` with the current plugin props and the extra props.
    */
-  function Plugin(...args: PluginArgs<TComponentProps>) {
+  function Plugin<TPassedProps>(
+    ...args: PluginArgs<NonNullable<TComponentProps>, TPassedProps>
+  ) {
     const [customProps] = args
     return {
       ...config,
@@ -141,7 +168,9 @@ export function createSolidPlugin<
    * @param _args - Unused.
    * @returns The plugin with the same details, which renders an empty fragment.
    */
-  function NoOpPlugin(..._args: PluginArgs<TComponentProps>) {
+  function NoOpPlugin<TPassedProps>(
+    ..._args: PluginArgs<NonNullable<TComponentProps>, TPassedProps>
+  ) {
     return {
       ...config,
       render: (_el: HTMLElement, _props: TanStackDevtoolsPluginProps) => <></>,
