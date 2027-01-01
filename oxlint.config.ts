@@ -26,6 +26,18 @@ export default defineConfig({
     'vitest/no-focused-tests': 'error',
     // Any `export *` counts as at least one module, so `0` disallows all of them
     'oxc/no-barrel-file': ['error', { threshold: 0 }],
+    // The build copies these paths into the published `.d.ts` files, where they don't resolve
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: String.raw`^(\.\./)+(packages/)?[\w-]+/(src|dist)(/|$)`,
+            message: 'Import other packages by their package name.',
+          },
+        ],
+      },
+    ],
     'unused-imports/no-unused-imports': 'warn',
     // Spelling
     'cspell/spellchecker': [
