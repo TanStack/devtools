@@ -71,13 +71,24 @@ type PropType<TComponentProps, TKey> = TComponentProps extends unknown
   : never
 
 /**
- * Checks the plugin props among the props passed to a plugin, `TPassedProps`, against their types in
- * the component. An optional prop also accepts an explicit `undefined`, which would override the
- * value the devtools pass, so this rejects it unless the component accepts it. The second mapped
- * type only lets TypeScript infer `TPassedProps`.
+ * The plugin props that `TComponentProps` does not accept as `undefined`.
+ */
+type DefinedPluginProp<TComponentProps> = {
+  [TKey in keyof TanStackDevtoolsPluginProps]-?: undefined extends PropType<
+    TComponentProps,
+    TKey
+  >
+    ? never
+    : TKey
+}[keyof TanStackDevtoolsPluginProps]
+
+/**
+ * Rejects an `undefined` plugin prop in the props passed to a plugin, `TPassedProps`, unless the
+ * component accepts it. An optional prop also accepts an explicit `undefined`, which would override
+ * the value the devtools pass. The second mapped type only lets TypeScript infer `TPassedProps`.
  */
 type CheckedPluginProps<TComponentProps, TPassedProps> = {
-  [TKey in keyof TPassedProps & keyof TanStackDevtoolsPluginProps]: PropType<
+  [TKey in keyof TPassedProps & DefinedPluginProp<TComponentProps>]: PropType<
     TComponentProps,
     TKey
   >

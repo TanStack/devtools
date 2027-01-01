@@ -249,9 +249,15 @@ describe('createReactPlugin', () => {
       Component: (_props: Partial<DevtoolsPanelProps>) => createElement('div'),
     })
     const theme = undefined as 'light' | 'dark' | undefined
+    const visibleProps: { visible?: boolean } = {}
+    const optionalProps: { theme?: 'light' | 'dark'; visible?: boolean } = {}
 
     Plugin({ extra: 'value', visible: undefined })
     OptionalPlugin({ theme, devtoolsOpen: undefined })
+    Plugin({ extra: 'value', ...visibleProps })
+    OptionalPlugin(optionalProps)
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin({ extra: 'value', ...optionalProps })
     // @ts-expect-error - 'theme' must not be undefined
     Plugin({ extra: 'value', theme: undefined })
     // @ts-expect-error - 'theme' can be undefined
@@ -274,6 +280,8 @@ describe('createReactPlugin', () => {
     })
     // @ts-expect-error - the component has no such prop
     Plugin({ onSelect: () => {}, unknown: 1 })
+    // @ts-expect-error - the component has no such prop
+    Plugin({ onSelect: () => {}, theme: 'dark', unknown: 1 })
   })
 
   it('should require the plugin props that an index signature does not accept', () => {
