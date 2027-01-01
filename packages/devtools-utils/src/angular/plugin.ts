@@ -73,21 +73,41 @@ export type TanStackDevtoolsAngularPluginRender<
 type Simplify<T> = { [TKey in keyof T]: T[TKey] }
 
 /**
- * The inputs passed to a plugin: the ones declared in `T`, with the plugin props optional since the
- * devtools already pass them. The keys are remapped instead of using `Omit`, which would drop the
- * known keys of `T` because of its index signature.
+ * `TKey` if it is a plugin prop that the devtools pass with a value `T` accepts.
  */
-type CustomInputs<T extends DevtoolsPluginProps> = Simplify<
-  {
-    [
-      TKey in keyof T as Exclude<TKey, keyof TanStackDevtoolsPluginProps>
-    ]: T[TKey]
-  } & {
-    [
-      TKey in keyof T as Extract<TKey, keyof TanStackDevtoolsPluginProps>
-    ]?: T[TKey]
-  }
->
+type AcceptedPluginProp<
+  T,
+  TKey extends keyof T,
+> = TKey extends keyof TanStackDevtoolsPluginProps
+  ? TanStackDevtoolsPluginProps[TKey] extends T[TKey]
+    ? TKey
+    : never
+  : never
+
+/**
+ * The inputs passed to a plugin: the ones declared in `T`, with the plugin props optional since the
+ * devtools already pass them. A plugin prop that `T` does not accept as the devtools pass it, such
+ * as `theme: 'dark'`, is required, since it must be overridden. The keys are remapped instead of
+ * using `Omit`, which would drop the known keys of `T` because of its index signature.
+ */
+type CustomInputs<T extends DevtoolsPluginProps> = T extends unknown
+  ? Simplify<
+      {
+        [
+          TKey in keyof T as Exclude<TKey, keyof TanStackDevtoolsPluginProps>
+        ]: T[TKey]
+      } & {
+        [TKey in keyof T as AcceptedPluginProp<T, TKey>]?: T[TKey]
+      } & {
+        [
+          TKey in keyof T as Exclude<
+            Extract<TKey, keyof TanStackDevtoolsPluginProps>,
+            AcceptedPluginProp<T, TKey>
+          >
+        ]-?: T[TKey]
+      }
+    >
+  : never
 
 type PluginInputs<T extends DevtoolsPluginProps> =
   | CustomInputs<T>

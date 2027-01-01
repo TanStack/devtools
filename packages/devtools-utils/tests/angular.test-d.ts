@@ -141,6 +141,43 @@ describe('createAngularPlugin', () => {
     NoOpPlugin({})
   })
 
+  it('should require a plugin prop that does not accept what the devtools pass', () => {
+    interface DarkProps extends DevtoolsPluginProps {
+      theme: 'dark'
+      visible: boolean
+    }
+
+    interface DarkInputs extends OptionalPluginProps {
+      theme: 'dark'
+      visible: boolean
+    }
+
+    const [Plugin] = createAngularPlugin<DarkProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginInputs<DarkInputs>>()
+    // @ts-expect-error - the devtools can pass another theme
+    Plugin({ visible: true })
+    // @ts-expect-error - the devtools can pass 'undefined' for 'visible'
+    Plugin(() => ({ theme: 'dark' as const }))
+  })
+
+  it('should keep each member of a union of inputs', () => {
+    const [Plugin] = createAngularPlugin<
+      DevtoolsPluginProps &
+        ({ kind: 'text'; theme: 'dark' } | { kind: 'count'; count: number })
+    >({ name: 'Test', render: TestComponent })
+
+    Plugin({ kind: 'text', theme: 'dark' })
+    Plugin(() => ({ kind: 'count', count: 1 }))
+    // @ts-expect-error - 'theme' is required for this 'kind'
+    Plugin({ kind: 'text' })
+    // @ts-expect-error - 'count' is required for this 'kind'
+    Plugin({ kind: 'count' })
+  })
+
   it('should return a plugin that the devtools accept when it declares inputs', () => {
     // The parts of 'TanStackDevtoolsAngularPlugin' that depend on the inputs
     interface AcceptedPlugin {
