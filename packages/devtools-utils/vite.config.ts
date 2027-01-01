@@ -7,7 +7,12 @@ import packageJson from './package.json'
 const config = defineConfig({
   plugins:
     process.env.VITEST === 'true'
-      ? [svelte(), solid({ include: /\/solid\/.*\.tsx$/ }) as any]
+      ? [
+          svelte(),
+          solid({
+            include: /\/devtools-utils\/(?:src|tests)\/solid\/.*\.tsx$/,
+          }) as any,
+        ]
       : [],
   resolve:
     process.env.VITEST === 'true' ? { conditions: ['browser'] } : undefined,
