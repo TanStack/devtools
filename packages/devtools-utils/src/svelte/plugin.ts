@@ -17,6 +17,22 @@ type AcceptedPluginProp<
   : never
 
 /**
+ * The plugin props in `TComponentProps` that do not accept the value the devtools pass. They are
+ * collected as keys first, since `-?` on the props would also remove `undefined` from their values.
+ */
+type RejectedPluginProp<TComponentProps> = Extract<
+  keyof {
+    [
+      TKey in keyof TComponentProps as Exclude<
+        Extract<TKey, keyof TanStackDevtoolsPluginProps>,
+        AcceptedPluginProp<TComponentProps, TKey>
+      >
+    ]: TKey
+  },
+  keyof TComponentProps
+>
+
+/**
  * The props passed to a plugin: the ones of the component, with the plugin props optional since the
  * devtools already pass them. A plugin prop that the component does not accept as the devtools pass
  * it, such as `theme: 'dark'`, is required, since it must be overridden. The keys are remapped
@@ -39,12 +55,7 @@ type CustomProps<TComponentProps> = TComponentProps extends unknown
           >
         ]?: TComponentProps[TKey]
       } & {
-        [
-          TKey in keyof TComponentProps as Exclude<
-            Extract<TKey, keyof TanStackDevtoolsPluginProps>,
-            AcceptedPluginProp<TComponentProps, TKey>
-          >
-        ]-?: TComponentProps[TKey]
+        [TKey in RejectedPluginProp<TComponentProps>]: TComponentProps[TKey]
       }
     >
   : never

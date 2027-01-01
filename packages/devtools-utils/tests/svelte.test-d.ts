@@ -126,7 +126,22 @@ describe('createSveltePlugin', () => {
 
     expectTypeOf(Plugin)
       .parameter(0)
-      .toEqualTypeOf<{ theme: 'dark'; devtoolsOpen?: boolean } | undefined>()
+      .toEqualTypeOf<
+        { theme: 'dark' | undefined; devtoolsOpen?: boolean } | undefined
+      >()
+    // @ts-expect-error - 'theme' is required
+    Plugin({})
+  })
+
+  it('should accept an explicit undefined for a required plugin prop that is optional in the component', () => {
+    const NoThemePanel: Component<{ theme?: undefined }> = () => ({})
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: NoThemePanel,
+    })
+
+    Plugin({ theme: undefined })
+    NoOpPlugin({ theme: undefined })
   })
 
   it('should keep the known keys of props with an index signature', () => {
