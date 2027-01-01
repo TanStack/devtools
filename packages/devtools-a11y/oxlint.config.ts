@@ -1,5 +1,9 @@
 import { defineConfig } from 'oxlint'
-import rootConfig, { reactConfig, solidConfig } from '../../oxlint.config.ts'
+import rootConfig, {
+  reactConfig,
+  reactJsxConfig,
+  solidConfig,
+} from '../../oxlint.config.ts'
 
 export default defineConfig({
   extends: [rootConfig],
@@ -12,6 +16,11 @@ export default defineConfig({
       plugins: reactConfig.plugins,
       jsPlugins: reactConfig.jsPlugins,
       rules: reactConfig.rules,
+    },
+    {
+      files: ['src/react/**/*.{jsx,tsx}'],
+      plugins: reactJsxConfig.plugins,
+      rules: reactJsxConfig.rules,
     },
     {
       // The panel in `core` is written in Solid, so its tests are too

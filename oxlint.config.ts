@@ -333,6 +333,27 @@ export const preactConfig = defineConfig({
 })
 
 /**
+ * The part of `reactConfig` for JSX and TSX files. These native rules skip plain TS files, so other
+ * files keep the '@eslint-react' rules.
+ *
+ * Packages that apply `reactConfig.rules` per folder need this for the JSX and TSX files there.
+ */
+export const reactJsxConfig = defineConfig({
+  plugins: ['react'],
+  rules: {
+    'react/no-did-mount-set-state': 'warn',
+    'react/no-direct-mutation-state': 'error',
+    'react/no-render-return-value': 'error',
+    'react/no-will-update-set-state': 'warn',
+    '@eslint-react/no-direct-mutation-state': 'off',
+    '@eslint-react/no-set-state-in-component-did-mount': 'off',
+    '@eslint-react/no-set-state-in-component-will-update': 'off',
+    // '@eslint-react/dom-no-render' still catches named and aliased imports
+    '@eslint-react/dom-no-render-return-value': 'off',
+  },
+})
+
+/**
  * '@eslint-react' `recommended`, with native Oxlint rules where available.
  */
 export const reactConfig = defineConfig({
@@ -344,6 +365,12 @@ export const reactConfig = defineConfig({
     'react/globals': 'error',
     'react/immutability': 'error',
     'react/incompatible-library': 'error',
+    'react/jsx-no-comment-textnodes': 'warn',
+    'react/no-clone-element': 'warn',
+    'react/no-danger-with-children': 'error',
+    'react/no-did-update-set-state': 'warn',
+    'react/no-namespace': 'error',
+    'react/no-react-children': 'warn',
     'react/preserve-manual-memoization': 'error',
     'react/purity': 'error',
     'react/refs': 'error',
@@ -357,10 +384,15 @@ export const reactConfig = defineConfig({
     '@eslint-react/no-context-provider': 'off', // We need to be React 18 compatible
     '@eslint-react/no-use-context': 'off', // We need to be React 18 compatible
     // Covered by Oxlint's native 'react' plugin
+    '@eslint-react/dom-no-dangerously-set-innerhtml-with-children': 'off',
     '@eslint-react/error-boundaries': 'off',
     '@eslint-react/exhaustive-deps': 'off',
     '@eslint-react/globals': 'off',
     '@eslint-react/immutability': 'off',
+    '@eslint-react/jsx-no-comment-textnodes': 'off',
+    '@eslint-react/jsx-no-namespace': 'off',
+    '@eslint-react/no-clone-element': 'off',
+    '@eslint-react/no-set-state-in-component-did-update': 'off',
     '@eslint-react/purity': 'off',
     '@eslint-react/refs': 'off',
     '@eslint-react/rules-of-hooks': 'off',
@@ -369,7 +401,20 @@ export const reactConfig = defineConfig({
     '@eslint-react/static-components': 'off',
     '@eslint-react/unsupported-syntax': 'off',
     '@eslint-react/use-memo': 'off',
+    // Covered by 'react/no-react-children'
+    '@eslint-react/no-children-count': 'off',
+    '@eslint-react/no-children-for-each': 'off',
+    '@eslint-react/no-children-map': 'off',
+    '@eslint-react/no-children-only': 'off',
+    '@eslint-react/no-children-to-array': 'off',
   },
+  overrides: [
+    {
+      files: ['**/*.{jsx,tsx}'],
+      plugins: reactJsxConfig.plugins,
+      rules: reactJsxConfig.rules,
+    },
+  ],
 })
 
 /**
