@@ -76,57 +76,84 @@ type WithoutVNodeProps<TProps> = TProps extends unknown
   : never
 
 /**
- * The props of `TProps` that `@tanstack/vue-devtools` already passes from the
- * devtools core (`theme`, `devtoolsOpen`) with a value they accept.
+ * `TKey` if it is a plugin prop that the devtools pass with a value `TProps` accepts.
  */
-type InjectedKey<TProps> = {
-  [
-    TKey in Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>
-  ]-?: TanStackDevtoolsPluginProps[TKey] extends TProps[TKey] ? TKey : never
-}[Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>]
-
-/**
- * Removes the props that `@tanstack/vue-devtools` already passes, since they
- * belong to the devtools, and requires the ones it passes with a value they do
- * not accept, since they must be overridden.
- */
-type WithoutInjected<TProps> = TProps extends unknown
-  ? WithoutInjectedProps<TProps>
+type AcceptedPluginProp<
+  TProps,
+  TKey extends keyof TProps,
+> = TKey extends keyof TanStackDevtoolsPluginProps
+  ? TanStackDevtoolsPluginProps[TKey] extends TProps[TKey]
+    ? TKey
+    : never
   : never
 
-type WithoutInjectedProps<TProps> = Omit<
-  TProps,
-  Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>
-> &
-  Required<
-    Pick<
-      TProps,
-      Exclude<
-        Extract<keyof TProps, keyof TanStackDevtoolsPluginProps>,
-        InjectedKey<TProps>
+/**
+ * The plugin props in `TProps` that do not accept the value the devtools pass. They are collected
+ * as keys first, since `-?` on the props would also remove `undefined` from their values.
+ */
+type RejectedPluginProp<TProps> = Extract<
+  keyof {
+    [
+      TKey in keyof TProps as Exclude<
+        Extract<TKey, keyof TanStackDevtoolsPluginProps>,
+        AcceptedPluginProp<TProps, TKey>
       >
+    ]: TKey
+  },
+  keyof TProps
+>
+
+/**
+ * `TProps` with the plugin props optional, since the devtools already pass them. A plugin prop that
+ * does not accept what the devtools pass, such as `theme: 'dark'`, is required, since it must be
+ * overridden. The keys are remapped instead of using `Omit`, which would drop the known keys of a
+ * type with an index signature.
+ */
+type CustomProps<TProps> = TProps extends unknown
+  ? Simplify<
+      {
+        [
+          TKey in keyof TProps as Exclude<
+            TKey,
+            keyof TanStackDevtoolsPluginProps
+          >
+        ]: TProps[TKey]
+      } & {
+        [
+          TKey in keyof TProps as AcceptedPluginProp<TProps, TKey>
+        ]?: TProps[TKey]
+      } & {
+        [TKey in RejectedPluginProp<TProps>]: TProps[TKey]
+      }
     >
-  >
+  : never
 
 type Simplify<T> = { [TKey in keyof T]: T[TKey] }
 
 /**
  * `@tanstack/vue-devtools` renders the component with
  * `{ ...TanStackDevtoolsPluginProps, ...props }` and passes the same object as
- * `devtoolsProps`, so the props it expects there are required instead.
+ * `devtoolsProps`, so the props it expects there are taken instead.
  */
 type VuePluginProps<TComponent> = PluginProps<VueComponentProps<TComponent>>
 
 type PluginProps<TProps> = TProps extends unknown
   ? Simplify<
-      WithoutInjected<Omit<TProps, 'devtoolsProps'>> &
+      CustomProps<{
+        [TKey in keyof TProps as Exclude<TKey, 'devtoolsProps'>]: TProps[TKey]
+      }> &
         (TProps extends { devtoolsProps?: infer TDevtoolsProps }
           ? unknown extends TDevtoolsProps
             ? {}
-            : WithoutInjected<NonNullable<TDevtoolsProps>>
+            : CustomProps<NonNullable<TDevtoolsProps>>
           : {})
     >
   : never
+
+/**
+ * The props can be left out when none of them is required.
+ */
+type PluginArgs<TProps> = {} extends TProps ? [props?: TProps] : [props: TProps]
 
 /**
  * The real plugin and the no-op plugin share this type, so
@@ -135,7 +162,7 @@ type PluginProps<TProps> = TProps extends unknown
  * options of a `Component<Props>` to list every prop, so a union of components
  * with different props is not a `Component` of the props they all accept.
  */
-type VuePlugin<TProps> = (props: TProps) => {
+type VuePlugin<TProps> = (...args: PluginArgs<TProps>) => {
   name: string
   component: Component
   props: TProps
@@ -154,8 +181,8 @@ function NoOp() {
 
 /**
  * Creates a devtools plugin from a Vue component, and a no-op version of it for production. The
- * props that the returned functions take are inferred from the component, without the ones the
- * devtools already pass, such as `theme`.
+ * props that the returned functions take are inferred from the component. The ones the devtools
+ * already pass, such as `theme`, are optional, and override the passed value when given.
  * @param name - The name shown as the title of the plugin.
  * @param component - The component rendered in the pane.
  * @returns Two functions that take the props of the component and return a plugin: one that renders
@@ -168,7 +195,7 @@ function NoOp() {
  *
  * const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
  *
- * const plugins = [MyPlugin({})]
+ * const plugins = [MyPlugin()]
  * ```
  */
 export function createVuePlugin<TComponent extends Component>(
@@ -177,9 +204,9 @@ export function createVuePlugin<TComponent extends Component>(
 ): PluginFactories<VuePluginProps<TComponent>>
 /**
  * Creates a devtools plugin with explicit component props, for calls that specify the type of the
- * props, as in `createVuePlugin<Props>(...)`. The component has to be typed as
- * `DefineComponent<Props, {}, unknown>`. For any other component, leave out the type argument, so
- * that the props are inferred.
+ * props, as in `createVuePlugin<Props>(...)`. The ones the devtools already pass, such as `theme`, are
+ * optional here too. The component has to be typed as `DefineComponent<Props, {}, unknown>`. For any
+ * other component, leave out the type argument, so that the props are inferred.
  * @param name - The name shown as the title of the plugin.
  * @param component - The component rendered in the pane.
  * @returns Two functions that take the props of the component and return a plugin: one that renders
@@ -190,7 +217,7 @@ export function createVuePlugin<TComponent extends Component>(
 export function createVuePlugin<TProps extends Record<string, any>>(
   name: string,
   component: DefineComponent<TProps, {}, unknown>,
-): PluginFactories<TProps>
+): PluginFactories<CustomProps<TProps>>
 /**
  * Implements both overloads, which only differ in the type of the props.
  * @param name - The name shown as the title of the plugin.
@@ -202,12 +229,15 @@ export function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
 ): PluginFactories<VuePluginProps<TComponent>> {
+  type Props = VuePluginProps<TComponent>
+
   /**
    * Builds the plugin to pass to the `plugins` of the devtools.
    * @param props - The props for the component. They override the plugin props of the same name.
+   * Empty if omitted.
    * @returns The plugin, which renders `component`.
    */
-  function Plugin(props: VuePluginProps<TComponent>) {
+  function Plugin(props = {} as Props) {
     return {
       name,
       component,
@@ -216,10 +246,10 @@ export function createVuePlugin<TComponent extends Component>(
   }
   /**
    * Builds the plugin that takes the place of `Plugin` in production.
-   * @param props - Kept on the plugin, so that both have the same type.
+   * @param props - Kept on the plugin, so that both have the same type. Empty if omitted.
    * @returns The plugin with the same name, which renders nothing.
    */
-  function NoOpPlugin(props: VuePluginProps<TComponent>) {
+  function NoOpPlugin(props = {} as Props) {
     return {
       name,
       component: NoOp,

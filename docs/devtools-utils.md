@@ -265,14 +265,23 @@ import { createVuePlugin } from '@tanstack/devtools-utils/vue'
 import MyStorePanel from './MyStorePanel.vue'
 
 const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
+
+const plugins = [MyPlugin()]
 ```
 
 The returned functions differ from the JSX-based variants:
 
 - **`Plugin(props)`** -- returns `{ name, component, props }` where `component` is your Vue component.
-- **`NoOpPlugin(props)`** -- returns `{ name, component: Fragment, props }` where the component is Vue's built-in `Fragment` (renders nothing visible).
+- **`NoOpPlugin(props)`** -- returns `{ name, component, props }` where `component` renders nothing.
 
-Both accept props that get forwarded to the component. Their type is inferred from the component's props: `theme`, `devtoolsOpen` and `visible` are left out when the component accepts the values `@tanstack/vue-devtools` passes for them (and required otherwise, so they are overridden), and a component with a `devtoolsProps` prop (such as one created with `createVuePanel`) takes the props it expects there.
+Both have the same type and accept props that get forwarded to the component. The type of the props is inferred from the component:
+
+- The component's own required props are required. If no prop is required, the argument can be left out, as in `MyPlugin()`.
+- `theme`, `devtoolsOpen` and `visible` are optional when the component declares them, since `@tanstack/vue-devtools` already passes them. A value you pass overrides the one from the devtools, so `MyPlugin({ theme: 'dark' })` keeps the panel dark when the devtools theme changes.
+- One of these props is required when its type does not accept every value the devtools pass, such as `theme: 'dark'`, so that it is always overridden.
+- A component with a `devtoolsProps` prop, such as one created with `createVuePanel`, takes the props it expects there, with the same rules.
+
+With an explicit type argument, as in `createVuePlugin<Props>(...)`, the same rules apply to `Props`, except that a `devtoolsProps` prop is kept as it is.
 
 ### createVuePanel
 

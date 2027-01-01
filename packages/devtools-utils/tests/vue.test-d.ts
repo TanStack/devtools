@@ -2,10 +2,19 @@ import { describe, expectTypeOf, it } from 'vitest'
 import { defineComponent } from 'vue'
 import { createVuePanel, createVuePlugin } from '../src/vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { Component, DefineComponent, FunctionalComponent } from 'vue'
+import type {
+  Component,
+  DefineComponent,
+  FunctionalComponent,
+  PropType,
+} from 'vue'
 import type { DevtoolsPanelProps } from '../src/vue'
 
 interface CustomProps extends DevtoolsPanelProps {
+  extra: string
+}
+
+interface PluginCustomProps extends Partial<DevtoolsPanelProps> {
   extra: string
 }
 
@@ -140,6 +149,27 @@ describe('createVuePlugin', () => {
     expectTypeOf(Plugin).parameter(0).toEqualTypeOf<Props>()
   })
 
+  it('should apply the same rules to an explicit props type argument', () => {
+    const component = {} as DefineComponent<CustomProps, {}, unknown>
+    const [Plugin, NoOpPlugin] = createVuePlugin<CustomProps>('Test', component)
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginCustomProps>()
+    expectTypeOf(NoOpPlugin).toEqualTypeOf<typeof Plugin>()
+    // @ts-expect-error - 'extra' is required
+    Plugin()
+  })
+
+  it('should keep `devtoolsProps` of an explicit props type argument', () => {
+    type Props = { devtoolsProps: CustomProps }
+    const [Panel] = createVuePanel(CoreClass)
+    const [Plugin] = createVuePlugin<Props>(
+      'Test',
+      Panel as DefineComponent<Props, {}, unknown>,
+    )
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<Props>()
+  })
+
   it('should keep each member of a union of props', () => {
     const Component: FunctionalComponent<
       { kind: 'a'; a: string } | { kind: 'b'; b: number }
@@ -169,13 +199,84 @@ describe('createVuePlugin', () => {
     }>()
   })
 
-  it('should remove the props passed by the devtools', () => {
+  it('should make the props passed by the devtools optional', () => {
     const Component = defineComponent<
       TanStackDevtoolsPluginProps & { extra: string }
     >((props) => () => props.extra)
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginCustomProps>()
+    Plugin({ extra: 'value' })
+    Plugin({ extra: 'value', theme: 'dark', devtoolsOpen: true, visible: true })
+    NoOpPlugin({ extra: 'value', theme: 'dark' })
+    // @ts-expect-error - an overridden plugin prop must keep its type
+    Plugin({ extra: 'value', theme: 'blue' })
+  })
+
+  it('should only accept the plugin props that the component declares', () => {
+    const Component = defineComponent<{ theme: 'light' | 'dark' }>(
+      (props) => () => props.theme,
+    )
     const [Plugin] = createVuePlugin('Test', Component)
 
-    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - 'devtoolsOpen' is not a prop of the component
+    Plugin({ devtoolsOpen: true })
+  })
+
+  it('should make the plugin props from the props options optional', () => {
+    const Component = defineComponent({
+      props: {
+        theme: {
+          type: String as PropType<'light' | 'dark'>,
+          required: true,
+        },
+        devtoolsOpen: Boolean,
+      },
+      setup: (props) => () => props.theme,
+    })
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin)
+      .parameter(0)
+      .toEqualTypeOf<
+        { theme?: 'light' | 'dark'; devtoolsOpen?: boolean } | undefined
+      >()
+  })
+
+  it('should require the custom props', () => {
+    const Component = defineComponent<CustomProps>((props) => () => props.extra)
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    // @ts-expect-error - 'extra' is required
+    Plugin()
+    // @ts-expect-error - 'extra' is required
+    Plugin({})
+    // @ts-expect-error - 'extra' is required
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - 'extra' must be a string
+    Plugin({ extra: 1 })
+    // @ts-expect-error - 'extra' is required
+    NoOpPlugin()
+  })
+
+  it('should accept no argument when no prop is required', () => {
+    interface OptionalProps extends DevtoolsPanelProps {
+      count?: number
+    }
+
+    const Component = defineComponent<OptionalProps>(
+      (props) => () => props.count,
+    )
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    Plugin()
+    Plugin({})
+    Plugin({ count: 1 })
+    NoOpPlugin()
+    NoOpPlugin({})
+    expectTypeOf(Plugin()).toExtend<TanStackDevtoolsVuePlugin>()
+    expectTypeOf(Plugin().props).toEqualTypeOf<Partial<OptionalProps>>()
   })
 
   it('should require the props passed by the devtools with a value they do not accept', () => {
@@ -190,11 +291,50 @@ describe('createVuePlugin', () => {
     }>()
   })
 
+  it('should require a plugin prop that does not accept what the devtools pass', () => {
+    const Component: FunctionalComponent<{
+      theme?: 'dark'
+      devtoolsOpen: boolean
+    }> = () => null
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    expectTypeOf(Plugin)
+      .parameter(0)
+      .toEqualTypeOf<{ theme: 'dark' | undefined; devtoolsOpen?: boolean }>()
+    // @ts-expect-error - 'theme' is required
+    Plugin()
+    // @ts-expect-error - 'theme' is required
+    Plugin({})
+  })
+
+  it('should keep the known keys of props with an index signature', () => {
+    interface IndexedProps extends CustomProps {
+      [key: string]: unknown
+    }
+
+    const Component: FunctionalComponent<IndexedProps> = () => null
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    Plugin({ extra: 'value', other: 1 })
+    // @ts-expect-error - 'extra' is required
+    Plugin({ other: 1 })
+    // @ts-expect-error - an overridden plugin prop must keep its type
+    Plugin({ extra: 'value', theme: 'blue' })
+  })
+
+  it('should accept any props when the component does', () => {
+    const Component: FunctionalComponent<any> = () => null
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    Plugin()
+    Plugin({ label: 'x' })
+  })
+
   it('should infer the plugin props from the devtools props of a panel', () => {
     const [Panel] = createVuePanel(CoreClass)
     const [Plugin, NoOpPlugin] = createVuePlugin('Test', Panel)
 
-    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{ extra: string }>()
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginCustomProps>()
     expectTypeOf(NoOpPlugin)
       .parameter(0)
       .toEqualTypeOf<Parameters<typeof Plugin>[0]>()
@@ -206,8 +346,10 @@ describe('createVuePlugin', () => {
       {} as DefineComponent<{}, {}, any>,
     )
 
-    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{}>()
-    expectTypeOf(NoOpPlugin).parameter(0).toEqualTypeOf<{}>()
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<{} | undefined>()
+    expectTypeOf(NoOpPlugin).parameter(0).toEqualTypeOf<{} | undefined>()
+    Plugin()
+    Plugin({})
   })
 
   it('should type the plugin component as a component', () => {
