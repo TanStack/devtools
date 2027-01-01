@@ -287,6 +287,25 @@ describe('createReactPlugin', () => {
     Plugin({ theme: 'dark' })
   })
 
+  it('should check an undefined plugin prop in each member of a union of passed props', () => {
+    const [Plugin] = createReactPlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+    const condition = true as boolean
+    const validProps = { extra: 'value' } as
+      | { extra: string; theme: 'dark' }
+      | { extra: string }
+    const invalidProps = { extra: 'value' } as
+      | { extra: string; theme: undefined }
+      | { extra: string }
+
+    Plugin(validProps)
+    Plugin(condition ? { extra: 'value', theme: 'dark' } : { extra: 'value' })
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin(invalidProps)
+  })
+
   it('should reject unknown props and infer the types of callbacks', () => {
     const [Plugin] = createReactPlugin({
       name: 'Test',

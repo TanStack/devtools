@@ -77,6 +77,29 @@ type DefinedPluginProp<TComponentProps> = {
   keyof TComponentProps
 
 /**
+ * The plugin props that `TPassedProps` can set to `undefined` although `TComponentProps` does not
+ * accept it. Only the members of `TPassedProps` that are meant for `TComponentProps` are checked. A
+ * prop that is optional and never has a value is ignored, since TypeScript adds such props when it
+ * unites object literals, as in `condition ? { theme: 'dark' } : {}`.
+ */
+type UndefinedPluginProp<TComponentProps, TPassedProps> =
+  TPassedProps extends CustomProps<TComponentProps>
+    ? {
+        [
+          TKey in keyof TPassedProps & DefinedPluginProp<TComponentProps>
+        ]-?: undefined extends TPassedProps[TKey]
+          ? Pick<TPassedProps, TKey> extends {
+              [TPassedKey in TKey]?: undefined
+            }
+            ? {} extends Pick<TPassedProps, TKey>
+              ? never
+              : TKey
+            : TKey
+          : never
+      }[keyof TPassedProps & DefinedPluginProp<TComponentProps>]
+    : never
+
+/**
  * `CustomProps`, without an `undefined` plugin prop in the props passed to a plugin, `TPassedProps`,
  * unless the component accepts it. An optional prop also accepts an explicit `undefined`, which
  * would override the value the devtools pass. Each member of a union is checked on its own.
@@ -85,27 +108,27 @@ type CheckedProps<TComponentProps, TPassedProps> =
   TComponentProps extends unknown
     ? CustomProps<TComponentProps> & {
         [
-          TKey in keyof TPassedProps & DefinedPluginProp<TComponentProps>
+          TKey in UndefinedPluginProp<TComponentProps, TPassedProps>
         ]: TComponentProps[TKey]
       }
     : never
 
 /**
+ * `CheckedProps`. The condition lets TypeScript infer `TPassedProps` from the whole argument, which
+ * keeps the members of a union, and is only true when there is no argument to infer it from.
+ */
+type PassedProps<TComponentProps, TPassedProps> = unknown extends TPassedProps
+  ? CustomProps<TComponentProps> & TPassedProps
+  : CheckedProps<TComponentProps, TPassedProps>
+
+/**
  * The arguments of `Plugin` and `NoOpPlugin`: the custom props of the component, which can be left
- * out when none of them is required. The mapped type only lets TypeScript infer `TPassedProps`.
+ * out when none of them is required.
  */
 type PluginArgs<TComponentProps, TPassedProps> =
   {} extends CustomProps<TComponentProps>
-    ? [
-        props?: CheckedProps<TComponentProps, TPassedProps> & {
-          [TKey in keyof TPassedProps]: unknown
-        },
-      ]
-    : [
-        props: CheckedProps<TComponentProps, TPassedProps> & {
-          [TKey in keyof TPassedProps]: unknown
-        },
-      ]
+    ? [props?: PassedProps<TComponentProps, TPassedProps>]
+    : [props: PassedProps<TComponentProps, TPassedProps>]
 
 /**
  * Creates a devtools plugin from a Solid component, and a no-op version of it for production.
