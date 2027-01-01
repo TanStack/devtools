@@ -5,6 +5,13 @@
     "jsxImportSource": "@solidjs/web",
     "jsx": "preserve",
 
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "paths": {
+      "@tanstack/devtools-client": ["../devtools-client/src/index.ts"],
+      "@tanstack/devtools-event-bus/client": [
+        "../event-bus/src/client/index.ts"
+      ],
+      "@tanstack/devtools-event-client": ["../event-bus-client/src/index.ts"]
+    }
   }
 }
