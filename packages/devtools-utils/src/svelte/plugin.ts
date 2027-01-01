@@ -1,14 +1,73 @@
 import NoOp from './NoOp.svelte'
+import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { Component } from 'svelte'
 
+type Simplify<T> = { [TKey in keyof T]: T[TKey] }
+
+/**
+ * `TKey` if it is a plugin prop that the devtools pass with a value `TComponentProps` accepts.
+ */
+type AcceptedPluginProp<
+  TComponentProps,
+  TKey extends keyof TComponentProps,
+> = TKey extends keyof TanStackDevtoolsPluginProps
+  ? TanStackDevtoolsPluginProps[TKey] extends TComponentProps[TKey]
+    ? TKey
+    : never
+  : never
+
+/**
+ * The plugin props in `TComponentProps` that do not accept the value the devtools pass. They are
+ * collected as keys first, since `-?` on the props would also remove `undefined` from their values.
+ */
+type RejectedPluginProp<TComponentProps> = Extract<
+  keyof {
+    [
+      TKey in keyof TComponentProps as Exclude<
+        Extract<TKey, keyof TanStackDevtoolsPluginProps>,
+        AcceptedPluginProp<TComponentProps, TKey>
+      >
+    ]: TKey
+  },
+  keyof TComponentProps
+>
+
+/**
+ * The props passed to a plugin: the ones of the component, with the plugin props optional since the
+ * devtools already pass them. A plugin prop that the component does not accept as the devtools pass
+ * it, such as `theme: 'dark'`, is required, since it must be overridden. The keys are remapped
+ * instead of using `Omit`, which would drop the known keys of a type with an index signature.
+ */
+type CustomProps<TComponentProps> = TComponentProps extends unknown
+  ? Simplify<
+      {
+        [
+          TKey in keyof TComponentProps as Exclude<
+            TKey,
+            keyof TanStackDevtoolsPluginProps
+          >
+        ]: TComponentProps[TKey]
+      } & {
+        [
+          TKey in keyof TComponentProps as AcceptedPluginProp<
+            TComponentProps,
+            TKey
+          >
+        ]?: TComponentProps[TKey]
+      } & {
+        [TKey in RejectedPluginProp<TComponentProps>]: TComponentProps[TKey]
+      }
+    >
+  : never
+
 type SveltePlugin<TComponentProps extends Record<string, any>> = (
-  props?: TComponentProps,
+  props?: CustomProps<TComponentProps>,
 ) => {
   name: string
   id?: string
   defaultOpen?: boolean
   component: Component<TComponentProps>
-  props: TComponentProps | undefined
+  props: CustomProps<TComponentProps> | undefined
 }
 
 /**
@@ -60,7 +119,7 @@ export function createSveltePlugin<
    * @param props - Extra props for the component. They override the plugin props of the same name.
    * @returns The plugin, which renders `Component`.
    */
-  function Plugin(props?: TComponentProps) {
+  function Plugin(props?: CustomProps<TComponentProps>) {
     return {
       ...config,
       component: Component,
@@ -73,7 +132,7 @@ export function createSveltePlugin<
    * @param props - Kept on the plugin, so that both have the same type.
    * @returns The plugin with the same details, which renders nothing.
    */
-  function NoOpPlugin(props?: TComponentProps) {
+  function NoOpPlugin(props?: CustomProps<TComponentProps>) {
     return {
       ...config,
       component: NoOp,
