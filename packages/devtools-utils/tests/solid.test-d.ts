@@ -285,6 +285,15 @@ describe('createSolidPlugin', () => {
     Plugin(invalidProps)
   })
 
+  it('should accept a key, since Solid passes it to the component', () => {
+    const [Plugin] = createSolidPlugin({
+      name: 'Test',
+      Component: (_props: { key: string }) => null,
+    })
+
+    Plugin({ key: 'custom' })
+  })
+
   it('should reject unknown props and infer the types of callbacks', () => {
     const [Plugin] = createSolidPlugin({
       name: 'Test',

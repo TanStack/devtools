@@ -38,6 +38,7 @@ type RejectedPluginProp<TComponentProps> = {
  * devtools already pass them. A plugin prop that the component does not accept as the devtools pass
  * it, such as `theme: 'dark'`, is required, since it must be overridden. The keys are remapped
  * instead of using `Omit`, which would drop the known keys of a type with an index signature.
+ * `key` only accepts `undefined`, since Preact does not pass it to the component.
  */
 type CustomProps<TComponentProps> = TComponentProps extends unknown
   ? Simplify<
@@ -47,7 +48,9 @@ type CustomProps<TComponentProps> = TComponentProps extends unknown
             TKey,
             keyof TanStackDevtoolsPluginProps
           >
-        ]: TComponentProps[TKey]
+        ]: TKey extends 'key'
+          ? Extract<TComponentProps[TKey], undefined>
+          : TComponentProps[TKey]
       } & {
         [
           TKey in keyof TComponentProps as AcceptedPluginProp<

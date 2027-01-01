@@ -306,6 +306,25 @@ describe('createReactPlugin', () => {
     Plugin(invalidProps)
   })
 
+  it('should reject a key, since React does not pass it to the component', () => {
+    const [Plugin] = createReactPlugin({
+      name: 'Test',
+      Component: (_props: { key: string }) => createElement('div'),
+    })
+    const [OptionalPlugin] = createReactPlugin({
+      name: 'Test',
+      Component: (_props: { key?: string }) => createElement('div'),
+    })
+
+    OptionalPlugin()
+    // @ts-expect-error - the component never gets the 'key' it requires
+    Plugin()
+    // @ts-expect-error - the component does not get 'key'
+    Plugin({ key: 'custom' })
+    // @ts-expect-error - the component does not get 'key'
+    OptionalPlugin({ key: 'custom' })
+  })
+
   it('should reject unknown props and infer the types of callbacks', () => {
     const [Plugin] = createReactPlugin({
       name: 'Test',

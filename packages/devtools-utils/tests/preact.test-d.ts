@@ -318,6 +318,25 @@ describe('createPreactPlugin', () => {
     Plugin(invalidProps)
   })
 
+  it('should reject a key, since Preact does not pass it to the component', () => {
+    const [Plugin] = createPreactPlugin({
+      name: 'Test',
+      Component: (_props: { key: string }) => h('div', null),
+    })
+    const [OptionalPlugin] = createPreactPlugin({
+      name: 'Test',
+      Component: (_props: { key?: string }) => h('div', null),
+    })
+
+    OptionalPlugin()
+    // @ts-expect-error - the component never gets the 'key' it requires
+    Plugin()
+    // @ts-expect-error - the component does not get 'key'
+    Plugin({ key: 'custom' })
+    // @ts-expect-error - the component does not get 'key'
+    OptionalPlugin({ key: 'custom' })
+  })
+
   it('should reject unknown props and infer the types of callbacks', () => {
     const [Plugin] = createPreactPlugin({
       name: 'Test',
