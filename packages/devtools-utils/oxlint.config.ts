@@ -2,6 +2,7 @@ import { defineConfig } from 'oxlint'
 import rootConfig, {
   preactConfig,
   reactConfig,
+  reactJsxConfig,
   solidConfig,
   vueConfig,
 } from '../../oxlint.config.ts'
@@ -17,6 +18,11 @@ export default defineConfig({
       plugins: reactConfig.plugins,
       jsPlugins: reactConfig.jsPlugins,
       rules: reactConfig.rules,
+    },
+    {
+      files: ['src/react/**/*.{jsx,tsx}', 'tests/react/**/*.{jsx,tsx}'],
+      plugins: reactJsxConfig.plugins,
+      rules: reactJsxConfig.rules,
     },
     {
       files: ['tests/react/**'],
