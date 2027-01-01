@@ -216,6 +216,31 @@ describe('createSolidPlugin', () => {
     Plugin({ extra: 'value', theme: 'blue' })
   })
 
+  it('should require the plugin props that an index signature does not accept', () => {
+    const [Plugin, NoOpPlugin] = createSolidPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, number>) => null,
+    })
+
+    Plugin({ theme: 1, devtoolsOpen: 1, visible: 1, other: 1 })
+    // @ts-expect-error - the plugin props are required
+    Plugin()
+    // @ts-expect-error - 'devtoolsOpen' and 'visible' are required
+    Plugin({ theme: 1 })
+    // @ts-expect-error - the plugin props are required
+    NoOpPlugin()
+  })
+
+  it('should allow a call without props when an index signature accepts the plugin props', () => {
+    const [Plugin] = createSolidPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, unknown>) => null,
+    })
+
+    Plugin()
+    Plugin({ other: 1 })
+  })
+
   it('should keep each member of a union of props', () => {
     type UnionProps = DevtoolsPanelProps &
       ({ kind: 'text'; text: string } | { kind: 'count'; count: number })

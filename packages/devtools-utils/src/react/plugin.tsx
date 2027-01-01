@@ -17,20 +17,19 @@ type AcceptedPluginProp<
   : never
 
 /**
- * The plugin props in `TComponentProps` that do not accept the value the devtools pass. They are
- * collected as keys first, since `-?` on the props would also remove `undefined` from their values.
+ * The plugin props that `TComponentProps` does not accept as the devtools pass them. They are looked
+ * up from the plugin props, so that the ones only covered by an index signature are checked too.
  */
-type RejectedPluginProp<TComponentProps> = Extract<
-  keyof {
-    [
-      TKey in keyof TComponentProps as Exclude<
-        Extract<TKey, keyof TanStackDevtoolsPluginProps>,
-        AcceptedPluginProp<TComponentProps, TKey>
-      >
-    ]: TKey
-  },
+type RejectedPluginProp<TComponentProps> = {
+  [
+    TKey in keyof TanStackDevtoolsPluginProps
+  ]-?: TKey extends keyof TComponentProps
+    ? TanStackDevtoolsPluginProps[TKey] extends TComponentProps[TKey]
+      ? never
+      : TKey
+    : never
+}[keyof TanStackDevtoolsPluginProps] &
   keyof TComponentProps
->
 
 /**
  * The props passed to a plugin: the ones of the component, with the plugin props optional since the
