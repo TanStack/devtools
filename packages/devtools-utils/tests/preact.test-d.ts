@@ -278,6 +278,27 @@ describe('createPreactPlugin', () => {
     NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
   })
 
+  it('should check an undefined plugin prop against each member of a union of props', () => {
+    type UnionProps =
+      | { kind: 'optional'; theme?: 'light' | 'dark' }
+      | { kind: 'required'; theme: 'light' | 'dark' }
+      | { kind: 'none' }
+
+    const [Plugin] = createPreactPlugin({
+      name: 'Test',
+      Component: (_props: UnionProps) => h('div', null),
+    })
+
+    Plugin({ kind: 'optional', theme: undefined })
+    Plugin({ kind: 'required' })
+    Plugin({ kind: 'required', theme: 'dark' })
+    Plugin({ kind: 'none' })
+    // @ts-expect-error - 'theme' must not be undefined for this 'kind'
+    Plugin({ kind: 'required', theme: undefined })
+    // @ts-expect-error - one of the members is required
+    Plugin({ theme: 'dark' })
+  })
+
   it('should reject unknown props and infer the types of callbacks', () => {
     const [Plugin] = createPreactPlugin({
       name: 'Test',
