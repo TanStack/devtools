@@ -164,6 +164,22 @@ describe('createAngularPlugin', () => {
     Plugin(() => ({ theme: 'dark' as const }))
   })
 
+  it('should accept an explicit undefined for a required plugin prop that is optional in the inputs', () => {
+    interface VisibleProps extends DevtoolsPluginProps {
+      visible?: true
+    }
+
+    const [Plugin, NoOpPlugin] = createAngularPlugin<VisibleProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+
+    Plugin({ visible: undefined })
+    NoOpPlugin(() => ({ visible: undefined }))
+    // @ts-expect-error - the devtools can pass 'false' for 'visible'
+    Plugin({})
+  })
+
   it('should keep each member of a union of inputs', () => {
     const [Plugin] = createAngularPlugin<
       DevtoolsPluginProps &

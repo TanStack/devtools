@@ -85,6 +85,22 @@ type AcceptedPluginProp<
   : never
 
 /**
+ * The plugin props in `T` that do not accept the value the devtools pass. They are collected as keys
+ * first, since `-?` on the props would also remove `undefined` from their values.
+ */
+type RejectedPluginProp<T> = Extract<
+  keyof {
+    [
+      TKey in keyof T as Exclude<
+        Extract<TKey, keyof TanStackDevtoolsPluginProps>,
+        AcceptedPluginProp<T, TKey>
+      >
+    ]: TKey
+  },
+  keyof T
+>
+
+/**
  * The inputs passed to a plugin: the ones declared in `T`, with the plugin props optional since the
  * devtools already pass them. A plugin prop that `T` does not accept as the devtools pass it, such
  * as `theme: 'dark'`, is required, since it must be overridden. The keys are remapped instead of
@@ -99,12 +115,7 @@ type CustomInputs<T extends DevtoolsPluginProps> = T extends unknown
       } & {
         [TKey in keyof T as AcceptedPluginProp<T, TKey>]?: T[TKey]
       } & {
-        [
-          TKey in keyof T as Exclude<
-            Extract<TKey, keyof TanStackDevtoolsPluginProps>,
-            AcceptedPluginProp<T, TKey>
-          >
-        ]-?: T[TKey]
+        [TKey in RejectedPluginProp<T>]: T[TKey]
       }
     >
   : never
