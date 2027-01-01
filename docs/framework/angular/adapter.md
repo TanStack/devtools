@@ -77,6 +77,6 @@ The `@tanstack/angular-devtools` package exports:
 
 - **`TanStackDevtools`** -- The main Angular standalone component that renders the devtools panel.
 - **`TanStackDevtoolsAngularPlugin`** (type) -- The type for plugin definitions.
-- **`TanStackDevtoolsAngularInit`** (type) -- The inputs interface for the `TanStackDevtoolsComponent`.
+- **`TanStackDevtoolsAngularInit`** (type) -- The inputs interface for the `TanStackDevtools` component.
 
 The package depends on `@tanstack/devtools` (the core package), which provides `TanStackDevtoolsCore`, `TanStackDevtoolsConfig`, `ClientEventBusConfig`, and other core utilities.
