@@ -245,6 +245,19 @@ const [MyPlugin, NoOpPlugin] = createSolidPlugin({
 `Plugin` and `NoOpPlugin` take the [custom props](#createreactplugin) of the component, as in React. `Plugin` merges them with the plugin props without reading them, so both stay reactive. Use a getter to pass a reactive value:
 
 ```tsx
+interface MyStorePanelProps extends DevtoolsPanelProps {
+  storeName: string
+}
+
+const [MyPlugin, NoOpPlugin] = createSolidPlugin({
+  name: 'My Store',
+  Component: (props: MyStorePanelProps) => (
+    <MyStorePanel name={props.storeName} theme={props.theme} />
+  ),
+})
+
+const [storeName, setStoreName] = createSignal('cart')
+
 MyPlugin({
   get storeName() {
     return storeName()

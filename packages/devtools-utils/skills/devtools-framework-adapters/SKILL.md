@@ -155,7 +155,7 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({
     storeName,
     theme,
   }: DevtoolsPanelProps & { storeName: string }) => (
-    <MyStorePanel name={storeName} theme={theme} />
+    <div className={theme}>{storeName}</div>
   ),
 })
 

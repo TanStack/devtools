@@ -142,7 +142,7 @@ interface MyStorePanelProps extends DevtoolsPanelProps {
 const [MyPlugin, NoOpPlugin] = createPreactPlugin({
   name: 'My Store',
   Component: ({ storeName, theme }: MyStorePanelProps) => (
-    <MyStorePanel name={storeName} theme={theme} />
+    <div class={theme}>{storeName}</div>
   ),
 })
 

@@ -145,7 +145,7 @@ interface MyStorePanelProps extends DevtoolsPanelProps {
 const [MyPlugin, NoOpPlugin] = createSolidPlugin({
   name: 'My Store',
   Component: (props: MyStorePanelProps) => (
-    <MyStorePanel name={props.storeName} theme={props.theme} />
+    <div class={props.theme}>{props.storeName}</div>
   ),
 })
 
@@ -155,6 +155,8 @@ MyPlugin({ storeName: 'cart' })
 To pass a reactive value, use a getter:
 
 ```tsx
+const [storeName, setStoreName] = createSignal('cart')
+
 MyPlugin({
   get storeName() {
     return storeName()
