@@ -1,14 +1,85 @@
 /** @jsxImportSource @solidjs/web - we use Solid.js as JSX here */
 
+import { merge } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { DevtoolsPanelProps } from './panel'
 
+type Simplify<T> = { [TKey in keyof T]: T[TKey] }
+
+/**
+ * `TKey` if it is a plugin prop that the devtools pass with a value `TComponentProps` accepts.
+ */
+type AcceptedPluginProp<
+  TComponentProps,
+  TKey extends keyof TComponentProps,
+> = TKey extends keyof TanStackDevtoolsPluginProps
+  ? TanStackDevtoolsPluginProps[TKey] extends TComponentProps[TKey]
+    ? TKey
+    : never
+  : never
+
+/**
+ * The plugin props in `TComponentProps` that do not accept the value the devtools pass. They are
+ * collected as keys first, since `-?` on the props would also remove `undefined` from their values.
+ */
+type RejectedPluginProp<TComponentProps> = Extract<
+  keyof {
+    [
+      TKey in keyof TComponentProps as Exclude<
+        Extract<TKey, keyof TanStackDevtoolsPluginProps>,
+        AcceptedPluginProp<TComponentProps, TKey>
+      >
+    ]: TKey
+  },
+  keyof TComponentProps
+>
+
+/**
+ * The props passed to a plugin: the ones of the component, with the plugin props optional since the
+ * devtools already pass them. A plugin prop that the component does not accept as the devtools pass
+ * it, such as `theme: 'dark'`, is required, since it must be overridden. The keys are remapped
+ * instead of using `Omit`, which would drop the known keys of a type with an index signature.
+ */
+type CustomProps<TComponentProps> = TComponentProps extends unknown
+  ? Simplify<
+      {
+        [
+          TKey in keyof TComponentProps as Exclude<
+            TKey,
+            keyof TanStackDevtoolsPluginProps
+          >
+        ]: TComponentProps[TKey]
+      } & {
+        [
+          TKey in keyof TComponentProps as AcceptedPluginProp<
+            TComponentProps,
+            TKey
+          >
+        ]?: TComponentProps[TKey]
+      } & {
+        [TKey in RejectedPluginProp<TComponentProps>]: TComponentProps[TKey]
+      }
+    >
+  : never
+
+type OptionalIfEmpty<TProps> = {} extends TProps
+  ? [props?: TProps]
+  : [props: TProps]
+
+/**
+ * The arguments of `Plugin` and `NoOpPlugin`: the custom props of the component, which can be left
+ * out when none of them is required.
+ */
+type PluginArgs<TComponentProps> = OptionalIfEmpty<
+  CustomProps<NonNullable<TComponentProps>>
+>
+
 /**
  * Creates a devtools plugin from a Solid component, and a no-op version of it for production.
  * @param options - The component to render in the pane, and the details of the plugin.
- * @returns Two functions that return a plugin: one that renders `Component`, and one with the same
- * name and ID that renders nothing.
+ * @returns Two functions that take extra props for the component and return a plugin: one that
+ * renders `Component`, and one with the same name and ID that renders nothing.
  * @see {@link createSolidPanel} to create the `Component` from a devtools core.
  * @example
  * ```tsx
@@ -23,7 +94,9 @@ import type { DevtoolsPanelProps } from './panel'
  *   process.env.NODE_ENV === 'development' ? MyPlugin : NoOpPlugin
  * ```
  */
-export function createSolidPlugin({
+export function createSolidPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>({
   Component,
   ...config
 }: {
@@ -43,27 +116,33 @@ export function createSolidPlugin({
    */
   defaultOpen?: boolean
   /**
-   * The component rendered in the pane. It receives the plugin props, such as `theme`.
+   * The component rendered in the pane. It receives the plugin props, such as `theme`, merged with
+   * the extra props.
    */
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }) {
   /**
    * Builds the plugin to pass to the `plugins` of the devtools.
-   * @returns The plugin, which renders `Component` with the current plugin props.
+   * @param args - Extra props for the component. They override the plugin props of the same name.
+   * @returns The plugin, which renders `Component` with the current plugin props and the extra props.
    */
-  function Plugin() {
+  function Plugin(...args: PluginArgs<TComponentProps>) {
+    const [customProps] = args
     return {
       ...config,
       render: (_el: HTMLElement, props: TanStackDevtoolsPluginProps) => {
-        return <Component {...props} />
+        // `merge` reads each prop when it is used, so the plugin props stay reactive.
+        const componentProps: object = merge(props, customProps)
+        return <Component {...(componentProps as TComponentProps & object)} />
       },
     }
   }
   /**
    * Builds the plugin that takes the place of `Plugin` in production.
+   * @param _args - Unused.
    * @returns The plugin with the same details, which renders an empty fragment.
    */
-  function NoOpPlugin() {
+  function NoOpPlugin(..._args: PluginArgs<TComponentProps>) {
     return {
       ...config,
       render: (_el: HTMLElement, _props: TanStackDevtoolsPluginProps) => <></>,

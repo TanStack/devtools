@@ -27,29 +27,37 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a Solid component and plugin metadat
 ### Signature
 
 ```ts
-declare function createSolidPlugin(options: {
+declare function createSolidPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
 ### Parameters
 
-| Parameter     | Type                                         | Required | Description                            |
-| ------------- | -------------------------------------------- | -------- | -------------------------------------- |
-| `name`        | `string`                                     | Yes      | Display name shown in the devtools tab |
-| `id`          | `string`                                     | No       | Unique identifier for the plugin       |
-| `defaultOpen` | `boolean`                                    | No       | Whether the plugin panel starts open   |
-| `Component`   | `(props: DevtoolsPanelProps) => JSX.Element` | Yes      | Solid component function               |
+| Parameter     | Type                                      | Required | Description                            |
+| ------------- | ----------------------------------------- | -------- | -------------------------------------- |
+| `name`        | `string`                                  | Yes      | Display name shown in the devtools tab |
+| `id`          | `string`                                  | No       | Unique identifier for the plugin       |
+| `defaultOpen` | `boolean`                                 | No       | Whether the plugin panel starts open   |
+| `Component`   | `(props: TComponentProps) => JSX.Element` | Yes      | Solid component function               |
 
 ### Return Value
 
 A `readonly [Plugin, NoOpPlugin]` tuple:
 
-- **`Plugin()`** -- returns `{ name, id?, defaultOpen?, render(el, theme) }`. The `render` function returns `<Component theme={theme} />`.
-- **`NoOpPlugin()`** -- returns the same shape but `render` returns `<></>`.
+- **`Plugin(props?)`** -- returns `{ name, id?, defaultOpen?, render(el, pluginProps) }`. The `render` function renders `Component` with the plugin props and `props` combined through Solid's `merge`, so both stay reactive.
+- **`NoOpPlugin(props?)`** -- returns the same shape but `render` returns `<></>`. It ignores `props`.
+
+The type of `props` is inferred from `Component`:
+
+- Its custom props keep their types. When one is required, calling `Plugin()` without arguments is an error.
+- `theme`, `devtoolsOpen` and `visible` are optional, since the devtools pass them. A passed one overrides the value from the devtools.
+- A plugin prop that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
 
 ### Source
 
@@ -57,30 +65,38 @@ A `readonly [Plugin, NoOpPlugin]` tuple:
 // packages/devtools-utils/src/solid/plugin.tsx
 /** @jsxImportSource @solidjs/web */
 
+import { merge } from 'solid-js'
 import type { JSX } from '@solidjs/web'
+import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { DevtoolsPanelProps } from './panel'
 
-export function createSolidPlugin({
+// `PluginArgs` infers the arguments from the component. Its definition is left out here.
+export function createSolidPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>({
   Component,
   ...config
 }: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }) {
-  function Plugin() {
+  function Plugin(...args: PluginArgs<TComponentProps>) {
+    const [customProps] = args
     return {
       ...config,
-      render: (_el: HTMLElement, theme: 'light' | 'dark') => {
-        return <Component theme={theme} />
+      render: (_el: HTMLElement, props: TanStackDevtoolsPluginProps) => {
+        // `merge` reads each prop when it is used, so the plugin props stay reactive.
+        const componentProps: object = merge(props, customProps)
+        return <Component {...(componentProps as TComponentProps & object)} />
       },
     }
   }
-  function NoOpPlugin() {
+  function NoOpPlugin(..._args: PluginArgs<TComponentProps>) {
     return {
       ...config,
-      render: (_el: HTMLElement, _theme: 'light' | 'dark') => <></>,
+      render: (_el: HTMLElement, _props: TanStackDevtoolsPluginProps) => <></>,
     }
   }
   return [Plugin, NoOpPlugin] as const
@@ -116,6 +132,33 @@ const [MyPlugin, NoOpPlugin] = createSolidPlugin({
 const [MyPlugin, NoOpPlugin] = createSolidPlugin({
   name: 'My Store',
   Component: (props) => <MyStorePanel theme={props.theme} />,
+})
+```
+
+#### Custom Props
+
+```tsx
+interface MyStorePanelProps extends DevtoolsPanelProps {
+  storeName: string
+}
+
+const [MyPlugin, NoOpPlugin] = createSolidPlugin({
+  name: 'My Store',
+  Component: (props: MyStorePanelProps) => (
+    <MyStorePanel name={props.storeName} theme={props.theme} />
+  ),
+})
+
+MyPlugin({ storeName: 'cart' })
+```
+
+To pass a reactive value, use a getter:
+
+```tsx
+MyPlugin({
+  get storeName() {
+    return storeName()
+  },
 })
 ```
 

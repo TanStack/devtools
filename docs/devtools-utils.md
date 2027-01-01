@@ -54,11 +54,13 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a React component and plugin metadat
 **Signature:**
 
 ```ts
-function createReactPlugin(options: {
+function createReactPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -77,8 +79,8 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({
 
 The returned tuple contains two factory functions:
 
-- **`Plugin()`** -- returns a plugin object with `name`, `id`, `defaultOpen`, and a `render` function that renders your `Component` with the current plugin props.
-- **`NoOpPlugin()`** -- returns a plugin object with the same metadata but a `render` function that renders an empty fragment. Use this for production builds where you want to strip devtools out.
+- **`Plugin(props?)`** -- returns a plugin object with `name`, `id`, `defaultOpen`, and a `render` function that renders your `Component` with the current plugin props, merged with `props`.
+- **`NoOpPlugin(props?)`** -- returns a plugin object with the same metadata but a `render` function that renders an empty fragment. Use this for production builds where you want to strip devtools out.
 
 A common pattern for tree-shaking:
 
@@ -87,6 +89,31 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({ /* ... */ })
 
 const ActivePlugin = process.env.NODE_ENV === 'development' ? MyPlugin : NoOpPlugin
 ```
+
+**Custom props:**
+
+Pass extra props for your `Component` to `Plugin`. Their type is inferred from the component:
+
+```tsx
+interface MyStorePanelProps extends DevtoolsPanelProps {
+  storeName: string
+}
+
+const [MyPlugin, NoOpPlugin] = createReactPlugin({
+  name: 'My Store',
+  Component: ({ storeName, theme }: MyStorePanelProps) => (
+    <MyStorePanel name={storeName} theme={theme} />
+  ),
+})
+
+MyPlugin({ storeName: 'cart' })
+```
+
+- The custom props that the component requires are required. When it requires none, you can call `Plugin()` without arguments.
+- `theme`, `devtoolsOpen` and `visible` are optional, since the devtools pass them. If you pass one, it overrides the value from the devtools.
+- If the component does not accept every value the devtools pass for one of them, such as `theme: 'dark'`, that prop is required.
+
+`NoOpPlugin` takes the same props and ignores them.
 
 ### createReactPanel
 
@@ -148,11 +175,13 @@ Identical API to `createReactPlugin`, using Preact's JSX types. Import from `@ta
 **Signature:**
 
 ```ts
-function createPreactPlugin(options: {
+function createPreactPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -168,7 +197,7 @@ const [MyPlugin, NoOpPlugin] = createPreactPlugin({
 })
 ```
 
-The return value and behavior are the same as `createReactPlugin` -- a `[Plugin, NoOpPlugin]` tuple where `Plugin` renders your component and `NoOpPlugin` renders nothing.
+The return value and behavior are the same as `createReactPlugin` -- a `[Plugin, NoOpPlugin]` tuple where `Plugin` renders your component and `NoOpPlugin` renders nothing. Both take the [custom props](#createreactplugin) of the component.
 
 ### createPreactPanel
 
@@ -191,11 +220,13 @@ Same option-object API as React and Preact, using Solid's JSX types. Import from
 **Signature:**
 
 ```ts
-function createSolidPlugin(options: {
+function createSolidPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -208,6 +239,16 @@ const [MyPlugin, NoOpPlugin] = createSolidPlugin({
   name: 'My Store',
   id: 'my-store',
   Component: (props) => <MyStorePanel theme={props.theme} />,
+})
+```
+
+`Plugin` and `NoOpPlugin` take the [custom props](#createreactplugin) of the component, as in React. `Plugin` merges them with the plugin props without reading them, so both stay reactive. Use a getter to pass a reactive value:
+
+```tsx
+MyPlugin({
+  get storeName() {
+    return storeName()
+  },
 })
 ```
 

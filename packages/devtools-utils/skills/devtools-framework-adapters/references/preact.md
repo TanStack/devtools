@@ -25,29 +25,37 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a Preact component and plugin metada
 ### Signature
 
 ```ts
-declare function createPreactPlugin(options: {
+declare function createPreactPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
 ### Parameters
 
-| Parameter     | Type                                         | Required | Description                             |
-| ------------- | -------------------------------------------- | -------- | --------------------------------------- |
-| `name`        | `string`                                     | Yes      | Display name shown in the devtools tab  |
-| `id`          | `string`                                     | No       | Unique identifier for the plugin        |
-| `defaultOpen` | `boolean`                                    | No       | Whether the plugin panel starts open    |
-| `Component`   | `(props: DevtoolsPanelProps) => JSX.Element` | Yes      | Preact component to render in the panel |
+| Parameter     | Type                                      | Required | Description                             |
+| ------------- | ----------------------------------------- | -------- | --------------------------------------- |
+| `name`        | `string`                                  | Yes      | Display name shown in the devtools tab  |
+| `id`          | `string`                                  | No       | Unique identifier for the plugin        |
+| `defaultOpen` | `boolean`                                 | No       | Whether the plugin panel starts open    |
+| `Component`   | `(props: TComponentProps) => JSX.Element` | Yes      | Preact component to render in the panel |
 
 ### Return Value
 
 A `readonly [Plugin, NoOpPlugin]` tuple:
 
-- **`Plugin()`** -- returns `{ name, id?, defaultOpen?, render(el, theme) }`. The `render` function renders `<Component theme={theme} />`.
-- **`NoOpPlugin()`** -- returns the same shape but `render` returns `<></>`.
+- **`Plugin(props?)`** -- returns `{ name, id?, defaultOpen?, render(el, pluginProps) }`. The `render` function renders `<Component {...pluginProps} {...props} />`.
+- **`NoOpPlugin(props?)`** -- returns the same shape but `render` returns `<></>`. It ignores `props`.
+
+The type of `props` is inferred from `Component`:
+
+- Its custom props keep their types. When one is required, calling `Plugin()` without arguments is an error.
+- `theme`, `devtoolsOpen` and `visible` are optional, since the devtools pass them. A passed one overrides the value from the devtools.
+- A plugin prop that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
 
 ### Source
 
@@ -55,30 +63,37 @@ A `readonly [Plugin, NoOpPlugin]` tuple:
 // packages/devtools-utils/src/preact/plugin.tsx
 /** @jsxImportSource preact */
 
+import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { JSX } from 'preact'
 import type { DevtoolsPanelProps } from './panel'
 
-export function createPreactPlugin({
+// `PluginArgs` infers the arguments from the component. Its definition is left out here.
+export function createPreactPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>({
   Component,
   ...config
 }: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }) {
-  function Plugin() {
+  function Plugin(...args: PluginArgs<TComponentProps>) {
+    const [customProps] = args
     return {
       ...config,
-      render: (_el: HTMLElement, theme: 'light' | 'dark') => (
-        <Component theme={theme} />
-      ),
+      render: (_el: HTMLElement, props: TanStackDevtoolsPluginProps) => {
+        const componentProps = { ...props, ...customProps } as TComponentProps &
+          object
+        return <Component {...componentProps} />
+      },
     }
   }
-  function NoOpPlugin() {
+  function NoOpPlugin(..._args: PluginArgs<TComponentProps>) {
     return {
       ...config,
-      render: (_el: HTMLElement, _theme: 'light' | 'dark') => <></>,
+      render: (_el: HTMLElement, _props: TanStackDevtoolsPluginProps) => <></>,
     }
   }
   return [Plugin, NoOpPlugin] as const
@@ -115,6 +130,23 @@ const [MyPlugin, NoOpPlugin] = createPreactPlugin({
   name: 'My Store',
   Component: ({ theme }) => <MyStorePanel theme={theme} />,
 })
+```
+
+#### Custom Props
+
+```tsx
+interface MyStorePanelProps extends DevtoolsPanelProps {
+  storeName: string
+}
+
+const [MyPlugin, NoOpPlugin] = createPreactPlugin({
+  name: 'My Store',
+  Component: ({ storeName, theme }: MyStorePanelProps) => (
+    <MyStorePanel name={storeName} theme={theme} />
+  ),
+})
+
+MyPlugin({ storeName: 'cart' })
 ```
 
 #### Production Tree-Shaking
