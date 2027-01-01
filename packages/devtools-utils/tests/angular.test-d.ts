@@ -24,7 +24,15 @@ class TestComponent {}
 const loadModule = () =>
   Promise.resolve({ TestComponent, default: TestComponent })
 
-type PluginInputs<T extends DevtoolsPluginProps> = T | (() => T) | undefined
+interface OptionalPluginProps extends Partial<TanStackDevtoolsPluginProps> {
+  [key: string]: any
+}
+
+interface CustomInputs extends OptionalPluginProps {
+  extra: string
+}
+
+type PluginInputs<T> = T | (() => T) | undefined
 
 describe('createAngularPanel', () => {
   it('should type the panel as a render function with the given component props', () => {
@@ -84,18 +92,81 @@ describe('createAngularPlugin', () => {
 
     expectTypeOf(Plugin)
       .parameter(0)
-      .toEqualTypeOf<
-        | (DevtoolsPluginProps & { extra: string })
-        | (() => DevtoolsPluginProps & { extra: string })
-        | undefined
-      >()
+      .toEqualTypeOf<PluginInputs<CustomInputs>>()
     expectTypeOf(Plugin())
       .toHaveProperty('render')
-      .toEqualTypeOf<
-        TanStackDevtoolsAngularPluginRender<
-          DevtoolsPluginProps & { extra: string }
-        >
-      >()
+      .toEqualTypeOf<TanStackDevtoolsAngularPluginRender<DevtoolsPluginProps>>()
+  })
+
+  it('should accept inputs without the plugin props', () => {
+    const [Plugin, NoOpPlugin] = createAngularPlugin<CustomProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+
+    Plugin()
+    Plugin({ extra: 'value' })
+    Plugin(() => ({ extra: 'value' }))
+    NoOpPlugin({ extra: 'value' })
+    NoOpPlugin(() => ({ extra: 'value' }))
+  })
+
+  it('should accept inputs that override the plugin props', () => {
+    const [Plugin] = createAngularPlugin<CustomProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+
+    Plugin({ extra: 'value', theme: 'dark' })
+    Plugin(() => ({ extra: 'value', devtoolsOpen: true }))
+    // @ts-expect-error - an overridden plugin prop must keep its type
+    Plugin({ extra: 'value', theme: 'blue' })
+    // @ts-expect-error - an overridden plugin prop must keep its type
+    Plugin(() => ({ extra: 'value', devtoolsOpen: 'open' }))
+  })
+
+  it('should require the declared inputs', () => {
+    const [Plugin, NoOpPlugin] = createAngularPlugin<CustomProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+
+    // @ts-expect-error - 'extra' is required
+    Plugin({})
+    // @ts-expect-error - 'extra' is required
+    Plugin(() => ({ theme: 'dark' as const }))
+    // @ts-expect-error - 'extra' must be a string
+    Plugin({ extra: 1 })
+    // @ts-expect-error - 'extra' is required
+    NoOpPlugin({})
+  })
+
+  it('should return a plugin that the devtools accept when it declares inputs', () => {
+    // The parts of 'TanStackDevtoolsAngularPlugin' that depend on the inputs
+    interface AcceptedPlugin {
+      name: string
+      render: TanStackDevtoolsAngularPluginRender<DevtoolsPluginProps>
+      inputs?: Record<string, any> | (() => Record<string, any>)
+    }
+
+    const [Panel] = createAngularPanel<CustomProps, CoreClass>(CoreClass)
+    const [Plugin, NoOpPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: Panel,
+    })
+
+    expectTypeOf(Plugin({ extra: 'value' })).toExtend<AcceptedPlugin>()
+    expectTypeOf(NoOpPlugin({ extra: 'value' })).toExtend<AcceptedPlugin>()
+  })
+
+  it('should accept any inputs when none are declared', () => {
+    const [Plugin] = createAngularPlugin({
+      name: 'Test',
+      render: TestComponent,
+    })
+
+    Plugin({ label: 'x' })
+    Plugin(() => ({ label: 'x' }))
   })
 
   it('should reject a null render', () => {
@@ -123,7 +194,7 @@ describe('createAngularPlugin', () => {
 
     expectTypeOf(Plugin)
       .parameter(0)
-      .toEqualTypeOf<PluginInputs<DevtoolsPluginProps>>()
+      .toEqualTypeOf<PluginInputs<OptionalPluginProps>>()
   })
 
   it('should accept a component loaded with an async function', () => {
@@ -134,7 +205,7 @@ describe('createAngularPlugin', () => {
 
     expectTypeOf(Plugin)
       .parameter(0)
-      .toEqualTypeOf<PluginInputs<DevtoolsPluginProps>>()
+      .toEqualTypeOf<PluginInputs<OptionalPluginProps>>()
   })
 
   it('should accept a loaded module with a component as its default export', () => {
@@ -145,7 +216,7 @@ describe('createAngularPlugin', () => {
 
     expectTypeOf(Plugin)
       .parameter(0)
-      .toEqualTypeOf<PluginInputs<DevtoolsPluginProps>>()
+      .toEqualTypeOf<PluginInputs<OptionalPluginProps>>()
   })
 
   it('should accept a loaded component with the given props', () => {
@@ -168,7 +239,9 @@ describe('createAngularPlugin', () => {
       render: () => Promise.resolve({ Panel }).then((m) => m.Panel()),
     })
 
-    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginInputs<CustomProps>>()
+    expectTypeOf(Plugin)
+      .parameter(0)
+      .toEqualTypeOf<PluginInputs<CustomInputs>>()
     expectTypeOf(LazyPlugin).toEqualTypeOf<typeof Plugin>()
   })
 
@@ -182,7 +255,7 @@ describe('createAngularPlugin', () => {
     expectTypeOf(createPlugin<CustomProps>)
       .returns.toHaveProperty(0)
       .parameter(0)
-      .toEqualTypeOf<PluginInputs<CustomProps>>()
+      .toEqualTypeOf<PluginInputs<CustomInputs>>()
   })
 
   it('should reject a loaded value that is not a component', () => {

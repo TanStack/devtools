@@ -70,14 +70,41 @@ export type TanStackDevtoolsAngularPluginRender<
       | TanStackDevtoolsAngularPluginRenderFn<T>
       | Promise<LoadedRenderFn<T>>)
 
+type Simplify<T> = { [TKey in keyof T]: T[TKey] }
+
+/**
+ * The inputs passed to a plugin: the ones declared in `T`, with the plugin props optional since the
+ * devtools already pass them. The keys are remapped instead of using `Omit`, which would drop the
+ * known keys of `T` because of its index signature.
+ */
+type CustomInputs<T extends DevtoolsPluginProps> = Simplify<
+  {
+    [
+      TKey in keyof T as Exclude<TKey, keyof TanStackDevtoolsPluginProps>
+    ]: T[TKey]
+  } & {
+    [
+      TKey in keyof T as Extract<TKey, keyof TanStackDevtoolsPluginProps>
+    ]?: T[TKey]
+  }
+>
+
+type PluginInputs<T extends DevtoolsPluginProps> =
+  | CustomInputs<T>
+  | (() => CustomInputs<T>)
+
+/**
+ * The type of `Plugin` and `NoOpPlugin`. The `render` of the plugin they return takes any inputs, as
+ * the devtools accept it: the ones declared in `T` are already checked when `inputs` is passed.
+ */
 type AngularPlugin<T extends DevtoolsPluginProps> = (
-  inputs?: T | (() => T),
+  inputs?: PluginInputs<T>,
 ) => {
   name: string
   id?: string
   defaultOpen?: boolean
-  render: TanStackDevtoolsAngularPluginRender<T>
-  inputs?: T | (() => T)
+  render: TanStackDevtoolsAngularPluginRender<DevtoolsPluginProps>
+  inputs?: PluginInputs<T>
 }
 
 /**
@@ -127,10 +154,11 @@ export function createAngularPlugin<T extends DevtoolsPluginProps>({
    * override the plugin props of the same name.
    * @returns The plugin, which renders `render`.
    */
-  function Plugin(inputs?: T | (() => T)) {
+  function Plugin(inputs?: PluginInputs<T>) {
     return {
       ...config,
-      render,
+      render:
+        render as TanStackDevtoolsAngularPluginRender<DevtoolsPluginProps>,
       inputs,
     }
   }
@@ -140,7 +168,7 @@ export function createAngularPlugin<T extends DevtoolsPluginProps>({
    * @param _inputs - Unused.
    * @returns The plugin with the same details, which renders nothing.
    */
-  function NoOpPlugin(_inputs?: T | (() => T)) {
+  function NoOpPlugin(_inputs?: PluginInputs<T>) {
     return {
       ...config,
       render: null,
