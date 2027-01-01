@@ -1,4 +1,16 @@
 {
   "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@tanstack/devtools-bundler-core": [
+        "../devtools-bundler-core/src/index.ts"
+      ],
+      "@tanstack/devtools-client": ["../devtools-client/src/index.ts"],
+      "@tanstack/devtools-event-bus/server": [
+        "../event-bus/src/server/index.ts"
+      ],
+      "@tanstack/devtools-event-client": ["../event-bus-client/src/index.ts"]
+    }
+  },
   "include": ["src", "oxlint.config.ts", "vite.config.ts", "tests"]
 }
