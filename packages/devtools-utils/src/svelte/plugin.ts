@@ -60,8 +60,13 @@ type CustomProps<TComponentProps> = TComponentProps extends unknown
     >
   : never
 
+/**
+ * The props can be left out when none of them is required.
+ */
+type PluginArgs<TProps> = {} extends TProps ? [props?: TProps] : [props: TProps]
+
 type SveltePlugin<TComponentProps extends Record<string, any>> = (
-  props?: CustomProps<TComponentProps>,
+  ...args: PluginArgs<CustomProps<TComponentProps>>
 ) => {
   name: string
   id?: string
@@ -74,7 +79,8 @@ type SveltePlugin<TComponentProps extends Record<string, any>> = (
  * Creates a devtools plugin from a Svelte component, and a no-op version of it for production.
  * @param options - The component to render in the pane, and the details of the plugin.
  * @returns Two functions that take extra props for the component and return a plugin: one that
- * renders `Component`, and one with the same name and ID that renders nothing.
+ * renders `Component`, and one with the same name and ID that renders nothing. The props can be left
+ * out when none of them is required.
  * @see {@link createSveltePanel} to create the `Component` from a devtools core.
  * @example
  * ```ts

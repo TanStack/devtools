@@ -62,10 +62,8 @@ describe('createSveltePlugin', () => {
       Component: PanelComponent,
     })
 
-    expectTypeOf(Plugin)
-      .parameter(0)
-      .toEqualTypeOf<PluginCustomProps | undefined>()
-    expectTypeOf(Plugin())
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginCustomProps>()
+    expectTypeOf(Plugin({ extra: 'value' }))
       .toHaveProperty('component')
       .toEqualTypeOf<Component<CustomProps>>()
   })
@@ -85,7 +83,6 @@ describe('createSveltePlugin', () => {
       Component: PanelComponent,
     })
 
-    Plugin()
     Plugin({ extra: 'value' })
     NoOpPlugin({ extra: 'value' })
   })
@@ -117,6 +114,59 @@ describe('createSveltePlugin', () => {
     NoOpPlugin({})
   })
 
+  it('should require the argument when a prop is required', () => {
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+
+    // @ts-expect-error - 'extra' is required
+    Plugin()
+    // @ts-expect-error - 'extra' is required
+    Plugin(undefined)
+    // @ts-expect-error - 'extra' is required
+    NoOpPlugin()
+    // @ts-expect-error - 'extra' is required
+    NoOpPlugin(undefined)
+  })
+
+  it('should accept no argument when the custom props are optional', () => {
+    const OptionalPanel: Component<
+      DevtoolsPanelProps & { extra?: string }
+    > = () => ({})
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: OptionalPanel,
+    })
+
+    expectTypeOf(Plugin)
+      .parameter(0)
+      .toEqualTypeOf<Partial<PluginCustomProps> | undefined>()
+    Plugin()
+    Plugin(undefined)
+    Plugin({ extra: 'value' })
+    NoOpPlugin()
+  })
+
+  it('should accept no argument when the component declares no custom props', () => {
+    const PropsPanel: Component<DevtoolsPanelProps> = () => ({})
+    const EmptyPanel: Component = () => ({})
+    const [PropsPlugin, NoOpPropsPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PropsPanel,
+    })
+    const [EmptyPlugin, NoOpEmptyPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: EmptyPanel,
+    })
+
+    PropsPlugin()
+    PropsPlugin({ theme: 'dark' })
+    NoOpPropsPlugin()
+    EmptyPlugin()
+    NoOpEmptyPlugin()
+  })
+
   it('should require a plugin prop that does not accept what the devtools pass', () => {
     const DarkPanel: Component<{
       theme?: 'dark'
@@ -126,11 +176,11 @@ describe('createSveltePlugin', () => {
 
     expectTypeOf(Plugin)
       .parameter(0)
-      .toEqualTypeOf<
-        { theme: 'dark' | undefined; devtoolsOpen?: boolean } | undefined
-      >()
+      .toEqualTypeOf<{ theme: 'dark' | undefined; devtoolsOpen?: boolean }>()
     // @ts-expect-error - 'theme' is required
     Plugin({})
+    // @ts-expect-error - 'theme' is required
+    Plugin()
   })
 
   it('should accept an explicit undefined for a required plugin prop that is optional in the component', () => {
@@ -173,12 +223,15 @@ describe('createSveltePlugin', () => {
     Plugin({ kind: 'count', count: 1 })
     // @ts-expect-error - 'count' is required for this 'kind'
     Plugin({ kind: 'count', text: 'value' })
+    // @ts-expect-error - every member of the union has a required prop
+    Plugin()
   })
 
   it('should accept any props when the component does', () => {
     const AnyPanel: Component<any> = () => ({})
     const [Plugin] = createSveltePlugin({ name: 'Test', Component: AnyPanel })
 
+    Plugin()
     Plugin({ label: 'x' })
   })
 
