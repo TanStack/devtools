@@ -344,16 +344,20 @@ When a plugin prop gets a new value, such as the theme or the open state, the pa
 
 ### createAngularPlugin
 
-The Angular factory takes a `name` string and an Angular component class as separate arguments, similar to the Vue API.
+The Angular factory takes the plugin metadata and what to render in an options object.
 
 **Signature:**
 
 ```ts
-function createAngularPlugin(
-  name: string,
-  component: Type<any>,
-): readonly [Plugin, NoOpPlugin]
+function createAngularPlugin<T extends DevtoolsPluginProps>(options: {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  render: NonNullable<TanStackDevtoolsAngularPluginRender<T>>
+}): readonly [Plugin, NoOpPlugin]
 ```
+
+`render` is an Angular component class, or an arrow function that returns or loads one. It also accepts a panel created with `createAngularPanel`.
 
 **Usage:**
 
@@ -361,15 +365,31 @@ function createAngularPlugin(
 import { createAngularPlugin } from '@tanstack/devtools-utils/angular'
 import { MyStorePanelComponent } from './my-store-panel.component'
 
-const [MyPlugin, NoOpPlugin] = createAngularPlugin('My Store', MyStorePanelComponent)
+const [MyPlugin, NoOpPlugin] = createAngularPlugin({
+  name: 'My Store',
+  id: 'my-store',
+  render: MyStorePanelComponent,
+})
+```
+
+To load the component with a dynamic import, pass an `async` arrow function:
+
+```ts
+const [MyPlugin, NoOpPlugin] = createAngularPlugin({
+  name: 'My Store',
+  render: async () => {
+    const { MyStorePanelComponent } = await import('./my-store-panel.component')
+    return MyStorePanelComponent
+  },
+})
 ```
 
 The returned functions:
 
-- **`Plugin(inputs?)`** -- returns `{ name, component, inputs }` where `component` is your Angular component class.
-- **`NoOpPlugin(inputs?)`** -- returns `{ name, component: NoOpComponent, inputs }` where the component is an empty standalone component (renders nothing visible).
+- **`Plugin(inputs?)`** -- returns the plugin metadata, `render`, and `inputs`.
+- **`NoOpPlugin(inputs?)`** -- returns the same metadata with `render: null`, which renders nothing. It ignores `inputs`.
 
-Both accept an optional `inputs` object that gets forwarded to the component via `setInput()`.
+Both accept an optional `inputs` object, or a function that returns one and can read signals. The devtools pass the inputs of `Plugin` to what `render` provides, where they override the plugin props of the same name, such as `theme`.
 
 ### createAngularPanel
 
