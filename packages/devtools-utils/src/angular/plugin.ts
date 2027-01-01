@@ -125,11 +125,19 @@ type PluginInputs<T extends DevtoolsPluginProps> =
   | (() => CustomInputs<T>)
 
 /**
+ * The arguments of a plugin: `inputs` can only be left out when none of them is required.
+ */
+type PluginArgs<T extends DevtoolsPluginProps> =
+  {} extends CustomInputs<T>
+    ? [inputs?: PluginInputs<T>]
+    : [inputs: PluginInputs<T>]
+
+/**
  * The type of `Plugin` and `NoOpPlugin`. The `render` of the plugin they return takes any inputs, as
  * the devtools accept it: the ones declared in `T` are already checked when `inputs` is passed.
  */
 type AngularPlugin<T extends DevtoolsPluginProps> = (
-  inputs?: PluginInputs<T>,
+  ...args: PluginArgs<T>
 ) => {
   name: string
   id?: string

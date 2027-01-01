@@ -32,7 +32,7 @@ interface CustomInputs extends OptionalPluginProps {
   extra: string
 }
 
-type PluginInputs<T> = T | (() => T) | undefined
+type PluginInputs<T> = T | (() => T)
 
 describe('createAngularPanel', () => {
   it('should type the panel as a render function with the given component props', () => {
@@ -93,7 +93,7 @@ describe('createAngularPlugin', () => {
     expectTypeOf(Plugin)
       .parameter(0)
       .toEqualTypeOf<PluginInputs<CustomInputs>>()
-    expectTypeOf(Plugin())
+    expectTypeOf(Plugin({ extra: 'value' }))
       .toHaveProperty('render')
       .toEqualTypeOf<TanStackDevtoolsAngularPluginRender<DevtoolsPluginProps>>()
   })
@@ -104,7 +104,6 @@ describe('createAngularPlugin', () => {
       render: TestComponent,
     })
 
-    Plugin()
     Plugin({ extra: 'value' })
     Plugin(() => ({ extra: 'value' }))
     NoOpPlugin({ extra: 'value' })
@@ -131,6 +130,12 @@ describe('createAngularPlugin', () => {
       render: TestComponent,
     })
 
+    // @ts-expect-error - 'extra' is required
+    Plugin()
+    // @ts-expect-error - 'extra' is required
+    Plugin(undefined)
+    // @ts-expect-error - 'extra' is required
+    NoOpPlugin()
     // @ts-expect-error - 'extra' is required
     Plugin({})
     // @ts-expect-error - 'extra' is required
@@ -212,12 +217,28 @@ describe('createAngularPlugin', () => {
     expectTypeOf(NoOpPlugin({ extra: 'value' })).toExtend<AcceptedPlugin>()
   })
 
+  it('should accept a call without inputs when none are required', () => {
+    interface OptionalProps extends DevtoolsPluginProps {
+      extra?: string
+    }
+
+    const [Plugin, NoOpPlugin] = createAngularPlugin<OptionalProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+
+    Plugin()
+    Plugin({ extra: 'value' })
+    NoOpPlugin()
+  })
+
   it('should accept any inputs when none are declared', () => {
     const [Plugin] = createAngularPlugin({
       name: 'Test',
       render: TestComponent,
     })
 
+    Plugin()
     Plugin({ label: 'x' })
     Plugin(() => ({ label: 'x' }))
   })
@@ -247,7 +268,7 @@ describe('createAngularPlugin', () => {
 
     expectTypeOf(Plugin)
       .parameter(0)
-      .toEqualTypeOf<PluginInputs<OptionalPluginProps>>()
+      .toEqualTypeOf<PluginInputs<OptionalPluginProps> | undefined>()
   })
 
   it('should accept a component loaded with an async function', () => {
@@ -258,7 +279,7 @@ describe('createAngularPlugin', () => {
 
     expectTypeOf(Plugin)
       .parameter(0)
-      .toEqualTypeOf<PluginInputs<OptionalPluginProps>>()
+      .toEqualTypeOf<PluginInputs<OptionalPluginProps> | undefined>()
   })
 
   it('should accept a loaded module with a component as its default export', () => {
@@ -269,7 +290,7 @@ describe('createAngularPlugin', () => {
 
     expectTypeOf(Plugin)
       .parameter(0)
-      .toEqualTypeOf<PluginInputs<OptionalPluginProps>>()
+      .toEqualTypeOf<PluginInputs<OptionalPluginProps> | undefined>()
   })
 
   it('should accept a loaded component with the given props', () => {
