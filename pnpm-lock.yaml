@@ -767,6 +767,49 @@ importers:
       '@angular/core':
         specifier: ^21.2.0
         version: 21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)
+      '@angular/platform-browser':
+        specifier: ^21.2.0
+        version: 21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))
+      '@tanstack/angular-devtools':
+        specifier: ^0.0.16
+        version: link:../../../packages/angular-devtools
+      '@tanstack/angular-query':
+        specifier: ^5.109.0
+        version: 5.109.0(@angular-devkit/schematics@21.2.10(chokidar@5.0.0))(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@schematics/angular@21.2.10(chokidar@5.0.0))(typescript@5.9.3)
+      '@tanstack/angular-query-devtools':
+        specifier: ^5.109.0
+        version: 5.109.0(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@tanstack/angular-query@5.109.0(@angular-devkit/schematics@21.2.10(chokidar@5.0.0))(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@schematics/angular@21.2.10(chokidar@5.0.0))(typescript@5.9.3))
+      rxjs:
+        specifier: ~7.8.0
+        version: 7.8.2
+      tslib:
+        specifier: ^2.3.0
+        version: 2.9.1
+    devDependencies:
+      '@angular/build':
+        specifier: ^21.2.0
+        version: 21.2.10(ac0770584a53248ac164db689d39cbdf)
+      '@angular/cli':
+        specifier: ^21.2.0
+        version: 21.2.10(@cfworker/json-schema@4.1.6)(@types/node@22.19.15)(chokidar@5.0.0)(supports-color@10.2.2)
+      '@angular/compiler-cli':
+        specifier: ^21.2.0
+        version: 21.2.25(@angular/compiler@21.2.25)(supports-color@10.2.2)(typescript@5.9.3)
+      typescript:
+        specifier: ~5.9.2
+        version: 5.9.3
+
+  examples/angular/custom-devtools:
+    dependencies:
+      '@angular/common':
+        specifier: ^21.2.0
+        version: 21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@angular/compiler':
+        specifier: ^21.2.0
+        version: 21.2.25
+      '@angular/core':
+        specifier: ^21.2.0
+        version: 21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)
       '@angular/forms':
         specifier: ^21.2.0
         version: 21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@angular/platform-browser@21.2.25(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)))(rxjs@7.8.2)
@@ -6445,6 +6488,29 @@ packages:
       '@opentelemetry/api': '>=1.9.0'
     peerDependenciesMeta:
       '@opentelemetry/api':
+        optional: true
+
+  '@tanstack/angular-query-devtools@5.109.0':
+    resolution: {integrity: sha512-fyhCyDbIMdrlzUX9jBHBkpHY4rV6JSFBkXV+4fe/ASC91LQf2grvS3QZpL8rmyYT1rkcuoOM93b/Q3s81clxmQ==}
+    peerDependencies:
+      '@angular/common': '>=20.1.0'
+      '@angular/core': '>=20.1.0'
+      '@tanstack/angular-query': ^5.109.0
+
+  '@tanstack/angular-query@5.109.0':
+    resolution: {integrity: sha512-VYTdvBqium9RrJfY9AQbGFFzByItLv7Ua72aMjup3IdYwKs1U4oe2Dwq/zuWvhyG7F6ADXTbfb2e6SckLNee/w==}
+    peerDependencies:
+      '@angular-devkit/schematics': '>=20.1.0'
+      '@angular/common': '>=20.1.0'
+      '@angular/core': '>=20.1.0'
+      '@schematics/angular': '>=20.1.0'
+      typescript: ^5.8.0 || ^6.0.0
+    peerDependenciesMeta:
+      '@angular-devkit/schematics':
+        optional: true
+      '@schematics/angular':
+        optional: true
+      typescript:
         optional: true
 
   '@tanstack/devtools-event-client@0.3.5':
@@ -16469,6 +16535,23 @@ snapshots:
       '@opentelemetry/api': 1.10.0
     transitivePeerDependencies:
       - zod
+
+  '@tanstack/angular-query-devtools@5.109.0(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@tanstack/angular-query@5.109.0(@angular-devkit/schematics@21.2.10(chokidar@5.0.0))(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@schematics/angular@21.2.10(chokidar@5.0.0))(typescript@5.9.3))':
+    dependencies:
+      '@angular/common': 21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@angular/core': 21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)
+      '@tanstack/angular-query': 5.109.0(@angular-devkit/schematics@21.2.10(chokidar@5.0.0))(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@schematics/angular@21.2.10(chokidar@5.0.0))(typescript@5.9.3)
+      '@tanstack/query-devtools': 5.109.0
+
+  '@tanstack/angular-query@5.109.0(@angular-devkit/schematics@21.2.10(chokidar@5.0.0))(@angular/common@21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(@schematics/angular@21.2.10(chokidar@5.0.0))(typescript@5.9.3)':
+    dependencies:
+      '@angular/common': 21.2.25(@angular/core@21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@angular/core': 21.2.25(@angular/compiler@21.2.25)(rxjs@7.8.2)
+      '@tanstack/query-core': 5.109.0
+    optionalDependencies:
+      '@angular-devkit/schematics': 21.2.10(chokidar@5.0.0)
+      '@schematics/angular': 21.2.10(chokidar@5.0.0)
+      typescript: 5.9.3
 
   '@tanstack/devtools-event-client@0.3.5': {}
 
