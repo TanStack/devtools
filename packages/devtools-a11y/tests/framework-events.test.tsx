@@ -5,6 +5,9 @@ import { Component, createComponent } from '@angular/core'
 import { createApplication } from '@angular/platform-browser'
 import { render as renderSolid } from '@solidjs/web'
 import { h as preactH, render as renderPreact } from 'preact'
+import { createElement } from 'react'
+import { flushSync as flushReactSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h as vueH } from 'vue'
@@ -17,6 +20,50 @@ const handler = () => {}
  * The elements that every framework renders. Each has a click or mouse down handler, except `child`.
  */
 const renderers = {
+  React: (root: HTMLElement) => {
+    // React sets `onclick` on the element it renders into, so the rule only skips those with a common ID
+    root.id = 'root'
+    const reactRoot = createRoot(root)
+    flushReactSync(() => {
+      reactRoot.render([
+        createElement(
+          'div',
+          { key: 'click', id: 'click', onClick: handler },
+          createElement('span', { id: 'child' }),
+        ),
+        createElement('div', {
+          key: 'mouse-down',
+          id: 'mouse-down',
+          onMouseDown: handler,
+        }),
+        createElement('div', {
+          key: 'tabindex',
+          id: 'tabindex',
+          tabIndex: 0,
+          onClick: handler,
+        }),
+        createElement('div', {
+          key: 'role',
+          id: 'role',
+          role: 'button',
+          tabIndex: 0,
+          onClick: handler,
+        }),
+        createElement('div', {
+          key: 'keyboard',
+          id: 'keyboard',
+          onClick: handler,
+          onKeyDown: handler,
+        }),
+        createElement('button', {
+          key: 'button',
+          id: 'button',
+          onClick: handler,
+        }),
+      ])
+    })
+    return () => flushReactSync(() => reactRoot.unmount())
+  },
   Preact: (root: HTMLElement) => {
     renderPreact(
       [

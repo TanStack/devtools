@@ -145,7 +145,10 @@
     "@angular/platform-browser": "^21.2.0",
     "@solidjs/vite-plugin": "^3.0.0",
     "@sveltejs/vite-plugin-svelte": "^6.0.0",
+    "@types/react-dom": "^19.2.0",
     "preact": "^11.0.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "svelte": "^5.0.0",
     "vue": "^3.5.22"
   },
