@@ -719,6 +719,109 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(document.documentElement.dataset.tanstackDevtoolsTheme).toBe('dark')
   })
 
+  describe('copying <style> elements into PiP', () => {
+    let source: HTMLStyleElement
+
+    beforeEach(() => {
+      // Stylesheets are only parsed in a document that has a window.
+      const frame = document.body.appendChild(document.createElement('iframe'))
+      Object.assign(popup, { document: frame.contentDocument })
+      source = document.createElement('style')
+      document.head.appendChild(source)
+    })
+
+    afterEach(() => source.remove())
+
+    const detachedStyles = () => {
+      mountWorkbench([plugin('one')])
+      click('Detach TanStack Devtools')
+      return [...popup.document.querySelectorAll('style')].map(
+        (style) => style.textContent,
+      )
+    }
+
+    it('keeps a shorthand with var() that a longhand partly overrides', () => {
+      const css = '.plugin-a { padding: var(--size); padding-left: 6px; }'
+      source.textContent = css
+      // The reason to copy the text: the serialized rule has lost the variable.
+      expect(source.sheet!.cssRules[0]!.cssText).not.toContain('var(--size)')
+
+      expect(detachedStyles()).toContain(css)
+    })
+
+    it('keeps rules added with insertRule()', () => {
+      source.textContent = '.plugin-a { color: red; }'
+      source.sheet!.insertRule('.plugin-b { color: blue; }', 1)
+
+      const css = detachedStyles().join('\n')
+      expect(css).toContain('.plugin-a {')
+      expect(css).toContain('.plugin-b {')
+    })
+
+    it('leaves out rules removed with deleteRule()', () => {
+      source.textContent =
+        '.plugin-a { color: red; } .plugin-b { color: blue; }'
+      source.sheet!.deleteRule(0)
+
+      const css = detachedStyles().join('\n')
+      expect(css).not.toContain('.plugin-a {')
+      expect(css).toContain('.plugin-b {')
+    })
+  })
+
+  it('copies adopted stylesheets into PiP with their order, media and disabled state', () => {
+    // jsdom has no constructed stylesheets, so stand in for the two windows'.
+    class PopupStyleSheet {
+      cssText = ''
+      constructor(readonly options: CSSStyleSheetInit) {}
+      replaceSync(cssText: string) {
+        this.cssText = cssText
+      }
+    }
+    const adopted = (
+      rules: Array<string>,
+      { mediaText = '', disabled = false } = {},
+    ) => ({
+      cssRules: rules.map((cssText) => ({ cssText })),
+      media: { mediaText },
+      disabled,
+    })
+    Object.assign(popup, { CSSStyleSheet: PopupStyleSheet })
+    Object.defineProperty(document, 'adoptedStyleSheets', {
+      configurable: true,
+      value: [
+        adopted(['.a { color: red; }', '.b { color: blue; }']),
+        adopted(['.a { color: green; }'], {
+          mediaText: 'print',
+          disabled: true,
+        }),
+      ],
+    })
+
+    try {
+      mountWorkbench([plugin('one')])
+      click('Detach TanStack Devtools')
+
+      const copies = popup.document.adoptedStyleSheets
+      expect(copies).toStrictEqual([
+        expect.any(PopupStyleSheet),
+        expect.any(PopupStyleSheet),
+      ])
+      expect(copies).toMatchObject([
+        {
+          cssText: '.a { color: red; }\n.b { color: blue; }',
+          options: { media: '', disabled: false },
+        },
+        {
+          cssText: '.a { color: green; }',
+          options: { media: 'print', disabled: true },
+        },
+      ])
+    } finally {
+      delete (document as Partial<Document>).adoptedStyleSheets
+    }
+  })
+
   it('keeps the active theme when another Devtools instance unmounts', () => {
     document.documentElement.dataset.tanstackDevtoolsTheme = 'host'
     mountWorkbench([plugin('one')], { theme: 'light' })
