@@ -281,17 +281,21 @@ export const PiPProvider = (props: PiPProviderProps) => {
     // Setup mutation observer for goober styles with id `_goober
     const gooberStyles = document.querySelector('#_goober')
     if (gooberStyles && w) {
-      const observer = new MutationObserver(() => {
+      const syncGooberStyles = () => {
         const pip_style = w.document.querySelector('#_goober')
         if (pip_style) {
           pip_style.textContent = gooberStyles.textContent
         }
-      })
+      }
+      const observer = new MutationObserver(syncGooberStyles)
       observer.observe(gooberStyles, {
         childList: true, // observe direct children
         subtree: true, // and lower descendants too
         characterDataOldValue: true, // pass old data to callback
       })
+      // Setting `pipWindow` renders the detached panel, which adds styles after the copy was made and
+      // before this observer exists.
+      syncGooberStyles()
       return () => observer.disconnect()
     }
     return undefined
