@@ -1,4 +1,4 @@
-import { flushSync, mount as mountComponent, unmount } from 'svelte'
+import { flushSync, hydrate, mount as mountComponent, unmount } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSveltePanel } from '../../src/svelte/panel'
 import PanelHost from './PanelHost.svelte'
@@ -111,6 +111,45 @@ describe('createSveltePanel', () => {
 
       expect(coreUnmount).toHaveBeenCalledTimes(1)
       expect(coreUpdate).toHaveBeenCalledTimes(1)
+    })
+
+    it('should mount the core once into the server-rendered element and update it in place', () => {
+      const { Core, construct, coreMount, coreUnmount, coreUpdate } =
+        makeUpdatableCoreClass()
+      const [Panel] = createSveltePanel(Core as any)
+      // The output that 'server.test.ts' expects
+      document.body.innerHTML =
+        '<!--[--><!--[--><div style="height: 100%"></div><!--]--><!--]-->'
+      const hostEl = document.body.querySelector('div')
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+      const host = hydrate(PanelHost, {
+        target: document.body,
+        props: {
+          component: Panel,
+          componentProps: { theme: 'dark', devtoolsOpen: true },
+        },
+      })
+      flushSync()
+
+      expect(warn).not.toHaveBeenCalled()
+      expect(document.body.querySelectorAll('div')).toHaveLength(1)
+      expect(construct).toHaveBeenCalledTimes(1)
+      expect(coreMount).toHaveBeenCalledTimes(1)
+      expect(coreMount.mock.calls[0]![0]).toBe(hostEl)
+
+      flushSync(() => host.update({ theme: 'light', devtoolsOpen: true }))
+
+      expect(coreUpdate).toHaveBeenCalledTimes(1)
+      expect(coreUpdate).toHaveBeenCalledWith({
+        theme: 'light',
+        devtoolsOpen: true,
+      })
+      expect(construct).toHaveBeenCalledTimes(1)
+      expect(coreUnmount).not.toHaveBeenCalled()
+
+      warn.mockRestore()
+      unmount(host)
     })
 
     it('should not update the core when the props change identity but not value', () => {

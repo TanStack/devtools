@@ -24,8 +24,10 @@ describe('createSveltePanel', () => {
       CoreClass,
     )
 
-    expectTypeOf(Panel).toEqualTypeOf<Component<CustomProps>>()
-    expectTypeOf(NoOpPanel).toEqualTypeOf<Component<CustomProps>>()
+    expectTypeOf(Panel).toEqualTypeOf<Component<CustomProps, {}, ''>>()
+    expectTypeOf(NoOpPanel).toEqualTypeOf<Component<CustomProps, {}, ''>>()
+    expectTypeOf(Panel).toExtend<Component<CustomProps>>()
+    expectTypeOf(NoOpPanel).toExtend<Component<CustomProps>>()
   })
 
   it('should accept a core class with an update method or without one', () => {
@@ -65,7 +67,10 @@ describe('createSveltePlugin', () => {
     expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginCustomProps>()
     expectTypeOf(Plugin({ extra: 'value' }))
       .toHaveProperty('component')
-      .toEqualTypeOf<Component<CustomProps>>()
+      .toEqualTypeOf<Component<CustomProps, {}, ''>>()
+    expectTypeOf(Plugin({ extra: 'value' }).component).toExtend<
+      Component<CustomProps>
+    >()
   })
 
   it('should type the no-op plugin the same as the plugin', () => {

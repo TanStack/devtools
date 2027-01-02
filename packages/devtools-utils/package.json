@@ -70,7 +70,9 @@
     "./svelte": {
       "import": {
         "types": "./dist/svelte/esm/index.d.ts",
-        "default": "./dist/svelte/esm/index.js"
+        "worker": "./dist/svelte-server/esm/index.js",
+        "browser": "./dist/svelte/esm/index.js",
+        "default": "./dist/svelte-server/esm/index.js"
       }
     },
     "./angular": {
@@ -154,6 +156,6 @@
     "test:lib:dev": "pnpm test:lib --watch",
     "test:types": "tsc",
     "test:build": "publint --strict",
-    "build": "vite build && vite build --config vite.config.preact.ts && vite build --config vite.config.vue.ts && vite build --config vite.config.solid-class.ts && vite build --config vite.config.angular.ts && vite build --config vite.config.svelte.ts && tsup"
+    "build": "vite build && vite build --config vite.config.preact.ts && vite build --config vite.config.vue.ts && vite build --config vite.config.solid-class.ts && vite build --config vite.config.angular.ts && vite build --config vite.config.svelte.ts && vite build --config vite.config.svelte-server.ts && tsup"
   }
 }

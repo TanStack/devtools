@@ -37,8 +37,8 @@ export function createSveltePanel<
   TCoreDevtoolsClass extends CorePanel<TComponentProps>,
 >(
   CoreClass: new () => TCoreDevtoolsClass,
-): [Component<TComponentProps>, Component<TComponentProps>] {
-  const Panel: Component<TComponentProps> = (internals, props) =>
+): [Component<TComponentProps, {}, ''>, Component<TComponentProps, {}, ''>] {
+  const Panel: Component<TComponentProps, {}, ''> = (internals, props) =>
     DevtoolsPanel(internals, {
       CoreClass,
       pluginProps: props,
