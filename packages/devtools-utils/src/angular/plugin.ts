@@ -70,14 +70,147 @@ export type TanStackDevtoolsAngularPluginRender<
       | TanStackDevtoolsAngularPluginRenderFn<T>
       | Promise<LoadedRenderFn<T>>)
 
-type AngularPlugin<T extends DevtoolsPluginProps> = (
-  inputs?: T | (() => T),
+type Simplify<T> = { [TKey in keyof T]: T[TKey] }
+
+/**
+ * `TKey` if it is a plugin prop that the devtools pass with a value `T` accepts.
+ */
+type AcceptedPluginProp<
+  T,
+  TKey extends keyof T,
+> = TKey extends keyof TanStackDevtoolsPluginProps
+  ? TanStackDevtoolsPluginProps[TKey] extends T[TKey]
+    ? TKey
+    : never
+  : never
+
+/**
+ * The plugin props in `T` that do not accept the value the devtools pass. They are collected as keys
+ * first, since `-?` on the props would also remove `undefined` from their values.
+ */
+type RejectedPluginProp<T> = Extract<
+  keyof {
+    [
+      TKey in keyof T as Exclude<
+        Extract<TKey, keyof TanStackDevtoolsPluginProps>,
+        AcceptedPluginProp<T, TKey>
+      >
+    ]: TKey
+  },
+  keyof T
+>
+
+/**
+ * The inputs passed to a plugin: the ones declared in `T`, with the plugin props optional since the
+ * devtools already pass them. A plugin prop that `T` does not accept as the devtools pass it, such
+ * as `theme: 'dark'`, is required, since it must be overridden. The keys are remapped instead of
+ * using `Omit`, which would drop the known keys of `T` because of its index signature.
+ */
+type CustomInputs<T extends DevtoolsPluginProps> = T extends unknown
+  ? Simplify<
+      {
+        [
+          TKey in keyof T as Exclude<TKey, keyof TanStackDevtoolsPluginProps>
+        ]: T[TKey]
+      } & {
+        [TKey in keyof T as AcceptedPluginProp<T, TKey>]?: T[TKey]
+      } & {
+        [TKey in RejectedPluginProp<T>]: T[TKey]
+      }
+    >
+  : never
+
+type PluginInputs<T extends DevtoolsPluginProps> =
+  | CustomInputs<T>
+  | (() => CustomInputs<T>)
+
+/**
+ * The plugin props that `T` does not accept as `undefined`.
+ */
+type DefinedPluginProp<T> = {
+  [TKey in keyof TanStackDevtoolsPluginProps]-?: TKey extends keyof T
+    ? undefined extends T[TKey]
+      ? never
+      : TKey
+    : never
+}[keyof TanStackDevtoolsPluginProps] &
+  keyof T
+
+/**
+ * The plugin props that `TPassed` can set to `undefined` although `T` does not accept it. Only the
+ * members of `TPassed` that are meant for `T` are checked. A prop that is optional and never has a
+ * value is ignored, since TypeScript adds such props when it unites object literals, as in
+ * `condition ? { theme: 'dark' } : {}`. So is a prop of type `any`, such as the ones of a
+ * `Record<string, any>`.
+ */
+type UndefinedPluginProp<T extends DevtoolsPluginProps, TPassed> =
+  TPassed extends CustomInputs<T>
+    ? {
+        [
+          TKey in keyof TPassed & DefinedPluginProp<T>
+        ]-?: unknown extends TPassed[TKey]
+          ? never
+          : undefined extends TPassed[TKey]
+            ? Pick<TPassed, TKey> extends { [TPassedKey in TKey]?: undefined }
+              ? {} extends Pick<TPassed, TKey>
+                ? never
+                : TKey
+              : TKey
+            : never
+      }[keyof TPassed & DefinedPluginProp<T>]
+    : never
+
+/**
+ * `CustomInputs`, without an `undefined` plugin prop in the inputs passed to a plugin, `TPassed`,
+ * unless `T` accepts it. An optional prop also accepts an explicit `undefined`, which would override
+ * the value the devtools pass. Each member of a union is checked on its own.
+ */
+type CheckedInputs<T extends DevtoolsPluginProps, TPassed> = T extends unknown
+  ? CustomInputs<T> & {
+      [TKey in UndefinedPluginProp<T, TPassed>]: T[TKey]
+    }
+  : never
+
+type InputsFn = (...args: any) => unknown
+
+/**
+ * `PluginInputs` with `CheckedInputs`, for the argument passed to a plugin, `TPassed`. A function is
+ * only compared with a function, since the index signature of `T` would accept it as an object and
+ * leave what it returns unchecked. The first condition lets TypeScript infer `TPassed` from the
+ * whole argument, and is only true when there is no argument to infer it from.
+ */
+type PassedInputs<
+  T extends DevtoolsPluginProps,
+  TPassed,
+> = unknown extends TPassed
+  ? PluginInputs<T> & TPassed
+  : | ([Exclude<TPassed, InputsFn>] extends [never]
+        ? never
+        : CheckedInputs<T, Exclude<TPassed, InputsFn>>)
+    | ([Extract<TPassed, InputsFn>] extends [never]
+        ? never
+        : () => CheckedInputs<T, ReturnType<Extract<TPassed, InputsFn>>>)
+
+/**
+ * The arguments of a plugin: `inputs` can only be left out when none of them is required.
+ */
+type PluginArgs<T extends DevtoolsPluginProps, TPassed> =
+  {} extends CustomInputs<T>
+    ? [inputs?: PassedInputs<T, TPassed>]
+    : [inputs: PassedInputs<T, TPassed>]
+
+/**
+ * The type of `Plugin` and `NoOpPlugin`. The `render` of the plugin they return takes any inputs, as
+ * the devtools accept it: the ones declared in `T` are already checked when `inputs` is passed.
+ */
+type AngularPlugin<T extends DevtoolsPluginProps> = <TPassed>(
+  ...args: PluginArgs<T, TPassed>
 ) => {
   name: string
   id?: string
   defaultOpen?: boolean
-  render: TanStackDevtoolsAngularPluginRender<T>
-  inputs?: T | (() => T)
+  render: TanStackDevtoolsAngularPluginRender<DevtoolsPluginProps>
+  inputs?: PluginInputs<T>
 }
 
 /**
@@ -127,10 +260,11 @@ export function createAngularPlugin<T extends DevtoolsPluginProps>({
    * override the plugin props of the same name.
    * @returns The plugin, which renders `render`.
    */
-  function Plugin(inputs?: T | (() => T)) {
+  function Plugin(inputs?: PluginInputs<T>) {
     return {
       ...config,
-      render,
+      render:
+        render as TanStackDevtoolsAngularPluginRender<DevtoolsPluginProps>,
       inputs,
     }
   }
@@ -140,7 +274,7 @@ export function createAngularPlugin<T extends DevtoolsPluginProps>({
    * @param _inputs - Unused.
    * @returns The plugin with the same details, which renders nothing.
    */
-  function NoOpPlugin(_inputs?: T | (() => T)) {
+  function NoOpPlugin(_inputs?: PluginInputs<T>) {
     return {
       ...config,
       render: null,
