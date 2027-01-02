@@ -165,15 +165,16 @@ MyPlugin({ storeName: 'cart' })
 ### Vue -- Positional Arguments, NOT Options Object
 
 ```ts
-declare function createVuePlugin(
+declare function createVuePlugin<TComponent extends Component>(
   name: string,
-  component: DefineComponent,
+  component: TComponent,
 ): readonly [Plugin, NoOpPlugin]
 ```
 
 - Takes `(name, component)` as separate arguments, NOT an options object.
-- `Plugin(props)` returns `{ name, component, props }` -- it passes props through.
-- `NoOpPlugin(props)` returns `{ name, component: Fragment, props }`.
+- `Plugin(props)` returns `{ name, component, props }`. `@tanstack/vue-devtools` renders `component` with the plugin props (`theme`, `devtoolsOpen`, `visible`), merged with `props`.
+- `NoOpPlugin(props)` returns the same shape with a `component` that renders nothing.
+- The type of `props` is inferred from `component`. Its custom props keep their types, and `Plugin()` without arguments is an error when one of them is required. The plugin props that the component declares are optional and override the values from the devtools, but one that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
 - Vue's `DevtoolsPanelProps.theme` also accepts `'system'`.
 
 ### Solid -- Same API as React, Different Internals
@@ -213,16 +214,19 @@ const [MyPlugin, NoOpPlugin] = createVuePlugin({
 const [MyPlugin, NoOpPlugin] = createVuePlugin('My Plugin', MyPanel)
 ```
 
-Vue plugins also work differently at call time -- you pass props:
+At call time, pass the custom props of the component, or nothing when no prop is required. Do not pass `theme` just to provide it. The devtools already do, and a passed value overrides theirs:
 
 ```ts
-// WRONG -- calling Plugin() with no args (React pattern)
-const plugin = MyPlugin()
+// WRONG -- the panel stays dark when the devtools theme changes, unless that is what you want
+MyPlugin({ theme: 'dark' })
 ```
 
 ```ts
-// CORRECT -- Vue Plugin takes props
-const plugin = MyPlugin({ theme: 'dark' })
+// CORRECT -- no prop is required
+MyPlugin()
+
+// CORRECT -- the component requires `storeName`
+MyPlugin({ storeName: 'cart' })
 ```
 
 ### CRITICAL: Solid Render Prop Not Wrapped in Function
