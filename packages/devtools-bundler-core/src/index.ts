@@ -1,3 +1,4 @@
+export { getNamedOrigins, mergeAllowedHosts } from './allowed-hosts'
 export { normalizePath } from './normalize-path'
 export type { ConsoleLevel, TanStackDevtoolsConfig } from './types'
 export { forEachChild, walk } from './ast-utils'
@@ -8,6 +9,8 @@ export {
   getDevtoolsFileId,
   setDevServerOrigin,
   getDevServerOrigin,
+  setConsolePipeUrl,
+  getConsolePipeUrl,
 } from './connection'
 export type { DevtoolsConnection, DevServerOrigin } from './connection'
 export {
@@ -32,12 +35,15 @@ export {
   installPackage,
   emitOutdatedDeps,
 } from './package-manager'
+export { prependImport } from './prepend-import'
 export { removeDevtools } from './remove-devtools'
 export {
   generateRuntimeBridgeCode,
   injectRuntimeBridge,
   wireRuntimeBridgeChannels,
 } from './runtime-bridge'
+export { connectConsolePipeServer } from './console-pipe-server'
+export type { ConsolePipeConnection } from './console-pipe-server'
 export { generateConsolePipeCode } from './virtual-console'
 export {
   handleDevToolsRequest,

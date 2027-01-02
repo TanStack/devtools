@@ -257,11 +257,15 @@ export const transformAndInject = (
 
     // Add import at the top of the file if transform happened
     if (s.hasChanged()) {
+      const subpath = injection.pluginImport?.subpath
+      const importSource = subpath
+        ? `${injection.packageName}/${subpath}`
+        : injection.packageName
       const state = { lastImportEnd: 0, alreadyImported: false }
       walk(result.program, (n) => {
         if (n.type !== 'ImportDeclaration') return
         if (n.end > state.lastImportEnd) state.lastImportEnd = n.end
-        if (n.source.value !== injection.packageName) return
+        if (n.source.value !== importSource) return
         for (const spec of n.specifiers) {
           if (
             spec.type === 'ImportSpecifier' &&
@@ -273,7 +277,7 @@ export const transformAndInject = (
         }
       })
       if (!state.alreadyImported) {
-        const importStr = `\nimport { ${importName} } from ${JSON.stringify(injection.packageName)};`
+        const importStr = `\nimport { ${importName} } from ${JSON.stringify(importSource)};`
         s.appendRight(state.lastImportEnd, importStr)
       }
     }
@@ -305,6 +309,13 @@ export function injectPluginIntoFile(
   filePath: string,
   injection: PluginInjection,
 ): { success: boolean; error?: string } {
+  if (!injection.pluginImport) {
+    return {
+      success: false,
+      error: 'It has to be added to the devtools manually',
+    }
+  }
+
   try {
     const code = readFileSync(filePath, 'utf-8')
 

@@ -10,7 +10,7 @@
   "workspaces": {
     ".": {
       "ignore": [".source/workflows/*.ts"],
-      "ignoreDependencies": ["@tanstack/intent"],
+      "ignoreDependencies": ["@solidjs/web", "@tanstack/intent", "preact"],
       "entry": ["scripts/generate-docs.ts", "scripts/verify-links.ts"]
     },
     "packages/devtools-a11y": {

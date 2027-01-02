@@ -11,7 +11,10 @@ import { ServerEventBus } from '@tanstack/devtools-event-bus/server'
 // Start the server event bus
 const devtoolsServer = new ServerEventBus()
 
-devtoolsServer.start()
+// `start` rejects if the server cannot listen, for example on an unknown host
+devtoolsServer.start().catch((error) => {
+  console.error('The event bus failed to start:', error)
+})
 
 export { devtoolsServer }
 ```

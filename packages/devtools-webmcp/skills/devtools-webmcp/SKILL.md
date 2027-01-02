@@ -1,12 +1,13 @@
 ---
 name: devtools-webmcp
 description: 'Register WebMCP tools with registerDevtoolsTools from @tanstack/devtools-webmcp. Name rules, cleanup, replace behavior, root import, and the /production import.'
-type: core
-library: '@tanstack/devtools-webmcp'
-library_version: '0.0.1'
 sources:
   - docs/webmcp-tools.md
   - docs/production.md
+metadata:
+  type: core
+  library: '@tanstack/devtools-webmcp'
+  library_version: '0.0.1'
 ---
 
 # devtools-webmcp

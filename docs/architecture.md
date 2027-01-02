@@ -82,6 +82,7 @@ Runs inside the Vite dev server process (Node.js). It creates an HTTP server (or
 Key details:
 - Default port is `4206`, auto-increments if the port is in use.
 - Handles `/__devtools/ws` for WebSocket upgrades, `/__devtools/sse` for SSE streams, and `/__devtools/send` for SSE POST fallback.
+- Refuses requests from other websites on all three endpoints, based on the `Host` and `Origin` headers. See [`eventBusConfig`](./vite-plugin.md#eventbusconfig) for what is allowed.
 - Sets `globalThis.__TANSTACK_EVENT_TARGET__` so that `EventClient` instances running on the server can dispatch events onto the same target.
 
 ### ClientEventBus (`@tanstack/devtools-event-bus/client`)
@@ -229,13 +230,13 @@ Adapters do not re-implement the devtools UI, manage settings, handle events, or
 Parses JSX/TSX files with oxc-parser and injects `data-tsd-source` attributes on every JSX element via MagicString. These attributes encode the file path, line number, and column number of each element in source code, which the source inspector feature uses to implement click-to-open-in-editor.
 
 ### Server event bus (`@tanstack/devtools:custom-server`)
-Starts a `ServerEventBus` on the Vite dev server. Also sets up middleware for the go-to-source editor integration and bidirectional console piping (client logs appear in the terminal, server logs appear in the browser).
+Starts a `ServerEventBus` on the Vite dev server. Also sets up middleware for the go-to-source editor integration and bidirectional console piping (client logs appear in the terminal, server logs appear in the browser). These endpoints refuse requests from other websites, with the same rules as the event bus.
 
 ### Production stripping (`@tanstack/devtools:remove-devtools-on-build`)
 On production builds, transforms any file that imports from `@tanstack/*-devtools` to remove the devtools imports and JSX usage entirely. This means devtools add zero bytes to your production bundle.
 
 ### Console piping (`@tanstack/devtools:console-pipe-transform`)
-Injects a small runtime into your application's entry file that intercepts `console.log/warn/error/info/debug` calls and forwards them to the Vite dev server via HTTP POST. The server then broadcasts them to connected SSE clients, enabling server-to-browser log forwarding.
+Imports a small runtime in your application's entries, the modules that no other file of the app imports, so it works with every framework. The runtime intercepts `console.log/warn/error/info/debug` calls and forwards them to the Vite dev server via HTTP POST. The server then broadcasts them to connected SSE clients, enabling server-to-browser log forwarding. With `server.https`, server logs go to a separate HTTP server that only listens on `127.0.0.1`, because the server runtime may not trust the certificate of the dev server.
 
 ### Enhanced logging (`@tanstack/devtools:better-console-logs`)
 Transforms `console.*` calls to prepend source location information (file, line, column), making it possible to click a console log and jump directly to the source.
@@ -244,7 +245,7 @@ Transforms `console.*` calls to prepend source location information (file, line,
 Listens for `install-devtools` events from the devtools UI, runs the package manager to install the requested package, and then uses AST manipulation to inject the plugin import and configuration into the user's source code.
 
 ### Connection injection (`@tanstack/devtools:connection-injection`)
-Replaces compile-time placeholders (`__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__`, `__TANSTACK_DEVTOOLS_PROTOCOL__`) in the event bus client code with the actual values from the running dev server, so the client automatically connects to the correct server.
+Defines the placeholders `__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__` and `__TANSTACK_DEVTOOLS_PROTOCOL__` in the event bus client code by importing them from a virtual module that exports the actual values from the running dev server, so the client automatically connects to the correct server. Browsers cache pre-bundled dependencies across dev server restarts but not the virtual module, so a changed port is picked up on the next page load.
 
 ## WebMCP Tools
 

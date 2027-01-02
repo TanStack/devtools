@@ -17,7 +17,7 @@ All factories return `[Plugin, NoOpPlugin]` tuples for production tree-shaking.
 ### createReactPlugin / createSolidPlugin / createPreactPlugin
 
 ```ts
-function createReactPlugin(config: {
+declare function createReactPlugin(config: {
   name: string
   id?: string
   defaultOpen?: boolean
@@ -28,7 +28,7 @@ function createReactPlugin(config: {
 ### createVuePlugin
 
 ```ts
-function createVuePlugin<TComponentProps extends Record<string, any>>(
+declare function createVuePlugin<TComponentProps extends Record<string, any>>(
   name: string,
   component: DefineComponent<TComponentProps, {}, unknown>,
 ): readonly [
@@ -75,7 +75,7 @@ All components are Solid.js. Use in Path 1 (Solid core) panels only.
 ### JsonTree Props
 
 ```ts
-function JsonTree<TData>(props: {
+declare function JsonTree<TData>(props: {
   value: TData
   copyable?: boolean
   defaultExpansionDepth?: number // default: 1
@@ -89,7 +89,7 @@ function JsonTree<TData>(props: {
 ## EventClient API (Quick Reference)
 
 ```ts
-class EventClient<TEventMap extends Record<string, any>> {
+declare class EventClient<TEventMap extends Record<string, any>> {
   constructor(config: {
     pluginId: string
     debug?: boolean // default: false

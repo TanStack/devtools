@@ -18,7 +18,7 @@ export default mergeConfig(
   config,
   tanstackViteConfig({
     cjs: false,
-    entry: ['./src/index.ts', './src/loader.ts'],
+    entry: ['./src/index.ts', './src/loader.ts', './src/console-pipe-entry.ts'],
     srcDir: './src',
   }),
 )

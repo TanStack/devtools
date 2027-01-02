@@ -86,3 +86,18 @@ export const setDevServerOrigin = (o: DevServerOrigin) => {
  * @returns The last origin set, or `null` if none was.
  */
 export const getDevServerOrigin = (): DevServerOrigin | null => devServerOrigin
+
+let consolePipeUrl: string | null = null
+/**
+ * Stores the origin that receives the logs of the app's server runtime, for the whole process. The
+ * Rspack plugin sets it when the dev server uses HTTPS.
+ * @param url - The origin that replaces the current one, or `null` to use the dev server.
+ */
+export const setConsolePipeUrl = (url: string | null) => {
+  consolePipeUrl = url
+}
+/**
+ * Returns the origin that receives the logs of the app's server runtime.
+ * @returns The last origin set, or `null` if the dev server receives them.
+ */
+export const getConsolePipeUrl = (): string | null => consolePipeUrl

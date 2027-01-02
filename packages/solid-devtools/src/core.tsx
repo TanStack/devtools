@@ -19,8 +19,10 @@ const {
   onCleanup,
   runWithOwner,
 } = Solid
-// Only Solid 1 has `catchError`. These types are Solid 2's.
-const { catchError } = Solid as typeof Solid & {
+// Only Solid 1 has `catchError`, and only Solid 2 has `Errored`. These types are
+// Solid 2's. Destructure them: Rspack fails the build on `Solid.Errored` if
+// `solid-js` has no such export.
+const { catchError, Errored } = Solid as typeof Solid & {
   catchError?: <T>(fn: () => T, handler: (error: unknown) => void) => T
 }
 
@@ -247,7 +249,7 @@ export default function SolidDevtoolsCore(props: TanStackDevtoolsInit) {
         const mount = () => {
           const guarded = isSolid2
             ? () =>
-                Solid.createComponent(Solid.Errored, {
+                Solid.createComponent(Errored, {
                   // Keep the last nodes, as Solid 1 does when an update fails.
                   fallback: (error) => {
                     fail(error())

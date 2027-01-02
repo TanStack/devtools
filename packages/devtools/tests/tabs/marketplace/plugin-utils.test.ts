@@ -436,15 +436,31 @@ describe('buildPluginCards', () => {
   })
 
   it('should detect add-to-devtools action when installed but not registered', () => {
+    const cards = buildPluginCards(
+      { devDependencies: { '@tanstack/devtools-a11y': '^0.4.0' } },
+      'react',
+      new Set(),
+      [],
+    )
+
+    const a11yPlugin = cards.find(
+      (c) => c.devtoolsPackage === '@tanstack/devtools-a11y',
+    )
+
+    expect(a11yPlugin?.hasDevtools).toBe(true)
+    expect(a11yPlugin?.isRegistered).toBe(false)
+    expect(a11yPlugin?.actionType).toBe('add-to-devtools')
+  })
+
+  it('should not offer to add an installed plugin without pluginImport', () => {
     const cards = buildPluginCards(mockPackageJson, 'react', new Set(), [])
 
     const queryPlugin = cards.find(
       (c) => c.devtoolsPackage === '@tanstack/react-query-devtools',
     )
 
-    expect(queryPlugin?.hasDevtools).toBe(true)
-    expect(queryPlugin?.isRegistered).toBe(false)
-    expect(queryPlugin?.actionType).toBe('add-to-devtools')
+    expect(queryPlugin?.metadata?.pluginImport).toBeUndefined()
+    expect(queryPlugin?.actionType).toBe('add-manually')
   })
 
   it('should detect requires-package action', () => {

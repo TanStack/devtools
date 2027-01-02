@@ -50,10 +50,15 @@ export interface PluginMetadata {
    */
   pluginImport?: {
     /**
-     * The exact name to import from the package (e.g., 'FormDevtoolsPlugin' or
-     * 'ReactQueryDevtoolsPanel').
+     * The exact name to import from the package (e.g., 'formDevtoolsPlugin' or
+     * 'ReactQueryDevtoolsPanel'). It must be a named export.
      */
     importName: string
+    /**
+     * The subpath of the package to import from, without a leading "./" (e.g., 'react' for
+     * '@tanstack/devtools-a11y/react'). The package itself is used without it.
+     */
+    subpath?: string
     /** Whether the import is a JSX component to render or a function that returns a plugin. */
     type: 'jsx' | 'function'
   }
@@ -175,7 +180,7 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
       minVersion: '1.23.0',
     },
     pluginImport: {
-      importName: 'FormDevtoolsPlugin',
+      importName: 'formDevtoolsPlugin',
       type: 'function',
     },
     pluginId: 'tanstack-form',
@@ -194,7 +199,7 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
       minVersion: '1.23.0',
     },
     pluginImport: {
-      importName: 'FormDevtoolsPlugin',
+      importName: 'formDevtoolsPlugin',
       type: 'function',
     },
     pluginId: 'tanstack-form',
@@ -240,10 +245,11 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
     description:
       'Audit accessibility issues in real-time with axe-core. Supports WCAG 2.1/2.2, live monitoring, and visual overlays.',
     pluginImport: {
-      importName: 'createA11yPlugin',
+      importName: 'a11yDevtoolsPlugin',
+      subpath: 'react',
       type: 'function',
     },
-    pluginId: 'devtools-a11y',
+    pluginId: 'tanstack-a11y',
     docsUrl: 'https://tanstack.com/devtools/latest/docs/plugins/a11y',
     author: 'TanStack',
     framework: 'react',
@@ -289,11 +295,7 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
       packageName: '@tanstack/react-router',
       minVersion: '1.0.0',
     },
-    // default export registers the plugin
-    pluginImport: {
-      importName: 'registerPrefetchHeatmapPlugin',
-      type: 'function',
-    },
+    // No `pluginImport`: the default export needs a host object, so it cannot be called in `plugins`
     // helps the host match your plugin deterministically
     pluginId: 'prefetch-heatmap',
     // show a nice card in the marketplace
@@ -314,10 +316,10 @@ const PLUGIN_REGISTRY: Record<string, PluginMetadata> = {
     title: 'Inertia 3 Devtools',
     description: 'Inertia 3 devtools built on top of TanStack DevTools',
     pluginImport: {
-      importName: 'inertiaDevtoolsPlugin',
+      importName: 'inertia3DevtoolsPlugin',
       type: 'function',
     },
-    pluginId: 'inertia-devtools',
+    pluginId: 'inertia',
     logoUrl:
       'https://raw.githubusercontent.com/santosvilanculos/bevor/main/logo.png',
     docsUrl:

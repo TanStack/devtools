@@ -18,6 +18,8 @@ export const getButtonText = (card: PluginCard): string => {
       return 'Install Devtools'
     case 'add-to-devtools':
       return 'Add to Devtools'
+    case 'add-manually':
+      return 'Add Manually'
     case 'requires-package':
       return `Requires ${card.requiredPackageName}`
     case 'wrong-framework':
@@ -37,7 +39,7 @@ export const getButtonText = (card: PluginCard): string => {
  * Returns the button style that fits the action of a card.
  * @param card - The card the button belongs to.
  * @returns `danger` if the plugin cannot be used, `warning` if a version bump is needed,
- * `secondary` if it is already active, or `primary` otherwise.
+ * `secondary` if it is already active or has to be added by hand, or `primary` otherwise.
  */
 export const getButtonVariant = (
   card: PluginCard,
@@ -49,7 +51,11 @@ export const getButtonVariant = (
   )
     return 'danger'
   if (card.actionType === 'bump-version') return 'warning'
-  if (card.actionType === 'already-installed') return 'secondary'
+  if (
+    card.actionType === 'already-installed' ||
+    card.actionType === 'add-manually'
+  )
+    return 'secondary'
   return 'primary'
 }
 
@@ -67,6 +73,7 @@ export const getBadgeClass = (card: PluginCard, styles: any): string => {
     case 'install-devtools':
       return `${base} ${s.pluginMarketplaceCardBadgeInstall}`
     case 'add-to-devtools':
+    case 'add-manually':
       return `${base} ${s.pluginMarketplaceCardBadgeAdd}`
     // Active matches the green rule down the card's leading edge, so the two
     // signals for "this one is running" agree instead of using two colors.
@@ -94,6 +101,7 @@ export const getBadgeText = (card: PluginCard): string => {
     case 'install-devtools':
       return 'Available'
     case 'add-to-devtools':
+    case 'add-manually':
       return 'Installed'
     case 'already-installed':
       return 'Active'

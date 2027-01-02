@@ -56,6 +56,11 @@ describe('getButtonText', () => {
     expect(getButtonText(card)).toBe('Add to Devtools')
   })
 
+  it('should return Add Manually for add-manually action', () => {
+    const card = createMockCard({ actionType: 'add-manually' })
+    expect(getButtonText(card)).toBe('Add Manually')
+  })
+
   it('should return package name for requires-package action', () => {
     const card = createMockCard({
       actionType: 'requires-package',
@@ -189,6 +194,11 @@ describe('getBadgeText', () => {
 
   it('should return Installed for add-to-devtools', () => {
     const card = createMockCard({ actionType: 'add-to-devtools' })
+    expect(getBadgeText(card)).toBe('Installed')
+  })
+
+  it('should return Installed for add-manually', () => {
+    const card = createMockCard({ actionType: 'add-manually' })
     expect(getBadgeText(card)).toBe('Installed')
   })
 

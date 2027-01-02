@@ -23,10 +23,16 @@ function escapeForStringLiteral(str: string): string {
  * @param id - The module ID. A query is ignored, and paths inside the working directory are
  * shortened.
  * @param port - The port of the dev server, used for the link. Its host is always `localhost`.
+ * @param protocol - The protocol of the dev server, used for the link.
  * @returns The new code and its source map, or `undefined` if there is nothing to change or the
  * code cannot be parsed.
  */
-export function enhanceConsoleLog(code: string, id: string, port: number) {
+export function enhanceConsoleLog(
+  code: string,
+  id: string,
+  port: number,
+  protocol: 'http' | 'https' = 'http',
+) {
   const filePath = id.split('?')[0]!
   // Normalize filePath before stripping cwd: under Rspack on Windows the module
   // id has backslashes, so comparing against the forward-slashed cwd would fail
@@ -64,7 +70,7 @@ export function enhanceConsoleLog(code: string, id: string, port: number) {
         const logMessage = `${chalk.magenta('LOG')} ${chalk.blueBright(`${finalPath}`)}\n → `
 
         const serverLogMessage = `["${escapeForStringLiteral(logMessage)}"]`
-        const browserLogMessage = `["%c${'LOG'}%c %c${`Go to Source: http://localhost:${port}/__tsd/open-source?source=${encodeURIComponent(finalPath)}`}%c \\n \\u2192 ","color:#A0A","color:#FFF","color:#55F","color:#FFF"]`
+        const browserLogMessage = `["%c${'LOG'}%c %c${`Go to Source: ${protocol}://localhost:${port}/__tsd/open-source?source=${encodeURIComponent(finalPath)}`}%c \\n \\u2192 ","color:#A0A","color:#FFF","color:#55F","color:#FFF"]`
 
         const spreadStr = `...(typeof window === "undefined" ? ${serverLogMessage} : ${browserLogMessage}), `
 

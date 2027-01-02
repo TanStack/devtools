@@ -90,7 +90,7 @@ Controls bidirectional console log piping between client (browser) and server (t
 **Runtime behavior:**
 
 - Client batches entries (max 50, flush after 100ms) and POSTs to `/__tsd/console-pipe`
-- Server batches entries (max 20, flush after 50ms) and POSTs to `<viteServerUrl>/__tsd/console-pipe/server`
+- Server batches entries (max 20, flush after 50ms) and POSTs to `<viteServerUrl>/__tsd/console-pipe/server`, or with `server.https` to a local HTTP server on `127.0.0.1`
 - Browser subscribes to server logs via `EventSource` at `/__tsd/console-pipe/sse`
 - Self-referential log messages (containing `[TSD Console Pipe]` or `[@tanstack/devtools`) are excluded to prevent recursion
 - Flushes remaining batch on `beforeunload` (client only)
@@ -137,6 +137,8 @@ Controls the AST transform that prepends source location information to `console
  -> <original args>
 ```
 
+The link uses `https` when the dev server does.
+
 **Server output format (chalk):**
 
 ```
@@ -172,7 +174,7 @@ Controls whether devtools code is stripped from production builds.
 - `@tanstack/vue-devtools`
 - `@tanstack/devtools`
 
-**Activation condition:** Active when `command !== 'serve'` OR `config.mode === 'production'`. This dual check supports hosting providers (Cloudflare, Netlify, Heroku) that may not use the `build` command but always set mode to `production`.
+**Activation condition:** Active when `command !== 'serve'` AND `NODE_ENV` is not `development`, OR `config.mode === 'production'`. The mode check supports hosting providers (Cloudflare, Netlify, Heroku) that may not use the `build` command but always set mode to `production`. The `NODE_ENV` check keeps the devtools in builds that the dev server starts, such as a service worker. `vite build --mode development` still removes them, because Vite sets `NODE_ENV` to `production` for it. `NODE_ENV` in an `.env` file has no effect, because Vite loads it later.
 
 **What gets removed:**
 
@@ -245,12 +247,16 @@ interface ServerEventBusConfig {
   host?: string | undefined
   debug?: boolean | undefined
   httpServer?: HttpServerLike | undefined
+  allowedHosts?: Array<string> | true | undefined
+  allowedOrigins?: Array<string | RegExp> | undefined
 }
 ```
 
+**Access policy:** The bus refuses requests from other websites with status 403. It allows localhost, IP addresses of this machine, `server.host`, the names in `server.allowedHosts`, the origins listed in `server.cors.origin`, and clients without an `Origin` header. Add other trusted pages to `allowedHosts` or `allowedOrigins`. `cors: true`, `'*'`, a `cors.origin` function and `allowedHosts: true` do not allow more origins.
+
 **HTTPS behavior:** When `server.https` is configured in Vite, the plugin passes `server.httpServer` as `httpServer` to the event bus. This causes the bus to piggyback on Vite's server rather than creating a standalone HTTP server, ensuring WebSocket and SSE connections use the same TLS certificate.
 
-**Port fallback:** The `ServerEventBus.start()` method tries the configured port first. On `EADDRINUSE`, it retries with port 0 (OS-assigned). The actual port is stored and injected into client code via `__TANSTACK_DEVTOOLS_PORT__` placeholder.
+**Port fallback:** The `ServerEventBus.start()` method tries the configured port first. On `EADDRINUSE`, it retries with port 0 (OS-assigned). On any other error, such as `EACCES` or an unknown host, it rejects; the plugin logs the error and Vite starts without the event bus. The actual port is stored and injected into client code via `__TANSTACK_DEVTOOLS_PORT__` placeholder.
 
 **Example:**
 
@@ -334,9 +340,9 @@ devtools({
 
 ## Connection Placeholders
 
-These are not user-facing config options but are relevant if you work on `@tanstack/devtools` internals. The `connection-injection` sub-plugin replaces these string literals in `@tanstack/devtools*` and `@tanstack/event-bus` source code during dev:
+These are not user-facing config options but are relevant if you work on `@tanstack/devtools` internals. The `connection-injection` sub-plugin imports these names from a virtual module, which the browser does not cache across dev server restarts, in `@tanstack/devtools*` and `@tanstack/event-bus` source code during dev:
 
-| Placeholder                      | Replaced with                       | Fallback      |
+| Placeholder                      | Value                               | Fallback      |
 | -------------------------------- | ----------------------------------- | ------------- |
 | `__TANSTACK_DEVTOOLS_PORT__`     | Actual event bus port (number)      | `4206`        |
 | `__TANSTACK_DEVTOOLS_HOST__`     | Event bus hostname (JSON string)    | `"localhost"` |

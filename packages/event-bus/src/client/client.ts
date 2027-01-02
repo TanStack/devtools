@@ -6,6 +6,11 @@ declare const __TANSTACK_DEVTOOLS_PORT__: number | undefined
 declare const __TANSTACK_DEVTOOLS_HOST__: string | undefined
 declare const __TANSTACK_DEVTOOLS_PROTOCOL__: 'http' | 'https' | undefined
 
+// With HTTPS the event bus shares the server of Vite with other tools that listen for upgrades. Some
+// send every WebSocket to the app, and close those the app does not accept, unless the subprotocol
+// starts with `vite`. Vite itself only takes `vite-hmr` and `vite-ping`.
+const WEBSOCKET_PROTOCOL = 'vite-tanstack-devtools'
+
 /**
  * Picks the port to use when none is passed to the {@link ClientEventBus}.
  * @param configPort - The port to fall back to.
@@ -197,7 +202,9 @@ export class ClientEventBus {
 
       fetch(`${this.#protocol}://${this.#host}:${this.#port}/__devtools/send`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // Browsers ask before they send JSON to another origin, and with HTTPS
+        // the CORS settings of Vite answer that instead of the event bus
+        headers: { 'Content-Type': 'text/plain' },
         body: json,
       }).catch(() => {})
     }
@@ -277,6 +284,7 @@ export class ClientEventBus {
     const wsProtocol = this.#protocol === 'https' ? 'wss' : 'ws'
     this.#socket = new WebSocket(
       `${wsProtocol}://${this.#host}:${this.#port}/__devtools/ws`,
+      WEBSOCKET_PROTOCOL,
     )
     this.#socket.onopen = () => {
       this.debugLog('WebSocket connection opened')

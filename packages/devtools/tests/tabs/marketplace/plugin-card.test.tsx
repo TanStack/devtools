@@ -127,6 +127,16 @@ describe('PluginCardComponent', () => {
     expect(getByText('Active in your devtools')).toBeInTheDocument()
   })
 
+  it('disables the button and explains why when actionType is add-manually', () => {
+    const { getByRole, getByText } = renderCard(
+      makeCard({ actionType: 'add-manually' }),
+    )
+    expect(getByRole('button', { name: 'Add Manually' })).toBeDisabled()
+    expect(
+      getByText('Installed. Add it to the plugins of your devtools yourself'),
+    ).toBeInTheDocument()
+  })
+
   it('renders "wrong-framework" description when actionType is wrong-framework', () => {
     const card = makeCard({ actionType: 'wrong-framework' })
     const { getByText } = renderCard(card)

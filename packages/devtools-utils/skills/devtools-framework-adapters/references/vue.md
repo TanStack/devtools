@@ -25,52 +25,66 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a Vue component.
 ### Signature
 
 ```ts
-function createVuePlugin<TComponentProps extends Record<string, any>>(
+declare function createVuePlugin<TComponent extends Component>(
   name: string,
-  component: DefineComponent<TComponentProps, {}, unknown>,
+  component: TComponent,
 ): readonly [Plugin, NoOpPlugin]
 ```
 
 ### Parameters
 
-| Parameter   | Type                               | Required | Description                            |
-| ----------- | ---------------------------------- | -------- | -------------------------------------- |
-| `name`      | `string`                           | Yes      | Display name shown in the devtools tab |
-| `component` | `DefineComponent<TComponentProps>` | Yes      | Vue component to render in the panel   |
+| Parameter   | Type                           | Required | Description                            |
+| ----------- | ------------------------------ | -------- | -------------------------------------- |
+| `name`      | `string`                       | Yes      | Display name shown in the devtools tab |
+| `component` | `TComponent extends Component` | Yes      | Vue component to render in the panel   |
 
 Note: There is **no** `id` or `defaultOpen` parameter. Vue plugins are simpler.
 
 ### Return Value
 
-A `readonly [Plugin, NoOpPlugin]` tuple. Both are **functions that accept props**:
+A `readonly [Plugin, NoOpPlugin]` tuple:
 
-- **`Plugin(props: TComponentProps)`** -- returns `{ name, component, props }` where `component` is your Vue component.
-- **`NoOpPlugin(props: TComponentProps)`** -- returns `{ name, component: Fragment, props }` where `Fragment` is Vue's built-in fragment (renders nothing visible).
+- **`Plugin(props)`** -- returns `{ name, component, props }` where `component` is your Vue component. `@tanstack/vue-devtools` renders it with `{ ...pluginProps, ...props }`, and passes the same object as `devtoolsProps`.
+- **`NoOpPlugin(props)`** -- returns the same shape, but `component` renders nothing.
 
-**This differs from React/Solid/Preact** where `Plugin()` takes no arguments.
+The type of `props` is inferred from `component`:
+
+- Its custom props keep their types. When one is required, calling `Plugin()` without arguments is an error. When none is, `props` is `{}` if omitted.
+- `theme`, `devtoolsOpen` and `visible` are optional when the component declares them, since the devtools pass them. A passed one overrides the value from the devtools, so `undefined` is only accepted when the component accepts it.
+- A plugin prop that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
+- A component with a `devtoolsProps` prop, such as one created with `createVuePanel`, takes the props it expects there, with the same rules.
+
+An explicit type argument, as in `createVuePlugin<Props>(...)`, follows the same rules, except that a `devtoolsProps` prop is kept as it is. It needs a component typed as `DefineComponent<Props, {}, unknown>`, so prefer to leave it out.
 
 ### Source
 
 ```ts
 // packages/devtools-utils/src/vue/plugin.ts
-import { Fragment } from 'vue'
-import type { DefineComponent } from 'vue'
+import type { Component } from 'vue'
 
-export function createVuePlugin<TComponentProps extends Record<string, any>>(
+function NoOp() {
+  return null
+}
+
+// `VuePluginProps` infers the props from the component, and `PluginFactories` is the type of the
+// returned tuple. Their definitions and the overload for an explicit props type are left out here.
+export function createVuePlugin<TComponent extends Component>(
   name: string,
-  component: DefineComponent<TComponentProps, {}, unknown>,
-) {
-  function Plugin(props: TComponentProps) {
+  component: TComponent,
+): PluginFactories<VuePluginProps<TComponent>> {
+  type Props = VuePluginProps<TComponent>
+
+  function Plugin(props = {} as Props) {
     return {
       name,
       component,
       props,
     }
   }
-  function NoOpPlugin(props: TComponentProps) {
+  function NoOpPlugin(props = {} as Props) {
     return {
       name,
-      component: Fragment,
+      component: NoOp,
       props,
     }
   }
@@ -104,20 +118,48 @@ import MyStorePanel from './MyStorePanel.vue'
 const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
 ```
 
-#### Using the Plugin (Vue-specific -- pass props)
+#### Using the Plugin
 
 ```ts
-// Vue plugins are called WITH props
-const plugin = MyPlugin({ theme: 'dark' })
-// Returns: { name: 'My Store', component: MyStorePanel, props: { theme: 'dark' } }
+// The devtools pass `theme`, so a component without required props needs no argument
+const plugin = MyPlugin()
+// Returns: { name: 'My Store', component: MyStorePanel, props: {} }
+```
 
-const noopPlugin = NoOpPlugin({ theme: 'dark' })
-// Returns: { name: 'My Store', component: Fragment, props: { theme: 'dark' } }
+#### Custom Props
+
+```vue
+<!-- MyStorePanel.vue -->
+<script setup lang="ts">
+import type { DevtoolsPanelProps } from '@tanstack/devtools-utils/vue'
+
+interface Props extends DevtoolsPanelProps {
+  storeName: string
+}
+
+const props = defineProps<Props>()
+</script>
+
+<template>
+  <div :class="props.theme">{{ props.storeName }}</div>
+</template>
+```
+
+```ts
+MyPlugin({ storeName: 'cart' })
+
+// Overrides the theme from the devtools, so the panel stays dark
+MyPlugin({ storeName: 'cart', theme: 'dark' })
+
+// Type error: `storeName` is required
+MyPlugin()
 ```
 
 #### Production Tree-Shaking
 
 ```ts
+/// <reference types="vite/client" />
+
 const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
 
 const ActivePlugin = import.meta.env.DEV ? MyPlugin : NoOpPlugin
@@ -130,7 +172,7 @@ Wraps a class-based devtools core in a Vue `defineComponent`.
 ### Signature
 
 ```ts
-function createVuePanel<
+declare function createVuePanel<
   TComponentProps extends DevtoolsPanelProps,
   TCoreDevtoolsClass extends {
     mount: (el: HTMLElement, theme?: DevtoolsPanelProps['theme']) => void
@@ -254,7 +296,7 @@ const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyPanel)
 
 1. **Positional arguments, not options object.** This is the most common mistake. `createVuePlugin('name', Component)`, not `createVuePlugin({ name, Component })`.
 
-2. **Plugin functions accept props.** `MyPlugin(props)` returns `{ name, component, props }`. This differs from React/Solid/Preact where `Plugin()` takes no arguments.
+2. **Plugin functions return the props.** `MyPlugin(props)` returns `{ name, component, props }`, while React/Solid/Preact return a `render` function that merges them. The argument is only needed when the component has a required prop.
 
 3. **Theme includes `'system'`.** Vue's `DevtoolsPanelProps` accepts `'dark' | 'light' | 'system'`, while all other frameworks only accept `'light' | 'dark'`.
 

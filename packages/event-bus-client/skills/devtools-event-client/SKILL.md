@@ -1,13 +1,14 @@
 ---
 name: devtools-event-client
 description: Create typed EventClient for a library. Define event maps with typed payloads, pluginId auto-prepend namespacing, emit()/on()/onAll()/onAllPluginEvents() API. Connection lifecycle (5 retries, 300ms), event queuing, enabled/disabled state, SSR fallbacks, singleton pattern. Unique pluginId requirement to avoid event collisions.
-type: core
-library: '@tanstack/devtools-event-client'
-library_version: '0.10.12'
 sources:
   - packages/event-bus-client/src/plugin.ts
   - docs/event-system.md
   - docs/building-custom-plugins.md
+metadata:
+  type: core
+  library: '@tanstack/devtools-event-client'
+  library_version: '0.10.12'
 ---
 
 # devtools-event-client
@@ -201,7 +202,9 @@ Correct:
 ```ts
 // store-inspector-client.ts
 export const storeInspector = new StoreInspectorClient()
+```
 
+```tsx
 // MyComponent.tsx
 import { storeInspector } from './store-inspector-client'
 function MyComponent() {
@@ -220,8 +223,12 @@ After 5 retries (1.5s at default `reconnectEveryMs: 300`), `failedToConnect` is 
 If you need events to survive longer startup delays, increase `reconnectEveryMs`:
 
 ```ts
-super({ pluginId: 'store-inspector', reconnectEveryMs: 1000 })
-// 5 retries * 1000ms = 5s window
+class StoreInspectorClient extends EventClient<StoreEvents> {
+  constructor() {
+    super({ pluginId: 'store-inspector', reconnectEveryMs: 1000 })
+    // 5 retries * 1000ms = 5s window
+  }
+}
 ```
 
 There is no way to increase the retry count (hardcoded to 5).

@@ -83,10 +83,12 @@ export const PluginCardComponent = (props: PluginCardComponentProps) => {
               ? `For different framework projects`
               : card.actionType === 'already-installed'
                 ? `Active in your devtools`
-                : card.actionType === 'version-mismatch'
-                  ? card.versionInfo?.reason || 'Version incompatible'
-                  : card.metadata?.description ||
-                    `For ${card.requiredPackageName}`}
+                : card.actionType === 'add-manually'
+                  ? `Installed. Add it to the plugins of your devtools yourself`
+                  : card.actionType === 'version-mismatch'
+                    ? card.versionInfo?.reason || 'Version incompatible'
+                    : card.metadata?.description ||
+                      `For ${card.requiredPackageName}`}
         </p>
         <Show when={card.versionInfo}>
           <p class={styles().pluginMarketplaceCardVersionInfo}>
@@ -160,6 +162,7 @@ export const PluginCardComponent = (props: PluginCardComponentProps) => {
             card.actionType === 'requires-package' ||
             card.actionType === 'wrong-framework' ||
             card.actionType === 'already-installed' ||
+            card.actionType === 'add-manually' ||
             card.actionType === 'version-mismatch'
           }
           class={

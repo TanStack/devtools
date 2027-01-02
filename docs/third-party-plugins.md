@@ -77,12 +77,14 @@ As shown in the example above, the registry is an object with the following stru
   }
   ```
 
-- **`pluginImport`** – An object containing plugin import details *(optional)*
+- **`pluginImport`** – An object containing plugin import details *(optional)*. Without it, users can install your plugin from the marketplace, but have to add it to the devtools themselves
 
 ```ts
 pluginImport?: {
-  /** The exact name to import from the package (e.g., 'FormDevtoolsPlugin' or 'ReactQueryDevtoolsPanel') */
+  /** The exact name to import from the package (e.g., 'formDevtoolsPlugin' or 'ReactQueryDevtoolsPanel'). It must be a named export */
   importName: string
+  /** The subpath to import from, if it is not the package itself (e.g., 'react' for '@tanstack/devtools-a11y/react') */
+  subpath?: string
   /** Whether this is a JSX component or a function returning a plugin */
   type: 'jsx' | 'function'
 }

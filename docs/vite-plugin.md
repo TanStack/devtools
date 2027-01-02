@@ -71,6 +71,34 @@ export default {
 
 ```
 
+The event bus can install packages and change source files, so it refuses requests from other websites. It allows:
+
+- pages on localhost, on an IP address of your machine, or on `server.host`
+- hosts listed in `server.allowedHosts`
+- origins listed in `server.cors.origin` as a string, a regular expression or an array of them
+- clients that send no `Origin` header, such as Node.js scripts
+
+`server.cors: true`, `'*'`, a `cors.origin` function and `server.allowedHosts: true` do not allow more origins. If you open your app on another domain, such as a tunnel, add that domain. Only add pages that you trust:
+
+```ts
+import { devtools } from '@tanstack/devtools-vite'
+
+export default {
+  plugins: [
+    devtools({
+      eventBusConfig: {
+        // host names, a leading dot includes subdomains
+        allowedHosts: ['.my-tunnel.test'],
+        // full origins or regular expressions
+        allowedOrigins: ['https://my-app.test'],
+      },
+    }),
+  ],
+}
+```
+
+The same rules apply to the endpoints on the Vite dev server that open source files and pipe console logs, also when `enabled` is `false`. A "Go to Source" link in the browser console asks before it opens the file if your app is not open on `localhost`, because the browser reports it like a link on another website.
+
 ### editor
 
 > [!IMPORTANT] 
@@ -244,6 +272,8 @@ By default (`removeDevtoolsOnBuild: true`), the Vite plugin replaces all devtool
 - `@tanstack/devtools`
 
 This ensures zero devtools code reaches production. Set `removeDevtoolsOnBuild: false` to keep devtools in production (see [Production](./production) docs).
+
+Builds that the dev server starts, such as a service worker, keep the devtools, like the pages it serves. `vite build` removes them in every mode, unless you run it with `NODE_ENV=development` in your shell and a mode other than `production`. Setting `NODE_ENV` in an `.env` file has no effect on this.
 
 ### Plugin Marketplace
 

@@ -42,6 +42,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
   #connecting = false
   #failedToConnect = false
   #internalEventTarget: EventTarget | null = null
+  #fallbackEventTarget: EventTarget | null = null
 
   #onConnected = () => {
     this.debugLog('Connected to event bus')
@@ -170,14 +171,14 @@ export class EventClient<TEventMap extends Record<string, any>> {
       return window
     }
     // Protect against non-web environments like react-native
+    // Cache the fallback so listeners, dispatches and removals share one target
     const eventTarget =
-      typeof EventTarget !== 'undefined' ? new EventTarget() : undefined
+      typeof EventTarget !== 'undefined'
+        ? (this.#fallbackEventTarget ??= new EventTarget())
+        : undefined
 
     // For non-web environments like react-native
-    if (
-      typeof eventTarget === 'undefined' ||
-      typeof eventTarget.addEventListener === 'undefined'
-    ) {
+    if (!eventTarget || typeof eventTarget.addEventListener === 'undefined') {
       this.debugLog(
         'No event mechanism available, running in non-web environment',
       )
@@ -188,7 +189,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
       }
     }
 
-    this.debugLog('Using new EventTarget as fallback')
+    this.debugLog('Using fallback EventTarget')
     return eventTarget
   }
 
@@ -282,12 +283,12 @@ export class EventClient<TEventMap extends Record<string, any>> {
       )
     }
 
-    if (this.#failedToConnect) {
-      this.debugLog('Previously failed to connect, not emitting to bus')
-      return
-    }
     // wait to connect to the bus
     if (!this.#connected) {
+      if (this.#failedToConnect) {
+        this.debugLog('Previously failed to connect, not emitting to bus')
+        return
+      }
       this.debugLog('Bus not available, will be pushed as soon as connected')
       this.#queuedEvents.push(this.createEventPayload(eventSuffix, payload))
       // start connection to event bus
@@ -308,7 +309,7 @@ export class EventClient<TEventMap extends Record<string, any>> {
    * @param cb - Called with each event. At runtime its `type` includes the plugin ID.
    * @param options - Set `withEventTarget` to also receive the events this client emits directly, even
    * if no bus is connected. With a bus, `cb` is then called twice for each of them.
-   * @returns A function that removes the listener from the event bus.
+   * @returns A function that removes the listener.
    * @see {@link EventClient#onAllPluginEvents} to listen to every event of this plugin.
    * @example
    * ```ts
@@ -328,20 +329,21 @@ export class EventClient<TEventMap extends Record<string, any>> {
   ) {
     const withEventTarget = options?.withEventTarget ?? false
     const eventName = `${this.#pluginId}:${eventSuffix}` as const
-    if (withEventTarget) {
-      if (!this.#internalEventTarget) {
-        this.#internalEventTarget = new EventTarget()
-      }
-      this.#internalEventTarget.addEventListener(eventName, (e) => {
-        cb((e as CustomEvent).detail)
-      })
-    }
     if (!this.#enabled) {
       this.debugLog(
         'Event bus client is disabled, not registering event',
         eventName,
       )
       return () => {}
+    }
+    const internalHandler = (e: Event) => {
+      cb((e as CustomEvent).detail)
+    }
+    if (withEventTarget) {
+      if (!this.#internalEventTarget) {
+        this.#internalEventTarget = new EventTarget()
+      }
+      this.#internalEventTarget.addEventListener(eventName, internalHandler)
     }
     const handler = (e: Event) => {
       this.debugLog('Received event from bus', (e as CustomEvent).detail)
@@ -351,7 +353,10 @@ export class EventClient<TEventMap extends Record<string, any>> {
     this.debugLog('Registered event to bus', eventName)
     return () => {
       if (withEventTarget) {
-        this.#internalEventTarget?.removeEventListener(eventName, handler)
+        this.#internalEventTarget?.removeEventListener(
+          eventName,
+          internalHandler,
+        )
       }
       this.#eventTarget().removeEventListener(eventName, handler)
     }

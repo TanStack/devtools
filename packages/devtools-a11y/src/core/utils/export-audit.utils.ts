@@ -69,7 +69,7 @@ export function exportToCsv(
         issue.message.replace(/"/g, '""'),
         issue.helpUrl,
         issue.wcagTags.join('; '),
-        node.selector,
+        node.selector.replace(/"/g, '""'),
         node.html.replace(/"/g, '""'),
       ])
     }

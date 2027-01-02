@@ -1,18 +1,24 @@
+import { EventEmitter } from 'node:events'
+import { existsSync } from 'node:fs'
 import {
   DEFAULT_EDITOR_CONFIG,
   TANSTACK_DEVTOOLS_PACKAGES,
   addPluginToDevtools,
   addSourceToJsx,
+  connectConsolePipeServer,
   detectDevtoolsFile,
   emitOutdatedDeps,
   enhanceConsoleLog,
   generateConsolePipeCode,
+  getNamedOrigins,
   handleDevToolsRequest,
   handleOpenSource,
   injectPluginIntoFile,
   injectRuntimeBridge,
   installPackage,
+  mergeAllowedHosts,
   normalizePath,
+  prependImport,
   readPackageJson,
   removeDevtools,
   stripEnhancedLogPrefix,
@@ -27,9 +33,35 @@ import type {
   EditorConfig,
   TanStackDevtoolsConfig,
 } from '@tanstack/devtools-bundler-core'
-import type { Plugin } from 'vite'
+import type { AccessPolicy } from '@tanstack/devtools-event-bus/server'
+import type { Environment, Plugin } from 'vite'
 
 export type { ConsoleLevel } from '@tanstack/devtools-bundler-core'
+
+// The virtual module that exports the event bus port, host and protocol.
+const CONNECTION_MODULE_ID = 'virtual:tanstack-devtools-connection'
+const RESOLVED_CONNECTION_MODULE_ID = `\0${CONNECTION_MODULE_ID}`
+const CONNECTION_MODULE_REGEX = /^\0?virtual:tanstack-devtools-connection$/
+
+// The virtual module that runs the console pipe.
+const CONSOLE_PIPE_MODULE_ID = 'virtual:tanstack-devtools-console-pipe'
+const RESOLVED_CONSOLE_PIPE_MODULE_ID = `\0${CONSOLE_PIPE_MODULE_ID}`
+const CONSOLE_PIPE_MODULE_REGEX = /^\0?virtual:tanstack-devtools-console-pipe$/
+
+// The modules that can be an entry. `html-proxy` is an inline script of an HTML file.
+const ENTRY_ID_FILTER = {
+  include: /\.(tsx?|jsx?|m[jt]s)$/,
+  exclude: /node_modules|\/dist\/|\?(?!html-proxy)/,
+}
+
+/**
+ * Checks whether a module is a file of the app, not a virtual module or an installed package.
+ * @param id - The resolved id of the module.
+ * @returns `true` if the file exists outside of `node_modules`.
+ */
+const isAppFile = (id: string | null) =>
+  !!id && !id.includes('/node_modules/') && existsSync(id.split('?')[0]!)
+
 /**
  * Options for {@link devtools}.
  */
@@ -74,6 +106,7 @@ export const defineDevtoolsConfig = (config: TanStackDevtoolsViteConfig) =>
  */
 export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let port = 5173
+  let protocol: 'http' | 'https' = 'http'
   const logging = args?.logging ?? true
   const enhancedLogsConfig = args?.enhancedLogs ?? { enabled: true }
   const injectSourceConfig = args?.injectSource ?? { enabled: true }
@@ -87,6 +120,34 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
   let devtoolsPort: number | null = null
   let devtoolsHost: string | null = null
   let devtoolsProtocol: 'http' | 'https' | null = null
+  let consolePipeUrl: string | null = null
+  // The directories Vite pre-bundles dependencies into start with this path.
+  let optimizedDepsDir: string | null = null
+  // Disconnects the runtime bridge of a dev server, by its client environment.
+  // When Vite restarts with the same plugin instances, the new server is set up
+  // before the old one closes, so both are in here for a while.
+  const bridgeTeardowns = new Map<Environment, () => void>()
+  const teardownBridge = (environment: Environment) => {
+    bridgeTeardowns.get(environment)?.()
+    bridgeTeardowns.delete(environment)
+  }
+  // Removes the package management listeners of a dev server, kept the same way.
+  const packageListenerCleanups = new Map<Environment, () => void>()
+  const cleanupPackageListeners = (environment: Environment) => {
+    packageListenerCleanups.get(environment)?.()
+    packageListenerCleanups.delete(environment)
+  }
+  // Disconnects a dev server from the console pipe server, kept the same way.
+  const consolePipeDisconnects = new Map<Environment, () => void>()
+  const disconnectConsolePipe = (environment: Environment) => {
+    consolePipeDisconnects.get(environment)?.()
+    consolePipeDisconnects.delete(environment)
+  }
+  // The entries of the app. Remembered, because a module that an entry imports
+  // can import the entry back, which only shows once both are loaded.
+  const appEntries = new WeakMap<Environment, Set<string>>()
+  // Kept between mounts, because looking them up runs the package manager.
+  let outdatedDeps: ReturnType<typeof emitOutdatedDeps> = Promise.resolve(null)
 
   // Each transform hook has a `filter`, so Vite and Rolldown skip the modules
   // its handler would ignore. The handlers keep their own checks, so Vite
@@ -159,35 +220,87 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
         return config.mode === 'development'
       },
       async configureServer(server) {
+        const serverHost =
+          typeof server.config.server.host === 'string'
+            ? server.config.server.host
+            : 'localhost'
+        const { allowedHosts = [], cors } = server.config.server
+        const corsOrigin = typeof cors === 'object' ? cors.origin : undefined
+        const hosts = [args?.eventBusConfig?.allowedHosts, allowedHosts]
+        // For the event bus and the `__tsd` endpoints
+        const accessPolicy: AccessPolicy = {
+          host: serverHost,
+          allowedHosts: mergeAllowedHosts(...hosts),
+          // Only origins that are listed. `cors: true` lets every website read
+          // modules, which must not let it install packages over the event bus.
+          allowedOrigins: [
+            ...(args?.eventBusConfig?.allowedOrigins ?? []),
+            ...getNamedOrigins(...hosts),
+            ...[corsOrigin]
+              .flat()
+              .filter(
+                (origin) =>
+                  typeof origin === 'string' || origin instanceof RegExp,
+              ),
+          ],
+        }
+
         if (serverBusEnabled) {
           const preferredPort = args?.eventBusConfig?.port ?? 4206
           const isHttps = !!server.config.server.https
-          const serverHost =
-            typeof server.config.server.host === 'string'
-              ? server.config.server.host
-              : 'localhost'
 
-          devtoolsProtocol = isHttps ? 'https' : 'http'
+          // When HTTPS is enabled, piggyback on Vite's server
+          // so WebSocket/SSE connections share the same TLS certificate
+          const busHttpServer =
+            (isHttps && server.httpServer) || args?.eventBusConfig?.httpServer
+
+          // Without a server to attach to, as in middleware mode, the bus starts
+          // its own, which only speaks HTTP.
+          devtoolsProtocol = isHttps && busHttpServer ? 'https' : 'http'
           devtoolsHost = serverHost
 
           const bus = new ServerEventBus({
             ...args?.eventBusConfig,
+            ...accessPolicy,
             port: preferredPort,
-            host: serverHost,
-            // When HTTPS is enabled, piggyback on Vite's server
-            // so WebSocket/SSE connections share the same TLS certificate
-            ...(isHttps && server.httpServer
-              ? { httpServer: server.httpServer }
-              : {}),
+            httpServer: busHttpServer,
           })
+          const countUpgradeListeners = () =>
+            busHttpServer instanceof EventEmitter
+              ? busHttpServer.listenerCount('upgrade')
+              : 0
+          const upgradeListeners = countUpgradeListeners()
           // start() now handles EADDRINUSE and returns the actual port
-          devtoolsPort = await bus.start()
-          if ((server as any).environments) {
-            const teardownBridge = wireRuntimeBridgeChannels(
-              server,
-              () => globalThis.__TANSTACK_EVENT_TARGET__,
+          // and rejects on other errors, which must not keep Vite from starting
+          devtoolsPort = await bus.start().catch((err) => {
+            console.error(
+              chalk.red('[@tanstack/devtools-vite] event bus failed to start:'),
+              err,
             )
-            server.httpServer?.on('close', teardownBridge)
+            return preferredPort
+          })
+          // Vite only listens after this hook, so the bus could not read the port
+          // of its server yet. start() does not attach the bus to that server if
+          // an earlier bus is still running, so its port is only used if it did.
+          if (countUpgradeListeners() > upgradeListeners) {
+            busHttpServer?.on('listening', () => {
+              const address = busHttpServer.address()
+              if (typeof address === 'object' && address) {
+                devtoolsPort = address.port
+              }
+            })
+          }
+          if ((server as any).environments) {
+            const { client } = server.environments
+            bridgeTeardowns.set(
+              client,
+              wireRuntimeBridgeChannels(
+                server,
+                () => globalThis.__TANSTACK_EVENT_TARGET__,
+              ),
+            )
+            // Vite skips `closeBundle` when the `buildEnd` of any plugin throws.
+            server.httpServer?.once('close', () => teardownBridge(client))
           }
         }
 
@@ -195,7 +308,29 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           if (req.socket.localPort && req.socket.localPort !== port) {
             port = req.socket.localPort
           }
+          // In middleware mode the server is not Vite's own, so `server.https`
+          // does not tell whether it uses TLS.
+          if (req.socket.localPort) {
+            protocol = (req.socket as { encrypted?: boolean }).encrypted
+              ? 'https'
+              : 'http'
+          }
           next()
+        })
+        protocol = server.config.server.https ? 'https' : 'http'
+        // An event bus attached to Vite's server answers its requests from its own
+        // `request` listener, which runs after this one. Wait for it, so that the
+        // rest of Vite's middlewares do not answer the same request.
+        server.middlewares.use((req, res, next) => {
+          if (!req.url?.startsWith('/__devtools/')) {
+            next()
+            return
+          }
+          process.nextTick(() => {
+            if (!res.headersSent) {
+              next()
+            }
+          })
         })
         if (server.config.server.port) {
           port = server.config.server.port
@@ -229,8 +364,44 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
         let sseClientId = 0
         const consolePipingEnabled = consolePipingConfig.enabled ?? true
 
+        const onServerConsolePipe = (entries: Array<any>) => {
+          try {
+            const data = JSON.stringify({
+              entries: entries.map((e) => ({
+                level: e.level,
+                args: e.args,
+                source: 'server',
+                timestamp: e.timestamp || Date.now(),
+              })),
+            })
+
+            for (const client of sseClients) {
+              client.res.write(`data: ${data}\n\n`)
+            }
+          } catch {}
+        }
+
+        // The app's server runtime may not trust the certificate of the dev
+        // server, so with HTTPS it posts its logs to a local HTTP server.
+        consolePipeUrl = null
+        if (consolePipingEnabled && server.config.server.https) {
+          const connection = await connectConsolePipeServer(onServerConsolePipe)
+          if (connection) {
+            consolePipeUrl = connection.url
+            if ((server as any).environments) {
+              const { client } = server.environments
+              consolePipeDisconnects.set(client, connection.disconnect)
+              // Vite skips `closeBundle` when the `buildEnd` of any plugin throws.
+              server.httpServer?.once('close', () =>
+                disconnectConsolePipe(client),
+              )
+            }
+          }
+        }
+
         server.middlewares.use((req, res, next) =>
           handleDevToolsRequest(req, res, next, {
+            accessPolicy,
             onOpenSource: (parsedData) => {
               const { data, routine } = parsedData
               if (routine === 'open-source') {
@@ -262,7 +433,6 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
                     sseRes.setHeader('Content-Type', 'text/event-stream')
                     sseRes.setHeader('Cache-Control', 'no-cache')
                     sseRes.setHeader('Connection', 'keep-alive')
-                    sseRes.setHeader('Access-Control-Allow-Origin', '*')
                     sseRes.flushHeaders()
 
                     const clientId = ++sseClientId
@@ -277,36 +447,32 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
                       }
                     })
                   },
-                  onServerConsolePipe: (entries) => {
-                    try {
-                      const data = JSON.stringify({
-                        entries: entries.map((e) => ({
-                          level: e.level,
-                          args: e.args,
-                          source: 'server',
-                          timestamp: e.timestamp || Date.now(),
-                        })),
-                      })
-
-                      for (const client of sseClients) {
-                        client.res.write(`data: ${data}\n\n`)
-                      }
-                    } catch {}
-                  },
+                  onServerConsolePipe,
                 }
               : {}),
           }),
         )
       },
+      // Vite calls this for each environment of a dev server that closes, also in
+      // middleware mode, where there is no `httpServer` to listen to.
+      closeBundle() {
+        teardownBridge(this.environment)
+        disconnectConsolePipe(this.environment)
+      },
     },
     {
       name: '@tanstack/devtools:remove-devtools-on-build',
       apply(config, { command }) {
+        // Builds that a dev server starts, such as a service worker, must match
+        // the pages it serves. It sets NODE_ENV to 'development'. The mode can't
+        // tell, as `vite build --mode development` is a production build.
+        const isProductionBuild =
+          command !== 'serve' && process.env.NODE_ENV !== 'development'
         // Check both command and mode to support various hosting providers
         // Some providers (Cloudflare, Netlify, Heroku) might not use 'build' command
         // but will always set mode to 'production' for production builds
         return (
-          (command !== 'serve' || config.mode === 'production') &&
+          (isProductionBuild || config.mode === 'production') &&
           removeDevtoolsOnBuild
         )
       },
@@ -345,189 +511,223 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           return false
         return config.mode === 'development'
       },
-      async configureServer() {
-        const packageJson = await readPackageJson()
-        const outdatedDeps = emitOutdatedDeps().then((deps) => deps)
+      configureServer(server) {
+        outdatedDeps = emitOutdatedDeps()
 
         // Listen for package installation requests
-        devtoolsEventClient.on('install-devtools', async (event) => {
-          const result = await installPackage(event.payload.packageName)
-          devtoolsEventClient.emit('devtools-installed', {
-            packageName: event.payload.packageName,
-            success: result.success,
-            error: result.error,
-          })
+        const offInstall = devtoolsEventClient.on(
+          'install-devtools',
+          async (event) => {
+            const result = await installPackage(event.payload.packageName)
+            devtoolsEventClient.emit('devtools-installed', {
+              packageName: event.payload.packageName,
+              success: result.success,
+              error: result.error,
+            })
 
-          // If installation was successful, automatically add the plugin to devtools
-          if (result.success) {
+            // If installation was successful, automatically add the plugin to devtools
+            if (result.success) {
+              const { packageName, pluginName, pluginImport } = event.payload
+
+              console.log(
+                chalk.blueBright(
+                  `[@tanstack/devtools-vite] Auto-adding ${packageName} to devtools...`,
+                ),
+              )
+
+              const injectResult = addPluginToDevtools(
+                devtoolsFileId,
+                packageName,
+                pluginName,
+                pluginImport,
+              )
+
+              if (injectResult.success) {
+                // Emit plugin-added event so the UI updates
+                devtoolsEventClient.emit('plugin-added', {
+                  packageName,
+                  success: true,
+                })
+
+                // Also re-read package.json to update the UI with the newly installed package
+                const updatedPackageJson = await readPackageJson()
+                devtoolsEventClient.emit('package-json-read', {
+                  packageJson: updatedPackageJson,
+                })
+              }
+            }
+          },
+        )
+
+        // Listen for add plugin to devtools requests
+        const offAddPlugin = devtoolsEventClient.on(
+          'add-plugin-to-devtools',
+          (event) => {
             const { packageName, pluginName, pluginImport } = event.payload
 
             console.log(
               chalk.blueBright(
-                `[@tanstack/devtools-vite] Auto-adding ${packageName} to devtools...`,
+                `[@tanstack/devtools-vite] Adding ${packageName} to devtools...`,
               ),
             )
 
-            const injectResult = addPluginToDevtools(
+            const result = addPluginToDevtools(
               devtoolsFileId,
               packageName,
               pluginName,
               pluginImport,
             )
 
+            devtoolsEventClient.emit('plugin-added', {
+              packageName,
+              success: result.success,
+              error: result.error,
+            })
+          },
+        )
+
+        // Handle bump-package-version event
+        const offBumpVersion = devtoolsEventClient.on(
+          'bump-package-version',
+          async (event) => {
+            const {
+              packageName,
+              devtoolsPackage,
+              pluginName,
+              minVersion,
+              pluginImport,
+            } = event.payload
+
+            console.log(
+              chalk.blueBright(
+                `[@tanstack/devtools-vite] Bumping ${packageName} to version ${minVersion}...`,
+              ),
+            )
+
+            // Install the package with the minimum version
+            const packageWithVersion = minVersion
+              ? `${packageName}@^${minVersion}`
+              : packageName
+
+            const result = await installPackage(packageWithVersion)
+
+            if (!result.success) {
+              console.log(
+                chalk.redBright(
+                  `[@tanstack/devtools-vite] Failed to bump ${packageName}: ${result.error}`,
+                ),
+              )
+              devtoolsEventClient.emit('devtools-installed', {
+                packageName: devtoolsPackage,
+                success: false,
+                error: result.error,
+              })
+              return
+            }
+
+            console.log(
+              chalk.greenBright(
+                `[@tanstack/devtools-vite] Successfully bumped ${packageName} to ${minVersion}!`,
+              ),
+            )
+
+            // The bump itself worked, so do not report a failure to add the plugin
+            if (!pluginImport) {
+              devtoolsEventClient.emit('devtools-installed', {
+                packageName: devtoolsPackage,
+                success: true,
+              })
+              return
+            }
+
+            // Check if we found the devtools file
+            if (!devtoolsFileId) {
+              console.log(
+                chalk.yellowBright(
+                  `[@tanstack/devtools-vite] Devtools file not found. Skipping auto-injection.`,
+                ),
+              )
+              devtoolsEventClient.emit('devtools-installed', {
+                packageName: devtoolsPackage,
+                success: true,
+              })
+              return
+            }
+
+            // Now inject the devtools plugin
+            console.log(
+              chalk.blueBright(
+                `[@tanstack/devtools-vite] Adding ${devtoolsPackage} to devtools...`,
+              ),
+            )
+
+            const injectResult = injectPluginIntoFile(devtoolsFileId, {
+              packageName: devtoolsPackage,
+              pluginName,
+              pluginImport,
+            })
+
             if (injectResult.success) {
-              // Emit plugin-added event so the UI updates
+              console.log(
+                chalk.greenBright(
+                  `[@tanstack/devtools-vite] Successfully added ${devtoolsPackage} to devtools!`,
+                ),
+              )
+
               devtoolsEventClient.emit('plugin-added', {
-                packageName,
+                packageName: devtoolsPackage,
                 success: true,
               })
 
-              // Also re-read package.json to update the UI with the newly installed package
+              // Re-read package.json to update the UI
               const updatedPackageJson = await readPackageJson()
               devtoolsEventClient.emit('package-json-read', {
                 packageJson: updatedPackageJson,
               })
+            } else {
+              console.log(
+                chalk.redBright(
+                  `[@tanstack/devtools-vite] Failed to add ${devtoolsPackage} to devtools: ${injectResult.error}`,
+                ),
+              )
+
+              devtoolsEventClient.emit('plugin-added', {
+                packageName: devtoolsPackage,
+                success: false,
+                error: injectResult.error,
+              })
             }
-          }
-        })
-
-        // Listen for add plugin to devtools requests
-        devtoolsEventClient.on('add-plugin-to-devtools', (event) => {
-          const { packageName, pluginName, pluginImport } = event.payload
-
-          console.log(
-            chalk.blueBright(
-              `[@tanstack/devtools-vite] Adding ${packageName} to devtools...`,
-            ),
-          )
-
-          const result = addPluginToDevtools(
-            devtoolsFileId,
-            packageName,
-            pluginName,
-            pluginImport,
-          )
-
-          devtoolsEventClient.emit('plugin-added', {
-            packageName,
-            success: result.success,
-            error: result.error,
-          })
-        })
-
-        // Handle bump-package-version event
-        devtoolsEventClient.on('bump-package-version', async (event) => {
-          const {
-            packageName,
-            devtoolsPackage,
-            pluginName,
-            minVersion,
-            pluginImport,
-          } = event.payload
-
-          console.log(
-            chalk.blueBright(
-              `[@tanstack/devtools-vite] Bumping ${packageName} to version ${minVersion}...`,
-            ),
-          )
-
-          // Install the package with the minimum version
-          const packageWithVersion = minVersion
-            ? `${packageName}@^${minVersion}`
-            : packageName
-
-          const result = await installPackage(packageWithVersion)
-
-          if (!result.success) {
-            console.log(
-              chalk.redBright(
-                `[@tanstack/devtools-vite] Failed to bump ${packageName}: ${result.error}`,
-              ),
-            )
-            devtoolsEventClient.emit('devtools-installed', {
-              packageName: devtoolsPackage,
-              success: false,
-              error: result.error,
-            })
-            return
-          }
-
-          console.log(
-            chalk.greenBright(
-              `[@tanstack/devtools-vite] Successfully bumped ${packageName} to ${minVersion}!`,
-            ),
-          )
-
-          // Check if we found the devtools file
-          if (!devtoolsFileId) {
-            console.log(
-              chalk.yellowBright(
-                `[@tanstack/devtools-vite] Devtools file not found. Skipping auto-injection.`,
-              ),
-            )
-            devtoolsEventClient.emit('devtools-installed', {
-              packageName: devtoolsPackage,
-              success: true,
-            })
-            return
-          }
-
-          // Now inject the devtools plugin
-          console.log(
-            chalk.blueBright(
-              `[@tanstack/devtools-vite] Adding ${devtoolsPackage} to devtools...`,
-            ),
-          )
-
-          const injectResult = injectPluginIntoFile(devtoolsFileId, {
-            packageName: devtoolsPackage,
-            pluginName,
-            pluginImport,
-          })
-
-          if (injectResult.success) {
-            console.log(
-              chalk.greenBright(
-                `[@tanstack/devtools-vite] Successfully added ${devtoolsPackage} to devtools!`,
-              ),
-            )
-
-            devtoolsEventClient.emit('plugin-added', {
-              packageName: devtoolsPackage,
-              success: true,
-            })
-
-            // Re-read package.json to update the UI
-            const updatedPackageJson = await readPackageJson()
-            devtoolsEventClient.emit('package-json-read', {
-              packageJson: updatedPackageJson,
-            })
-          } else {
-            console.log(
-              chalk.redBright(
-                `[@tanstack/devtools-vite] Failed to add ${devtoolsPackage} to devtools: ${injectResult.error}`,
-              ),
-            )
-
-            devtoolsEventClient.emit('plugin-added', {
-              packageName: devtoolsPackage,
-              success: false,
-              error: injectResult.error,
-            })
-          }
-        })
+          },
+        )
 
         // whenever a client mounts we send all the current info to the subscribers
-        devtoolsEventClient.on('mounted', async () => {
+        const offMounted = devtoolsEventClient.on('mounted', async () => {
+          // Read it again, as it may have changed since the server started. Send
+          // it first, because the outdated dependencies can take seconds.
+          devtoolsEventClient.emit('package-json-read', {
+            packageJson: await readPackageJson(),
+          })
           devtoolsEventClient.emit('outdated-deps-read', {
             outdatedDeps: await outdatedDeps,
           })
-          devtoolsEventClient.emit('package-json-read', {
-            packageJson,
-          })
         })
 
+        const { client } = server.environments
+        packageListenerCleanups.set(client, () => {
+          offInstall()
+          offAddPlugin()
+          offBumpVersion()
+          offMounted()
+        })
+        // Vite skips `closeBundle` when the `buildEnd` of any plugin throws.
+        server.httpServer?.once('close', () => cleanupPackageListeners(client))
+
         // Console piping is now handled via HTTP endpoints in the custom-server plugin
+      },
+      // Vite calls this for each environment of a dev server that closes, also in
+      // middleware mode, where there is no `httpServer` to listen to.
+      closeBundle() {
+        cleanupPackageListeners(this.environment)
       },
       async handleHotUpdate({ file }) {
         if (file.endsWith('package.json')) {
@@ -535,14 +735,13 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           devtoolsEventClient.emit('package-json-read', {
             packageJson: newPackageJson,
           })
-          emitOutdatedDeps()
+          outdatedDeps = emitOutdatedDeps()
         }
       },
     },
-    // Enhanced logs must run BEFORE console-pipe-transform: the latter
-    // prepends a multi-line IIFE to root entry files, which would shift
-    // every line number computed by the oxc-parser AST and produce
-    // "Go to Source" links pointing past the end of the user's file.
+    // Enhanced logs must run BEFORE console-pipe-transform: the latter adds an
+    // import to the entries, which would shift the column that the "Go to
+    // Source" links of a log on the same line point to.
     {
       name: '@tanstack/devtools:better-console-logs',
       enforce: 'pre',
@@ -559,11 +758,11 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           },
         },
         handler(code, id) {
-          return enhanceConsoleLog(code, id, port)
+          return enhanceConsoleLog(code, id, port, protocol)
         },
       },
     },
-    // Inject console piping code into entry files (both client and server)
+    // Import the console pipe in the entries of the app (both client and server)
     {
       name: '@tanstack/devtools:console-pipe-transform',
       enforce: 'pre',
@@ -574,49 +773,45 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           (consolePipingConfig.enabled ?? true)
         )
       },
-      transform: {
-        filter: {
-          id: {
-            include: /\.(tsx?|jsx?)$/,
-            exclude: [/node_modules/, /\/dist\//, /\?/],
-          },
-          code: {
-            // The root entry markers the handler looks for
-            include: [
-              /<html[\s>]/i,
-              'StartClient',
-              'hydrateRoot',
-              'createRoot',
-              'solid-js/web',
-              '@solidjs/web',
-            ],
-            exclude: /__tsdConsolePipe/, // avoid transforming files that already contain the console pipe code
-          },
+      resolveId: {
+        filter: { id: CONSOLE_PIPE_MODULE_REGEX },
+        handler(id) {
+          if (id !== CONSOLE_PIPE_MODULE_ID) return
+          return RESOLVED_CONSOLE_PIPE_MODULE_ID
         },
-        handler(code) {
-          // Check if this is a root entry file (with <html> JSX or client entry points)
-          // In SSR frameworks, this file runs on BOTH server (SSR) and client (hydration)
-          // so our runtime check (typeof window === 'undefined') handles both environments
-          const isRootEntry =
-            /<html[\s>]/i.test(code) ||
-            code.includes('StartClient') ||
-            code.includes('hydrateRoot') ||
-            code.includes('createRoot') ||
-            // Solid 1 renders from `solid-js/web`, Solid 2 from `@solidjs/web`.
-            ((code.includes('solid-js/web') || code.includes('@solidjs/web')) &&
-              code.includes('render('))
-
-          if (isRootEntry) {
-            const viteServerUrl = `http://localhost:${port}`
-            const inlineCode = generateConsolePipeCode(
-              consolePipingLevels,
-              viteServerUrl,
-            )
-
-            return `${inlineCode}\n${code}`
+      },
+      load: {
+        filter: { id: CONSOLE_PIPE_MODULE_REGEX },
+        handler(id) {
+          if (id !== RESOLVED_CONSOLE_PIPE_MODULE_ID) return
+          return generateConsolePipeCode(
+            consolePipingLevels,
+            consolePipeUrl ?? `http://localhost:${port}`,
+          )
+        },
+      },
+      transform: {
+        filter: { id: ENTRY_ID_FILTER },
+        handler(code, id) {
+          if (!ENTRY_ID_FILTER.include.test(id)) return
+          if (ENTRY_ID_FILTER.exclude.test(id)) return
+          const { environment } = this
+          if (environment.mode !== 'dev') return
+          // An entry is a module that no other file of the app imports. This is
+          // the same for every framework, on the client and on the server.
+          const entries = appEntries.get(environment) ?? new Set()
+          appEntries.set(environment, entries)
+          if (!entries.has(id)) {
+            const importers =
+              environment.moduleGraph.getModuleById(id)?.importers ?? []
+            for (const importer of importers) {
+              if (isAppFile(importer.id)) return
+            }
+            entries.add(id)
           }
-
-          return undefined
+          // Before the other imports, so logs of those modules are piped too, and
+          // without a new line, so the lines of the module stay in place.
+          return prependImport(code, id, CONSOLE_PIPE_MODULE_ID)
         },
       },
     },
@@ -651,13 +846,36 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
       apply(config, { command }) {
         return config.mode === 'development' && command === 'serve'
       },
+      configResolved(config) {
+        optimizedDepsDir = `${config.cacheDir}/deps`
+      },
+      resolveId: {
+        filter: { id: CONNECTION_MODULE_REGEX },
+        handler(id) {
+          if (id === CONNECTION_MODULE_ID) return RESOLVED_CONNECTION_MODULE_ID
+          return undefined
+        },
+      },
+      // Vite serves this module with `no-cache`, as its URL has no `?v=`.
+      load: {
+        filter: { id: CONNECTION_MODULE_REGEX },
+        handler(id) {
+          if (id !== RESOLVED_CONNECTION_MODULE_ID) return
+          return [
+            `export const __TANSTACK_DEVTOOLS_PORT__ = ${devtoolsPort ?? 4206}`,
+            `export const __TANSTACK_DEVTOOLS_HOST__ = ${JSON.stringify(devtoolsHost ?? 'localhost')}`,
+            `export const __TANSTACK_DEVTOOLS_PROTOCOL__ = ${JSON.stringify(devtoolsProtocol ?? 'http')}`,
+          ].join('\n')
+        },
+      },
       transform: {
         filter: {
-          id: /@tanstack\/(?:devtools|event-bus)|\/\.vite\/deps/,
+          // A filter cannot depend on the resolved `cacheDir`, so this accepts
+          // any `/deps` directory and the handler checks for the exact one.
+          id: /@tanstack\/(?:devtools|event-bus)|\/packages\/event-bus\/|\/deps/,
           code: /__TANSTACK_DEVTOOLS_(?:PORT|HOST|PROTOCOL)__/,
         },
         handler(code, id) {
-          // Pre-bundled Vite chunks no longer include the package name.
           const hasPlaceholder =
             code.includes('__TANSTACK_DEVTOOLS_PORT__') ||
             code.includes('__TANSTACK_DEVTOOLS_HOST__') ||
@@ -666,29 +884,21 @@ export const devtools = (args?: TanStackDevtoolsViteConfig): Array<Plugin> => {
           if (
             !id.includes('@tanstack/devtools') &&
             !id.includes('@tanstack/event-bus') &&
-            !id.includes('/.vite/deps')
+            // Vite resolves workspace links to the real path in this repository.
+            !id.includes('/packages/event-bus/') &&
+            // Pre-bundled Vite chunks no longer include the package name.
+            !(optimizedDepsDir && id.startsWith(optimizedDepsDir))
           )
             return
+          // Another devtools() in the same config already added the import, and
+          // importing the same names twice is a syntax error.
+          if (code.includes(CONNECTION_MODULE_ID)) return
 
-          // Replace placeholders with actual values (or fallback defaults)
-          const portValue = devtoolsPort ?? 4206
-          const hostValue = devtoolsHost ?? 'localhost'
-          const protocolValue = devtoolsProtocol ?? 'http'
-
-          let result = code
-          result = result.replace(
-            /__TANSTACK_DEVTOOLS_PORT__/g,
-            String(portValue),
-          )
-          result = result.replace(
-            /__TANSTACK_DEVTOOLS_HOST__/g,
-            JSON.stringify(hostValue),
-          )
-          result = result.replace(
-            /__TANSTACK_DEVTOOLS_PROTOCOL__/g,
-            JSON.stringify(protocolValue),
-          )
-          return result
+          // Import the placeholders instead of replacing them with the values.
+          // Browsers cache `?v=` modules as immutable, so a port written into
+          // this code would outlive a dev server restart that changes it.
+          // Appended, so the lines of the module stay in place.
+          return `${code}\nimport { __TANSTACK_DEVTOOLS_PORT__, __TANSTACK_DEVTOOLS_HOST__, __TANSTACK_DEVTOOLS_PROTOCOL__ } from '${CONNECTION_MODULE_ID}'`
         },
       },
     },

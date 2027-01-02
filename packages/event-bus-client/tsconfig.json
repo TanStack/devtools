@@ -1,5 +1,12 @@
 {
   "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@tanstack/devtools-event-bus/client": [
+        "../event-bus/src/client/index.ts"
+      ]
+    }
+  },
   "include": [
     "src",
     "oxlint.config.ts",
