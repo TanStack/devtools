@@ -1,6 +1,5 @@
 import { registerDevtoolsTools } from '@tanstack/devtools-webmcp'
 import { useState } from 'react'
-import { Button } from './button'
 
 type ToolRecord = {
   name: string
@@ -137,15 +136,15 @@ export function WebMcpProof() {
         Register a development tool. Then read the name the browser receives.
       </p>
       <div className="example-button-row">
-        <Button type="button" onClick={registerTool}>
+        <button type="button" onClick={registerTool}>
           Register tool
-        </Button>
-        <Button type="button" onClick={runTool} disabled={active === null}>
+        </button>
+        <button type="button" onClick={runTool} disabled={active === null}>
           Run tool
-        </Button>
-        <Button type="button" onClick={stopTool} disabled={active === null}>
+        </button>
+        <button type="button" onClick={stopTool} disabled={active === null}>
           Stop registration
-        </Button>
+        </button>
       </div>
       <p aria-live="polite" aria-atomic="true">
         {status}

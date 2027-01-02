@@ -1,20 +1,18 @@
 import { TanStackDevtools } from '@tanstack/preact-devtools'
-import { PackageJsonPanel } from './package-json-panel'
+import { PreactQueryDevtoolsPanel } from '@tanstack/preact-query-devtools'
 
 export default function DevtoolsExample() {
   return (
-    <>
-      <TanStackDevtools
-        eventBusConfig={{
-          connectToServerBus: true,
-        }}
-        plugins={[
-          {
-            name: 'Package.json',
-            render: () => <PackageJsonPanel />,
-          },
-        ]}
-      />
-    </>
+    <TanStackDevtools
+      eventBusConfig={{
+        connectToServerBus: true,
+      }}
+      plugins={[
+        {
+          name: 'TanStack Query',
+          render: <PreactQueryDevtoolsPanel />,
+        },
+      ]}
+    />
   )
 }
