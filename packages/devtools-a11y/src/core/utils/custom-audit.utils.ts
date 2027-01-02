@@ -432,7 +432,7 @@ function checkClickHandlerOnNonInteractive(
         ruleId: 'click-handler-on-non-interactive',
         impact: 'moderate',
         message:
-          'Element has a click handler and tabindex but no keyboard event handler. Add onKeyDown/onKeyPress to handle Enter/Space keys.',
+          'Element has a click handler and tabindex but no keyboard event handler. Add onKeyDown to handle Enter/Space keys.',
         help: 'Interactive elements should respond to keyboard events',
         helpUrl:
           'https://www.w3.org/WAI/WCAG21/Understanding/keyboard-accessible',
