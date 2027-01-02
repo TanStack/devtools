@@ -1,5 +1,6 @@
 import type { InputSignalWithTransform, Type } from '@angular/core'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
+import type { CheckedProps, CustomProps, Simplify } from '../plugin-props'
 
 /**
  * The inputs a plugin receives: the plugin props, such as `theme`, merged with its own inputs.
@@ -83,8 +84,6 @@ export type TanStackDevtoolsAngularPluginRender<
   | (() =>
       | TanStackDevtoolsAngularPluginRenderFn<T>
       | Promise<LoadedRenderFn<T>>)
-
-type Simplify<T> = { [TKey in keyof T]: T[TKey] }
 
 /**
  * The names of the signal inputs in `TInstance`, the instance type of a component: the ones declared
@@ -173,104 +172,14 @@ type ReceivedInputs<T, TInstance> = [TInstance] extends [never]
     ? T
     : ComponentInputs<TInstance>
 
-/**
- * `TKey` if it is a plugin prop that the devtools pass with a value `T` accepts.
- */
-type AcceptedPluginProp<
-  T,
-  TKey extends keyof T,
-> = TKey extends keyof TanStackDevtoolsPluginProps
-  ? TanStackDevtoolsPluginProps[TKey] extends T[TKey]
-    ? TKey
-    : never
-  : never
+type PluginInputs<T> = CustomProps<T> | (() => CustomProps<T>)
 
 /**
- * The plugin props that `T` does not accept as the devtools pass them. They are looked up from the
- * plugin props, so that the ones only covered by an index signature are checked too. A prop of type
- * `never` is left out, since no value can override it: a component without props can have the type
- * `Record<string, never>`.
- */
-type RejectedPluginProp<T> = {
-  [TKey in keyof TanStackDevtoolsPluginProps]-?: TKey extends keyof T
-    ? [T[TKey]] extends [never]
-      ? never
-      : TanStackDevtoolsPluginProps[TKey] extends T[TKey]
-        ? never
-        : TKey
-    : never
-}[keyof TanStackDevtoolsPluginProps] &
-  keyof T
-
-/**
- * The inputs passed to a plugin: the ones declared in `T`, with the plugin props optional since the
- * devtools already pass them. A plugin prop that `T` does not accept as the devtools pass it, such
- * as `theme: 'dark'`, is required, since it must be overridden. The keys are remapped instead of
- * using `Omit`, which would drop the known keys of `T` because of its index signature.
- */
-type CustomInputs<T> = T extends unknown
-  ? Simplify<
-      {
-        [
-          TKey in keyof T as Exclude<TKey, keyof TanStackDevtoolsPluginProps>
-        ]: T[TKey]
-      } & {
-        [TKey in keyof T as AcceptedPluginProp<T, TKey>]?: T[TKey]
-      } & {
-        [TKey in RejectedPluginProp<T>]: T[TKey]
-      }
-    >
-  : never
-
-type PluginInputs<T> = CustomInputs<T> | (() => CustomInputs<T>)
-
-/**
- * The plugin props that `T` does not accept as `undefined`.
- */
-type DefinedPluginProp<T> = {
-  [TKey in keyof TanStackDevtoolsPluginProps]-?: TKey extends keyof T
-    ? undefined extends T[TKey]
-      ? never
-      : TKey
-    : never
-}[keyof TanStackDevtoolsPluginProps] &
-  keyof T
-
-/**
- * The plugin props that `TPassed` can set to `undefined` although `T` does not accept it. Only the
- * members of `TPassed` that are meant for `T` are checked. A prop that is optional and never has a
- * value is ignored, since TypeScript adds such props when it unites object literals, as in
- * `condition ? { theme: 'dark' } : {}`. So is a prop of type `any`, such as the ones of a
- * `Record<string, any>`.
- */
-type UndefinedPluginProp<T, TPassed> =
-  TPassed extends CustomInputs<T>
-    ? {
-        [
-          TKey in keyof TPassed & DefinedPluginProp<T>
-        ]-?: unknown extends TPassed[TKey]
-          ? never
-          : undefined extends TPassed[TKey]
-            ? Pick<TPassed, TKey> extends { [TPassedKey in TKey]?: undefined }
-              ? {} extends Pick<TPassed, TKey>
-                ? never
-                : TKey
-              : TKey
-            : never
-      }[keyof TPassed & DefinedPluginProp<T>]
-    : never
-
-/**
- * `CustomInputs`, without an `undefined` plugin prop in the inputs passed to a plugin, `TPassed`,
- * unless `T` accepts it. An optional prop also accepts an explicit `undefined`, which would override
- * the value the devtools pass. Each member of a union is checked on its own.
+ * `CheckedProps` as a single object type. TypeScript does not report a misspelled input in what a
+ * function returns when its expected type is an intersection.
  */
 type CheckedInputs<T, TPassed> = T extends unknown
-  ? Simplify<
-      CustomInputs<T> & {
-        [TKey in UndefinedPluginProp<T, TPassed>]: T[TKey]
-      }
-    >
+  ? Simplify<CheckedProps<T, TPassed>>
   : never
 
 type InputsFn = (...args: any) => unknown
@@ -294,7 +203,7 @@ type PassedInputs<T, TPassed> = unknown extends TPassed
  * The arguments of a plugin: `inputs` can only be left out when none of them is required.
  */
 type PluginArgs<T, TPassed> =
-  {} extends CustomInputs<T>
+  {} extends CustomProps<T>
     ? [inputs?: PassedInputs<T, TPassed>]
     : [inputs: PassedInputs<T, TPassed>]
 

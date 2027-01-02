@@ -35,6 +35,8 @@ export default mergeConfig(
   tanstackViteConfig({
     entry: ['./src/react/index.ts'],
     srcDir: './src/react',
+    // 'tsup.config.ts' creates the declarations.
+    exclude: ['./src/react'],
     outDir: './dist/react',
     cjs: false,
   }),

@@ -20,6 +20,8 @@ export default mergeConfig(
   tanstackViteConfig({
     entry: ['./src/svelte/index.ts'],
     srcDir: './src/svelte',
+    // 'tsup.config.ts' creates the declarations.
+    exclude: ['./src/svelte'],
     outDir: './dist/svelte',
     cjs: false,
   }),

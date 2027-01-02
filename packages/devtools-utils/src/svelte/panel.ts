@@ -2,6 +2,7 @@ import DevtoolsPanel from './DevtoolsPanel.svelte'
 import NoOp from './NoOp.svelte'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { Component } from 'svelte'
+import type { CorePanel } from '../core-panel'
 
 /**
  * The props accepted by the panels of {@link createSveltePanel}: the theme, and whether the
@@ -33,11 +34,7 @@ export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
  */
 export function createSveltePanel<
   TComponentProps extends DevtoolsPanelProps,
-  TCoreDevtoolsClass extends {
-    mount: (el: HTMLElement, props: TComponentProps) => void
-    unmount: () => void
-    update?: (props: TComponentProps) => boolean | void
-  },
+  TCoreDevtoolsClass extends CorePanel<TComponentProps>,
 >(
   CoreClass: new () => TCoreDevtoolsClass,
 ): [Component<TComponentProps>, Component<TComponentProps>] {

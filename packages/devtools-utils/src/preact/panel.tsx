@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'preact/hooks'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
+import type { CorePanel } from '../core-panel'
 
 /**
  * The props accepted by the panels of {@link createPreactPanel}: the theme, and whether the
@@ -34,11 +35,7 @@ export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
  */
 export function createPreactPanel<
   TComponentProps extends DevtoolsPanelProps,
-  TCoreDevtoolsClass extends {
-    mount: (el: HTMLElement, props: TanStackDevtoolsPluginProps) => void
-    unmount: () => void
-    update?: (props: TanStackDevtoolsPluginProps) => boolean | void
-  },
+  TCoreDevtoolsClass extends CorePanel,
 >(CoreClass: new () => TCoreDevtoolsClass) {
   /**
    * Hosts the core, and passes on its props when one of their values changes.

@@ -1,5 +1,6 @@
 import { computed, effect, signal, untracked } from '@angular/core'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
+import type { CorePanel } from '../core-panel'
 import type { TanStackDevtoolsAngularPluginRenderFn } from './plugin'
 
 /**
@@ -10,19 +11,9 @@ export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {
   [key: string]: any
 }
 
-interface BaseCorePanelClass {
-  [key: string]: any
-  mount: <T extends HTMLElement>(
-    el: T,
-    props: TanStackDevtoolsPluginProps,
-  ) => void
-  unmount: () => void
-  update?: (props: TanStackDevtoolsPluginProps) => boolean | void
-}
-
 type CoreClassConstructor<
   TComponentProps extends DevtoolsPanelProps,
-  TCoreDevtoolsClass extends BaseCorePanelClass,
+  TCoreDevtoolsClass extends CorePanel,
 > = new (props: TComponentProps) => TCoreDevtoolsClass
 
 type AngularPanel<TComponentProps extends DevtoolsPanelProps> =
@@ -36,7 +27,7 @@ type AngularPanel<TComponentProps extends DevtoolsPanelProps> =
  */
 function isPanelClassConstructor<
   TComponentProps extends DevtoolsPanelProps,
-  TCoreDevtoolsClass extends BaseCorePanelClass,
+  TCoreDevtoolsClass extends CorePanel,
 >(o: any): o is CoreClassConstructor<TComponentProps, TCoreDevtoolsClass> {
   return !!o.prototype
 }
@@ -67,7 +58,7 @@ function isPanelClassConstructor<
  */
 export function createAngularPanel<
   TComponentProps extends DevtoolsPanelProps,
-  TCoreDevtoolsClass extends BaseCorePanelClass,
+  TCoreDevtoolsClass extends CorePanel,
 >(
   CoreClass:
     | CoreClassConstructor<TanStackDevtoolsPluginProps, TCoreDevtoolsClass>
