@@ -233,7 +233,12 @@
         },
         {
           "label": "preact",
-          "children": []
+          "children": [
+            {
+              "label": "A11y",
+              "to": "framework/preact/examples/a11y-devtools"
+            }
+          ]
         },
         {
           "label": "solid",
@@ -245,11 +250,29 @@
           ]
         },
         {
+          "label": "vue",
+          "children": [
+            {
+              "label": "A11y",
+              "to": "framework/vue/examples/a11y-devtools"
+            }
+          ]
+        },
+        {
           "label": "angular",
           "children": [
             {
               "label": "A11y",
               "to": "framework/angular/examples/a11y-devtools"
+            }
+          ]
+        },
+        {
+          "label": "svelte",
+          "children": [
+            {
+              "label": "A11y",
+              "to": "framework/svelte/examples/a11y-devtools"
             }
           ]
         }

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import solid from '@solidjs/vite-plugin'
+import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { tanstackViteConfig } from '@tanstack/vite-config'
 import { defineConfig, mergeConfig } from 'vitest/config'
 import packageJson from './package.json'
@@ -10,6 +11,8 @@ const config = defineConfig({
     solid({
       ssr: process.env.VITEST !== 'true',
     }) as any satisfies Plugin,
+    // The tests load the Svelte adapter of '@tanstack/devtools-utils' from its source
+    process.env.VITEST === 'true' && svelte(),
   ],
   test: {
     name: packageJson.name,
@@ -28,11 +31,20 @@ const config = defineConfig({
       '@tanstack/devtools-utils/angular': fileURLToPath(
         new URL('../devtools-utils/src/angular/index.ts', import.meta.url),
       ),
+      '@tanstack/devtools-utils/preact': fileURLToPath(
+        new URL('../devtools-utils/src/preact/index.ts', import.meta.url),
+      ),
       '@tanstack/devtools-utils/react': fileURLToPath(
         new URL('../devtools-utils/src/react/index.ts', import.meta.url),
       ),
       '@tanstack/devtools-utils/solid': fileURLToPath(
         new URL('../devtools-utils/src/solid/index.ts', import.meta.url),
+      ),
+      '@tanstack/devtools-utils/svelte': fileURLToPath(
+        new URL('../devtools-utils/src/svelte/index.ts', import.meta.url),
+      ),
+      '@tanstack/devtools-utils/vue': fileURLToPath(
+        new URL('../devtools-utils/src/vue/index.ts', import.meta.url),
       ),
     },
   },
@@ -48,6 +60,12 @@ export default mergeConfig(
       './src/react/production.ts',
       './src/solid/index.ts',
       './src/solid/production.ts',
+      './src/preact/index.ts',
+      './src/preact/production.ts',
+      './src/vue/index.ts',
+      './src/vue/production.ts',
+      './src/svelte/index.ts',
+      './src/svelte/production.ts',
       './src/angular/index.ts',
       './src/angular/production.ts',
     ],

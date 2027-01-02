@@ -1,8 +1,10 @@
 import { defineConfig } from 'oxlint'
 import rootConfig, {
+  preactConfig,
   reactConfig,
   reactJsxConfig,
   solidConfig,
+  vueConfig,
 } from '../../oxlint.config.ts'
 
 export default defineConfig({
@@ -21,6 +23,18 @@ export default defineConfig({
       files: ['src/react/**/*.{jsx,tsx}'],
       plugins: reactJsxConfig.plugins,
       rules: reactJsxConfig.rules,
+    },
+    {
+      files: ['src/preact/**'],
+      // The Preact rules turn on 'no-undef', and the bundler of the app replaces `process.env.NODE_ENV`
+      globals: { process: 'readonly' },
+      plugins: preactConfig.plugins,
+      rules: preactConfig.rules,
+    },
+    {
+      files: ['src/vue/**'],
+      plugins: vueConfig.plugins,
+      rules: vueConfig.rules,
     },
     {
       // The panel in `core` is written in Solid, so its tests are too

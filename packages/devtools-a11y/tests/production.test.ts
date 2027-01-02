@@ -18,6 +18,9 @@ vi.mock(import('@tanstack/devtools-utils/solid'), async (importOriginal) => {
     ),
   }
 })
+vi.mock(import('@tanstack/devtools-utils/preact'), { spy: true })
+vi.mock(import('@tanstack/devtools-utils/vue'), { spy: true })
+vi.mock(import('@tanstack/devtools-utils/svelte'), { spy: true })
 vi.mock(import('@tanstack/devtools-utils/angular'), async (importOriginal) => {
   const original = await importOriginal()
   return {
@@ -46,6 +49,24 @@ describe('production entries', () => {
       importEntry: () => import('../src/solid/production/A11yDevtools'),
       createPanel: async () =>
         (await import('@tanstack/devtools-utils/solid')).createSolidPanel,
+    },
+    {
+      framework: 'preact',
+      importEntry: () => import('../src/preact/production/A11yDevtools'),
+      createPanel: async () =>
+        (await import('@tanstack/devtools-utils/preact')).createPreactPanel,
+    },
+    {
+      framework: 'vue',
+      importEntry: () => import('../src/vue/production/A11yDevtools'),
+      createPanel: async () =>
+        (await import('@tanstack/devtools-utils/vue')).createVuePanel,
+    },
+    {
+      framework: 'svelte',
+      importEntry: () => import('../src/svelte/production/A11yDevtools'),
+      createPanel: async () =>
+        (await import('@tanstack/devtools-utils/svelte')).createSveltePanel,
     },
     {
       framework: 'angular',

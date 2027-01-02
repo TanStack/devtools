@@ -1,0 +1,22 @@
+{
+  "name": "@tanstack/devtools-example-svelte-a11y-devtools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=3002",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:types": "svelte-check"
+  },
+  "dependencies": {
+    "@tanstack/devtools-a11y": "^0.4.1",
+    "@tanstack/svelte-devtools": "^0.1.11",
+    "svelte": "^5.0.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^6.0.0",
+    "svelte-check": "^4.2.0",
+    "typescript": "~5.9.2",
+    "vite": "^8.0.0"
+  }
+}

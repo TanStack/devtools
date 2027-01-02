@@ -63,6 +63,42 @@
         "default": "./dist/esm/solid/production.js"
       }
     },
+    "./preact": {
+      "import": {
+        "types": "./dist/esm/preact/index.d.ts",
+        "default": "./dist/esm/preact/index.js"
+      }
+    },
+    "./preact/production": {
+      "import": {
+        "types": "./dist/esm/preact/production.d.ts",
+        "default": "./dist/esm/preact/production.js"
+      }
+    },
+    "./vue": {
+      "import": {
+        "types": "./dist/esm/vue/index.d.ts",
+        "default": "./dist/esm/vue/index.js"
+      }
+    },
+    "./vue/production": {
+      "import": {
+        "types": "./dist/esm/vue/production.d.ts",
+        "default": "./dist/esm/vue/production.js"
+      }
+    },
+    "./svelte": {
+      "import": {
+        "types": "./dist/esm/svelte/index.d.ts",
+        "default": "./dist/esm/svelte/index.js"
+      }
+    },
+    "./svelte/production": {
+      "import": {
+        "types": "./dist/esm/svelte/production.d.ts",
+        "default": "./dist/esm/svelte/production.js"
+      }
+    },
     "./angular": {
       "import": {
         "types": "./dist/esm/angular/index.d.ts",
@@ -106,13 +142,16 @@
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.0",
-    "preact": "^11.0.1"
+    "@sveltejs/vite-plugin-svelte": "^6.0.0",
+    "preact": "^11.0.1",
+    "svelte": "^5.0.0"
   },
   "peerDependencies": {
     "@angular/core": ">=19.0.0",
     "@types/react": ">=17.0.0",
     "preact": ">=10.0.0",
     "react": ">=17.0.0",
+    "svelte": ">=5.0.0",
     "vue": ">=3.2.0"
   },
   "peerDependenciesMeta": {
@@ -123,6 +162,9 @@
       "optional": true
     },
     "react": {
+      "optional": true
+    },
+    "svelte": {
       "optional": true
     },
     "vue": {
