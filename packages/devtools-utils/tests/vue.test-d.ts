@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import { defineComponent } from 'vue'
+import { constructCoreClass } from '../src/solid/class'
 import { createVuePanel, createVuePlugin } from '../src/vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type {
@@ -69,6 +70,41 @@ describe('createVuePanel', () => {
 
     // @ts-expect-error `update` must accept the plugin props
     createVuePanel(CoreClassWithInvalidUpdate)
+  })
+
+  it('should accept a core class whose `mount` requires the props', () => {
+    class CoreClassWithRequiredProps {
+      constructor(_props: CustomProps) {}
+      mount(_el: HTMLElement, _props: TanStackDevtoolsPluginProps) {}
+      unmount() {}
+    }
+
+    const [Panel, NoOpPanel] = createVuePanel(CoreClassWithRequiredProps)
+
+    expectTypeOf(Panel).toEqualTypeOf<
+      DefineComponent<{
+        devtoolsProps: CustomProps
+      }>
+    >()
+    expectTypeOf(NoOpPanel).toEqualTypeOf<typeof Panel>()
+  })
+
+  it('should accept the core classes of `constructCoreClass`', () => {
+    const [DevtoolsCore, NoOpDevtoolsCore] = constructCoreClass(() =>
+      Promise.resolve({ default: () => null }),
+    )
+    const [Panel, NoOpPanel] = createVuePanel(DevtoolsCore)
+
+    expectTypeOf(Panel).toEqualTypeOf<
+      DefineComponent<{
+        devtoolsProps: DevtoolsPanelProps
+      }>
+    >()
+    expectTypeOf(NoOpPanel).toEqualTypeOf<typeof Panel>()
+
+    const [PanelOfNoOpCore] = createVuePanel(NoOpDevtoolsCore)
+
+    expectTypeOf(PanelOfNoOpCore).toEqualTypeOf<typeof Panel>()
   })
 })
 

@@ -31,7 +31,7 @@ export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
 export function createVuePanel<
   TComponentProps extends DevtoolsPanelProps,
   TCoreDevtoolsClass extends {
-    mount: (el: HTMLElement, props?: TanStackDevtoolsPluginProps) => void
+    mount: (el: HTMLElement, props: TanStackDevtoolsPluginProps) => void
     update?: (props: TanStackDevtoolsPluginProps) => boolean | void
     unmount: () => void
   },
