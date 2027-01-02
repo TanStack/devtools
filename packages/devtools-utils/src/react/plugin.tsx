@@ -1,6 +1,22 @@
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { JSX } from 'react'
+import type { ReactNode } from 'react'
 import type { DevtoolsPanelProps } from './panel'
+
+/**
+ * `T` without `{}`, which `ReactNode` includes in the types of React 17 and older, and which accepts
+ * any object.
+ */
+type WithoutEmptyObject<T> = T extends unknown
+  ? {} extends T
+    ? never
+    : T
+  : never
+
+/**
+ * What a component can return, except a promise: React does not support async components on the
+ * client.
+ */
+type RenderedNode = Exclude<WithoutEmptyObject<ReactNode>, Promise<unknown>>
 
 type Simplify<T> = { [TKey in keyof T]: T[TKey] }
 
@@ -174,7 +190,7 @@ export function createReactPlugin<
    * The component rendered in the pane. It receives the plugin props, such as `theme`, merged with
    * the extra props.
    */
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => RenderedNode
 }) {
   /**
    * Builds the plugin to pass to the `plugins` of the devtools.
