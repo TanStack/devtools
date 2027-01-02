@@ -26,6 +26,16 @@ describe('createVuePlugin', () => {
     })
   })
 
+  it('should return empty props when called without them', () => {
+    const [Plugin, NoOpPlugin] = createVuePlugin(
+      'Test',
+      defineComponent({ setup: () => () => null }),
+    )
+
+    expect(Plugin().props).toStrictEqual({})
+    expect(NoOpPlugin().props).toStrictEqual({})
+  })
+
   it('should render the component of the plugin', () => {
     const [Plugin] = createVuePlugin('Test', Component)
     const { component, props } = Plugin({ extra: 'value' })
