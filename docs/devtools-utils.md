@@ -514,7 +514,7 @@ The type of a component does not tell everything about its inputs:
 
 - All inferred inputs are optional, since `input.required()` has the same type as `input()` with an initial value.
 - An input with a `transform` takes the type of the value before the transform.
-- An input with an `alias` is only known by the name of its property.
+- An input with an `alias` is only known by the name of its property. The devtools accept that name as well as the alias. To pass the alias to `Plugin`, declare it in the type argument.
 - An `@Input()` has the type of any other property, so it accepts any value. A component without a signal input accepts any inputs.
 - The names of `protected` and `private` properties are not known, although they can be inputs. A component that has one only gets the types of its known inputs checked, and accepts any other name.
 
