@@ -275,7 +275,7 @@ import { TanStackDevtools } from '@tanstack/angular-devtools'
 export class AppComponent {}
 ```
 
-To add plugins, define them as an array and pass them via the `[plugins]` input. Angular uses `component` instead of `render` in plugin definitions:
+To add plugins, define them as an array and pass them via the `[plugins]` input. In Angular, `render` takes a component class, or an arrow function that returns or loads one:
 
 ```typescript
 import { Component } from '@angular/core'
@@ -294,7 +294,7 @@ import { AngularQueryDevtoolsPanel } from '@tanstack/angular-query-devtools'
 })
 export class AppComponent {
   plugins: Array<TanStackDevtoolsAngularPlugin> = [
-    { name: 'Angular Query', component: AngularQueryDevtoolsPanel },
+    { name: 'Angular Query', render: AngularQueryDevtoolsPanel },
   ]
 }
 ```

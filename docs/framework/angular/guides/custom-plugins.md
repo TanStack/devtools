@@ -155,7 +155,7 @@ app.component.ts
 import { Component } from '@angular/core'
 import { TanStackDevtools } from '@tanstack/angular-devtools'
 import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
-import { DevtoolPanelComponent } from './devtool-panel.component'
+import { DevtoolPanel } from './DevtoolPanel'
 
 @Component({
   selector: 'app-root',
@@ -168,7 +168,7 @@ import { DevtoolPanelComponent } from './devtool-panel.component'
 })
 export class AppComponent {
   plugins: Array<TanStackDevtoolsAngularPlugin> = [
-    { name: 'Custom devtools', component: DevtoolPanel },
+    { name: 'Custom devtools', render: DevtoolPanel },
   ]
 }
 ```
@@ -190,7 +190,7 @@ TanStackDevtools debugging mode can be activated like so:
 })
 export class App {
   plugins: Array<TanStackDevtoolsAngularPlugin> = [
-    { name: 'Custom devtools', component: DevtoolPanel },
+    { name: 'Custom devtools', render: DevtoolPanel },
   ]
 }
 ```
