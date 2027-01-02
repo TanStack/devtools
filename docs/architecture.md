@@ -247,6 +247,9 @@ Listens for `install-devtools` events from the devtools UI, runs the package man
 ### Connection injection (`@tanstack/devtools:connection-injection`)
 Defines the placeholders `__TANSTACK_DEVTOOLS_PORT__`, `__TANSTACK_DEVTOOLS_HOST__` and `__TANSTACK_DEVTOOLS_PROTOCOL__` in the event bus client code by importing them from a virtual module that exports the actual values from the running dev server, so the client automatically connects to the correct server. Browsers cache pre-bundled dependencies across dev server restarts but not the virtual module, so a changed port is picked up on the next page load.
 
+### Runtime bridge (`@tanstack/devtools:runtime-bridge-entries`)
+Some servers, such as Nitro v3 and Cloudflare, run your server code in a separate worker during development, where events cannot reach the server event bus directly. The plugin imports a small bridge in the server entries of your application. It forwards events between the worker and the Vite dev server, also for event clients inside installed packages.
+
 ## WebMCP Tools
 
 `@tanstack/devtools-webmcp` registers WebMCP tools on the page. A browser agent calls those tools during development. The package has no runtime dependencies.
