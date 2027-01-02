@@ -27,6 +27,12 @@ export type TanStackDevtoolsVuePlugin = {
    * Extra props for `component`. They override the plugin props of the same name.
    */
   props?: Record<string, any>
+  /**
+   * Set this to `true` to open the plugin when the devtools load with no plugin open. A plugin that
+   * is the only one opens either way.
+   * @defaultValue false
+   */
+  defaultOpen?: boolean
 }
 
 /**

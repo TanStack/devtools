@@ -327,6 +327,25 @@ describe('TanStackDevtools', () => {
     expect(second.textContent).toBe('Title')
   })
 
+  it('should pass the `id` and `defaultOpen` of each plugin to the core', () => {
+    app = createApp(TanStackDevtools, {
+      plugins: [
+        { id: 'open', name: 'Open', component: Probe, defaultOpen: true },
+        { id: 'closed', name: 'Closed', component: Probe, defaultOpen: false },
+        { id: 'unset', name: 'Unset', component: Probe },
+      ],
+    })
+    app.mount(root)
+
+    expect(
+      plugins.map(({ id, defaultOpen }) => ({ id, defaultOpen })),
+    ).toStrictEqual([
+      { id: 'open', defaultOpen: true },
+      { id: 'closed', defaultOpen: false },
+      { id: 'unset', defaultOpen: undefined },
+    ])
+  })
+
   it('should pass removed `customTrigger` and `openSourceUrl` to `setConfig` as `undefined`', async () => {
     const config = shallowRef<Partial<TanStackDevtoolsConfig>>({
       customTrigger: () => {},

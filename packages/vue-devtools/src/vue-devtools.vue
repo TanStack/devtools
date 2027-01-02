@@ -49,6 +49,7 @@ const div = ref<HTMLElement>()
 function getPlugin(plugin: TanStackDevtoolsVuePlugin): TanStackDevtoolsPlugin {
   return {
     id: plugin.id,
+    defaultOpen: plugin.defaultOpen,
     name:
       typeof plugin.name === 'string'
         ? plugin.name
