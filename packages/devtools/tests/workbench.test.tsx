@@ -1558,6 +1558,14 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(stringControl.className).not.toBe('')
     expect(stringHeading).not.toHaveAttribute('style')
     expect(callbackHeading).toHaveStyle({ all: 'initial' })
+    // The reset also drops the theme color the control sets, so the heading takes
+    // it back after the reset. jsdom does not resolve `all`, so this checks the
+    // declarations and `plugin-titles.spec.ts` checks the color on screen.
+    expect(callbackHeading).toHaveAttribute(
+      // oxlint-disable-next-line jest-dom/prefer-to-have-style -- 'toHaveStyle' compares computed styles, which are the same with and without the color here
+      'style',
+      'all: initial; color: inherit;',
+    )
     expect(
       authoredStyleRules().some(
         (rule) =>
