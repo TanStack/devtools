@@ -257,16 +257,16 @@ Install the devtools:
 npm install -D @tanstack/angular-devtools
 ```
 
-Add the `TanStackDevtoolsComponent` to the root of your application:
+Add the `TanStackDevtools` component to the root of your application:
 
 ```typescript
 import { Component } from '@angular/core'
-import { TanStackDevtoolsComponent } from '@tanstack/angular-devtools'
+import { TanStackDevtools } from '@tanstack/angular-devtools'
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [TanStackDevtoolsComponent],
+  imports: [TanStackDevtools],
   template: `
     <app-content />
     <tanstack-devtools />
@@ -279,14 +279,14 @@ To add plugins, define them as an array and pass them via the `[plugins]` input.
 
 ```typescript
 import { Component } from '@angular/core'
-import { TanStackDevtoolsComponent } from '@tanstack/angular-devtools'
+import { TanStackDevtools } from '@tanstack/angular-devtools'
 import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
 import { AngularQueryDevtoolsPanel } from '@tanstack/angular-query-devtools'
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [TanStackDevtoolsComponent],
+  imports: [TanStackDevtools],
   template: `
     <app-content />
     <tanstack-devtools [plugins]="plugins" />

@@ -186,7 +186,7 @@ TanStackDevtools debugging mode can be activated like so:
       [plugins]="plugins"
     />
   `,
-  imports: [TanStackDevtoolsComponent],
+  imports: [TanStackDevtools],
 })
 export class App {
   plugins: Array<TanStackDevtoolsAngularPlugin> = [
