@@ -206,7 +206,8 @@
         {
           "label": "svelte",
           "children": [
-            { "label": "Basic", "to": "framework/svelte/examples/basic" }
+            { "label": "Basic", "to": "framework/svelte/examples/basic" },
+            { "label": "Custom Devtools", "to": "framework/svelte/examples/custom-devtools" }
           ]
         }
       ]
