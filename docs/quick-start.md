@@ -291,8 +291,8 @@ To add plugins, define them as an array and pass them via the `[plugins]` input.
 ```typescript
 import { Component } from '@angular/core'
 import { TanStackDevtools } from '@tanstack/angular-devtools'
+import { QueryDevtoolsPanel } from './query-devtools-panel'
 import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
-import { AngularQueryDevtoolsPanel } from '@tanstack/angular-query-devtools'
 
 @Component({
   selector: 'app-root',
@@ -305,10 +305,12 @@ import { AngularQueryDevtoolsPanel } from '@tanstack/angular-query-devtools'
 })
 export class AppComponent {
   plugins: Array<TanStackDevtoolsAngularPlugin> = [
-    { name: 'Angular Query', render: AngularQueryDevtoolsPanel },
+    { name: 'Angular Query', render: QueryDevtoolsPanel },
   ]
 }
 ```
+
+`QueryDevtoolsPanel` is a local component that renders the panel from `@tanstack/angular-query-devtools`. See the [Angular basic setup](./framework/angular/basic-setup) for its code.
 
 ## Vite Plugin
 
