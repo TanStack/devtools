@@ -51,6 +51,20 @@ interface CustomInputs extends OptionalPluginProps {
 
 type PluginInputs<T> = T | (() => T)
 
+// Exported, so 'tsc' also checks that its return type can be written to a declaration file.
+export function createLocalPlugin() {
+  class LocalComponent {
+    label = input('')
+    private secret = ''
+
+    get state() {
+      return this.secret
+    }
+  }
+
+  return createAngularPlugin({ name: 'Test', render: LocalComponent })
+}
+
 describe('createAngularPanel', () => {
   it('should type the panel as a render function with the given component props', () => {
     const [Panel] = createAngularPanel<CustomProps, CoreClass>(CoreClass)
@@ -519,6 +533,14 @@ describe('createAngularPlugin', () => {
     NullablePlugin({ labels: 'x' })
   })
 
+  it('should infer the inputs of a component declared in an exported function', () => {
+    const [Plugin] = createLocalPlugin()
+
+    Plugin({ label: 'x' })
+    // @ts-expect-error - 'label' must be a string
+    Plugin({ label: 1 })
+  })
+
   it('should infer the inputs from a module with any other exports', () => {
     const [Plugin] = createAngularPlugin({
       name: 'Test',
@@ -566,8 +588,8 @@ describe('createAngularPlugin', () => {
     Plugin(() => ({ hidden: 'x' }))
     // @ts-expect-error - 'size' must be a number
     Plugin({ size: 'x', hidden: 'x' })
-    // @ts-expect-error - 'hide' is not a property
-    Plugin({ hide: 'x' })
+    // The names of its hidden properties are not known
+    Plugin({ other: 1 })
   })
 
   it('should accept an input with an alias when it is declared in the type argument', () => {

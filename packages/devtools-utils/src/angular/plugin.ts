@@ -127,22 +127,22 @@ type ComponentInstance<TRender> =
       : unknown
 
 /**
- * Whether the inputs of a {@link ComponentInstance} are known. It is `never` when `render` provides
- * no component at all.
+ * An index signature for a component with `protected` or `private` properties, which can be inputs
+ * too. `keyof` leaves them out, so their names are not known, but a copy of the type without them is
+ * not assignable to it.
  */
-type IsKnownInstance<TInstance> = [TInstance] extends [never]
-  ? false
-  : unknown extends TInstance
-    ? false
-    : true
+type HiddenInputs<TInstance> = [Simplify<TInstance>] extends [TInstance]
+  ? {}
+  : { [key: string]: any }
 
 /**
  * The inputs of a component with the instance type `TInstance`. They are all optional, since
  * `input.required()` has the same type as `input()` with an initial value. The other properties
- * accept any value, since they can be an `@Input()` with a `transform`.
+ * accept any value, since they can be an `@Input()` with a `transform`. Other inputs are only
+ * accepted with {@link HiddenInputs}.
  */
 type ComponentInputs<TInstance> = TInstance extends unknown
-  ? { [key: string]: any } & {
+  ? HiddenInputs<TInstance> & {
       [
         TKey in Exclude<keyof TInstance, keyof TanStackDevtoolsPluginProps>
       ]?: TKey extends SignalInputName<TInstance>
@@ -165,10 +165,13 @@ type SignalInputValue<TInput> =
 
 /**
  * The inputs a plugin receives: the ones of the component with the instance type `TInstance`, or `T`
- * if it is not known.
+ * if it is not known. `TInstance` is `never` when `render` provides no component at all.
  */
-type ReceivedInputs<T, TInstance> =
-  IsKnownInstance<TInstance> extends true ? ComponentInputs<TInstance> : T
+type ReceivedInputs<T, TInstance> = [TInstance] extends [never]
+  ? T
+  : unknown extends TInstance
+    ? T
+    : ComponentInputs<TInstance>
 
 /**
  * `TKey` if it is a plugin prop that the devtools pass with a value `T` accepts.
@@ -261,48 +264,13 @@ type UndefinedPluginProp<T, TPassed> =
  * unless `T` accepts it. An optional prop also accepts an explicit `undefined`, which would override
  * the value the devtools pass. Each member of a union is checked on its own.
  */
-type CheckedInputs<T, TPassed, TInstance> = T extends unknown
+type CheckedInputs<T, TPassed> = T extends unknown
   ? Simplify<
-      DeclaredInputs<CustomInputs<T>, TPassed, TInstance> & {
+      CustomInputs<T> & {
         [TKey in UndefinedPluginProp<T, TPassed>]: T[TKey]
       }
     >
   : never
-
-/**
- * The names in `TName` of the `protected` and `private` properties of `TInstance`, which can be
- * inputs too. `keyof` leaves them out, but a type with a public property of the same name does not
- * accept them. The signal inputs are only part of the comparison because TypeScript rejects types
- * that have no property in common.
- */
-type HiddenName<TInstance, TName> = TInstance extends unknown
-  ? TName extends string
-    ? TInstance extends { [TKey in TName]?: unknown } & {
-        [TKey in SignalInputName<TInstance>]: unknown
-      }
-      ? never
-      : TName
-    : never
-  : never
-
-/**
- * `TInputs` without its index signature when the component is known, so TypeScript reports an input
- * it does not have. The `protected` and `private` properties of the component accept any value.
- */
-type DeclaredInputs<TInputs, TPassed, TInstance> =
-  IsKnownInstance<TInstance> extends true
-    ? {
-        [
-          TKey in keyof TInputs as string extends TKey
-            ? never
-            : number extends TKey
-              ? never
-              : TKey
-        ]: TInputs[TKey]
-      } & {
-        [TKey in HiddenName<TInstance, keyof TPassed>]?: any
-      }
-    : TInputs
 
 type InputsFn = (...args: any) => unknown
 
@@ -312,34 +280,28 @@ type InputsFn = (...args: any) => unknown
  * leave what it returns unchecked. The first condition lets TypeScript infer `TPassed` from the
  * whole argument, and is only true when there is no argument to infer it from.
  */
-type PassedInputs<T, TPassed, TInstance> = unknown extends TPassed
+type PassedInputs<T, TPassed> = unknown extends TPassed
   ? PluginInputs<T> & TPassed
   : | ([Exclude<TPassed, InputsFn>] extends [never]
         ? never
-        : CheckedInputs<T, Exclude<TPassed, InputsFn>, TInstance>)
+        : CheckedInputs<T, Exclude<TPassed, InputsFn>>)
     | ([Extract<TPassed, InputsFn>] extends [never]
         ? never
-        : () => CheckedInputs<
-            T,
-            ReturnType<Extract<TPassed, InputsFn>>,
-            TInstance
-          >)
+        : () => CheckedInputs<T, ReturnType<Extract<TPassed, InputsFn>>>)
 
 /**
  * The arguments of a plugin: `inputs` can only be left out when none of them is required.
  */
-type PluginArgs<T, TPassed, TInstance> =
+type PluginArgs<T, TPassed> =
   {} extends CustomInputs<T>
-    ? [inputs?: PassedInputs<T, TPassed, TInstance>]
-    : [inputs: PassedInputs<T, TPassed, TInstance>]
+    ? [inputs?: PassedInputs<T, TPassed>]
+    : [inputs: PassedInputs<T, TPassed>]
 
 /**
  * The type of `Plugin` and `NoOpPlugin`. The `render` of the plugin they return takes any inputs, as
  * the devtools accept it: the ones declared in `T` are already checked when `inputs` is passed.
  */
-type AngularPlugin<T, TInstance> = <TPassed>(
-  ...args: PluginArgs<T, TPassed, TInstance>
-) => {
+type AngularPlugin<T> = <TPassed>(...args: PluginArgs<T, TPassed>) => {
   name: string
   id?: string
   defaultOpen?: boolean
@@ -348,12 +310,13 @@ type AngularPlugin<T, TInstance> = <TPassed>(
 }
 
 /**
- * The type of the plugins created with `T` and `render`, `TRender`. TypeScript cannot relate the
+ * The type of the plugins created with `T` and `render`, `TRender`. It only keeps the inputs of the
+ * component and not its type, since a declaration file cannot contain the type of a class declared
+ * in a function when it has `protected` or `private` properties. TypeScript cannot relate the
  * inputs of the component to `T` before both are known, so `createAngularPlugin` asserts it.
  */
 type CreatedPlugin<T, TRender> = AngularPlugin<
-  ReceivedInputs<T, ComponentInstance<TRender>>,
-  ComponentInstance<TRender>
+  ReceivedInputs<T, ComponentInstance<TRender>>
 >
 
 /**

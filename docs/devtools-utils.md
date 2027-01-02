@@ -489,6 +489,7 @@ The type of a component does not tell everything about its inputs:
 - An input with a `transform` takes the type of the value before the transform.
 - An input with an `alias` is only known by the name of its property.
 - An `@Input()` has the type of any other property, so it accepts any value. A component without a signal input accepts any inputs.
+- The names of `protected` and `private` properties are not known, although they can be inputs. A component that has one only gets the types of its known inputs checked, and accepts any other name.
 
 To require an input, or to type the ones that are not inferred, declare the inputs in the type argument. They then replace the inferred ones:
 
