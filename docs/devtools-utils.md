@@ -416,11 +416,14 @@ The Angular factory takes the plugin metadata and what to render in an options o
 **Signature:**
 
 ```ts
-function createAngularPlugin<T extends DevtoolsPluginProps>(options: {
+function createAngularPlugin<
+  T extends DevtoolsPluginProps,
+  TRender = unknown,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  render: NonNullable<TanStackDevtoolsAngularPluginRender<T>>
+  render: NonNullable<TanStackDevtoolsAngularPluginRender<T>> & TRender
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -456,7 +459,38 @@ The returned functions:
 - **`Plugin(inputs?)`** -- returns the plugin metadata, `render`, and `inputs`.
 - **`NoOpPlugin(inputs?)`** -- returns the same metadata with `render: null`, which renders nothing. It ignores `inputs`.
 
-Both have the same type and accept an `inputs` object, or a function that returns one and can read signals. The devtools pass the inputs of `Plugin` to what `render` provides. TypeScript cannot infer them from a component class, so declare them in the type argument. The inputs of a panel created with `createAngularPanel` are inferred:
+Both have the same type and accept an `inputs` object, or a function that returns one and can read signals. The devtools pass the inputs of `Plugin` to what `render` provides. TypeScript infers them from the signal inputs of the component (`input()`, `input.required()` and `model()`), also when a function returns or loads it, and from a panel created with `createAngularPanel`:
+
+```ts
+import { Component, input } from '@angular/core'
+import { createAngularPlugin } from '@tanstack/devtools-utils/angular'
+
+@Component({
+  selector: 'my-store-panel',
+  template: '{{ label() }}',
+})
+export class MyStorePanelComponent {
+  label = input('Store')
+}
+
+const [MyPlugin, NoOpPlugin] = createAngularPlugin({
+  name: 'My Store',
+  render: MyStorePanelComponent,
+})
+
+MyPlugin({ label: 'Cart' })
+MyPlugin({ label: 1 }) // Error: `label` takes a string
+MyPlugin({ title: 'Cart' }) // Error: the component has no `title`
+```
+
+The type of a component does not tell everything about its inputs:
+
+- All inferred inputs are optional, since `input.required()` has the same type as `input()` with an initial value.
+- An input with a `transform` takes the type of the value before the transform.
+- An input with an `alias` is only known by the name of its property.
+- An `@Input()` has the type of any other property, so it accepts any value. A component without a signal input accepts any inputs.
+
+To require an input, or to type the ones that are not inferred, declare the inputs in the type argument. They then replace the inferred ones:
 
 ```ts
 import { createAngularPlugin } from '@tanstack/devtools-utils/angular'
@@ -478,7 +512,7 @@ const plugins = [MyPlugin({ label: 'Cart' })]
 - The required inputs you declare are required. If no input is required, the argument can be left out, as in `MyPlugin()`.
 - `theme`, `devtoolsOpen` and `visible` are optional, since `@tanstack/angular-devtools` already passes them. A value you pass overrides the one from the devtools, so `theme: 'dark'` keeps the panel dark when the devtools theme changes. For the same reason, `undefined` is only accepted when the declared type accepts it.
 - One of these props is required when its type does not accept every value the devtools pass, such as `theme: 'dark'`, so that it is always overridden.
-- Inputs that are not declared are accepted without a type check.
+- With a type argument, inputs that are not declared are accepted without a type check.
 
 ### createAngularPanel
 

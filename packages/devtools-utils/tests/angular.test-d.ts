@@ -1,3 +1,4 @@
+import { Input, input, model, numberAttribute } from '@angular/core'
 import { describe, expectTypeOf, it } from 'vitest'
 import { createAngularPanel, createAngularPlugin } from '../src/angular'
 import type { Type } from '@angular/core'
@@ -20,6 +21,22 @@ class CoreClass {
 }
 
 class TestComponent {}
+
+class SignalComponent {
+  label = input.required<string>()
+  size = input(1)
+  note = input<string>()
+  count = input(0, { transform: (value: string | number) => Number(value) })
+  id = input.required({ transform: (value: number) => String(value) })
+  expanded = model(false)
+  selected = model.required<number>()
+  onSelect = input<(id: number) => void>()
+}
+
+class DecoratorComponent {
+  @Input() label = ''
+  @Input({ transform: numberAttribute }) count = 0
+}
 
 const loadModule = () =>
   Promise.resolve({ TestComponent, default: TestComponent })
@@ -344,6 +361,12 @@ describe('createAngularPlugin', () => {
       render: Panel,
     })
 
+    const [SignalPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: SignalComponent,
+    })
+
+    expectTypeOf(SignalPlugin({ label: 'x' })).toExtend<AcceptedPlugin>()
     expectTypeOf(Plugin({ extra: 'value' })).toExtend<AcceptedPlugin>()
     expectTypeOf(NoOpPlugin({ extra: 'value' })).toExtend<AcceptedPlugin>()
   })
@@ -372,6 +395,299 @@ describe('createAngularPlugin', () => {
     Plugin()
     Plugin({ label: 'x' })
     Plugin(() => ({ label: 'x' }))
+  })
+
+  it('should infer the inputs of a component from its signal inputs', () => {
+    const [Plugin, NoOpPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: SignalComponent,
+    })
+
+    Plugin({
+      label: 'x',
+      size: 2,
+      note: undefined,
+      count: '1',
+      id: 1,
+      expanded: true,
+      selected: 1,
+      onSelect: (id) => expectTypeOf(id).toEqualTypeOf<number>(),
+    })
+    Plugin(() => ({
+      label: 'x',
+      count: '1',
+      onSelect: (id) => expectTypeOf(id).toEqualTypeOf<number>(),
+    }))
+    NoOpPlugin({ label: 'x' })
+    expectTypeOf(NoOpPlugin).toEqualTypeOf<typeof Plugin>()
+    // @ts-expect-error - 'label' must be a string
+    Plugin({ label: 1 })
+    // @ts-expect-error - 'label' must be a string
+    Plugin(() => ({ label: 1 }))
+    // @ts-expect-error - 'count' takes a string or a number before its transform
+    Plugin({ count: true })
+    // @ts-expect-error - 'id' takes a number before its transform
+    Plugin({ id: 'x' })
+    // @ts-expect-error - 'expanded' must be a boolean
+    Plugin({ expanded: 'x' })
+    // @ts-expect-error - 'selected' must be a number
+    Plugin({ selected: 'x' })
+    // @ts-expect-error - 'label' must be a string
+    NoOpPlugin({ label: 1 })
+  })
+
+  it('should reject an input that the component does not have', () => {
+    const [Plugin, NoOpPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: SignalComponent,
+    })
+    const sharedInputs = { label: 'x', other: 1 }
+    const anyInputs: Record<string, any> = {}
+
+    Plugin(sharedInputs)
+    Plugin(() => sharedInputs)
+    Plugin(anyInputs)
+    Plugin(() => anyInputs)
+    // @ts-expect-error - 'labels' is not an input
+    Plugin({ labels: 'x' })
+    // @ts-expect-error - 'labels' is not an input
+    Plugin({ size: 2, labels: 'x' })
+    // @ts-expect-error - 'labels' is not an input
+    Plugin(() => ({ labels: 'x' }))
+    // @ts-expect-error - 'labels' is not an input
+    NoOpPlugin({ labels: 'x' })
+  })
+
+  it('should not require an input, since its type does not tell whether it is required', () => {
+    const [Plugin, NoOpPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: SignalComponent,
+    })
+
+    Plugin()
+    Plugin({})
+    Plugin(() => ({ theme: 'dark' }))
+    NoOpPlugin()
+  })
+
+  it('should infer the inputs of a component that is returned or loaded', () => {
+    const load = () =>
+      Promise.resolve({ SignalComponent, default: SignalComponent })
+    const [Plugin] = createAngularPlugin({
+      name: 'Test',
+      render: SignalComponent,
+    })
+    const [ReturnPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: () => SignalComponent,
+    })
+    const [ModulePlugin] = createAngularPlugin({
+      name: 'Test',
+      render: () => load(),
+    })
+    const [ThenPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: () => load().then((m) => m.SignalComponent),
+    })
+    const [AsyncPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: async () => (await load()).SignalComponent,
+    })
+    const [NullablePlugin] = createAngularPlugin({
+      name: 'Test',
+      render: () =>
+        load().then((m) => (Math.random() ? m.SignalComponent : null)),
+    })
+
+    expectTypeOf(ReturnPlugin).toEqualTypeOf<typeof Plugin>()
+    expectTypeOf(ModulePlugin).toEqualTypeOf<typeof Plugin>()
+    expectTypeOf(ThenPlugin).toEqualTypeOf<typeof Plugin>()
+    expectTypeOf(AsyncPlugin).toEqualTypeOf<typeof Plugin>()
+    expectTypeOf(NullablePlugin).toEqualTypeOf<typeof Plugin>()
+    ThenPlugin({ label: 'x' })
+    // @ts-expect-error - 'labels' is not an input
+    ReturnPlugin({ labels: 'x' })
+    // @ts-expect-error - 'labels' is not an input
+    ModulePlugin({ labels: 'x' })
+    // @ts-expect-error - 'labels' is not an input
+    ThenPlugin({ labels: 'x' })
+    // @ts-expect-error - 'label' must be a string
+    ThenPlugin({ label: 1 })
+    // @ts-expect-error - 'labels' is not an input
+    AsyncPlugin({ labels: 'x' })
+    // @ts-expect-error - 'labels' is not an input
+    NullablePlugin({ labels: 'x' })
+  })
+
+  it('should accept any inputs of a component with decorator inputs only', () => {
+    const [Plugin] = createAngularPlugin({
+      name: 'Test',
+      render: DecoratorComponent,
+    })
+
+    Plugin({ label: 'x', count: '1', other: 1 })
+    Plugin(() => ({ count: '1', other: 1 }))
+  })
+
+  it('should accept any value for a property that can be a decorator input', () => {
+    class MixedComponent extends DecoratorComponent {
+      size = input(1)
+      @Input() data: any
+      @Input() protected hidden = ''
+      @Input() private secret = ''
+      protected hiddenSize = input(1)
+
+      get state() {
+        return this.hidden + this.secret
+      }
+    }
+
+    const [Plugin] = createAngularPlugin({
+      name: 'Test',
+      render: MixedComponent,
+    })
+
+    Plugin({ size: 2, count: '1', data: 1 })
+    Plugin({ hidden: 'x', secret: 'x', hiddenSize: 2 })
+    Plugin(() => ({ hidden: 'x' }))
+    // @ts-expect-error - 'size' must be a number
+    Plugin({ size: 'x', hidden: 'x' })
+    // @ts-expect-error - 'hide' is not a property
+    Plugin({ hide: 'x' })
+  })
+
+  it('should accept an input with an alias when it is declared in the type argument', () => {
+    class AliasComponent {
+      label = input('', { alias: 'text' })
+    }
+
+    const [Plugin] = createAngularPlugin({
+      name: 'Test',
+      render: AliasComponent,
+    })
+    const [DeclaredPlugin] = createAngularPlugin<
+      DevtoolsPluginProps & { text: string }
+    >({ name: 'Test', render: AliasComponent })
+
+    DeclaredPlugin({ text: 'x' })
+    // @ts-expect-error - the type of an input does not have its alias
+    Plugin({ text: 'x' })
+  })
+
+  it('should check the plugin props against the signal inputs of the same name', () => {
+    class WiderComponent {
+      theme = input<'light' | 'dark' | 'system'>('system')
+      visible = input(true)
+      devtoolsOpen = input.required<boolean>()
+    }
+    class OptionalComponent {
+      theme = input<'light' | 'dark'>()
+    }
+    class DarkComponent {
+      theme = input.required<'dark'>()
+    }
+
+    const [WiderPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: WiderComponent,
+    })
+    const [OptionalPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: OptionalComponent,
+    })
+    const [DarkPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: DarkComponent,
+    })
+
+    WiderPlugin()
+    WiderPlugin({ theme: 'system', visible: undefined })
+    OptionalPlugin({ theme: undefined })
+    DarkPlugin({ theme: 'dark' })
+    // @ts-expect-error - 'theme' must not be undefined
+    WiderPlugin({ theme: undefined })
+    // @ts-expect-error - the devtools can pass another theme
+    DarkPlugin()
+  })
+
+  it('should infer the inputs of each component that the render can provide', () => {
+    const condition = true as boolean
+    const functionalComponent = () => () => {}
+
+    class OtherComponent {
+      other = input(1)
+    }
+
+    const [Plugin] = createAngularPlugin({
+      name: 'Test',
+      render: condition ? SignalComponent : OtherComponent,
+    })
+    const [DecoratorPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: () =>
+        Promise.resolve(condition ? SignalComponent : DecoratorComponent),
+    })
+    const [FunctionalPlugin] = createAngularPlugin({
+      name: 'Test',
+      render: () =>
+        Promise.resolve().then(() =>
+          condition ? SignalComponent : functionalComponent,
+        ),
+    })
+
+    Plugin({ label: 'x' })
+    Plugin({ other: 2 })
+    DecoratorPlugin({ unknown: 1 })
+    FunctionalPlugin({ unknown: 1 })
+    // @ts-expect-error - 'labels' is not an input of either component
+    Plugin({ labels: 'x' })
+  })
+
+  it('should accept any inputs when the type of the component is not known', () => {
+    const anyComponent: any = SignalComponent
+    const anyType: Type<any> = SignalComponent
+    const unknownType: Type<unknown> = SignalComponent
+
+    createAngularPlugin({ name: 'Test', render: anyComponent })[0]({ other: 1 })
+    createAngularPlugin({ name: 'Test', render: anyType })[0]({ other: 1 })
+    createAngularPlugin({ name: 'Test', render: unknownType })[0]({ other: 1 })
+  })
+
+  it('should infer the inputs of a generic component', () => {
+    class GenericComponent<T> {
+      value = input.required<T>()
+      size = input(1)
+    }
+
+    const [Plugin] = createAngularPlugin({
+      name: 'Test',
+      render: GenericComponent,
+    })
+
+    Plugin({ value: 'x' })
+    Plugin({ value: 1, size: 2 })
+    // @ts-expect-error - 'size' must be a number
+    Plugin({ size: 'x' })
+  })
+
+  it('should type the parameters of a functional component', () => {
+    createAngularPlugin({
+      name: 'Test',
+      render: () => (inputs, hostElement) => {
+        expectTypeOf(inputs).toEqualTypeOf<() => DevtoolsPluginProps>()
+        expectTypeOf(hostElement).toEqualTypeOf<HTMLElement>()
+        return () => {}
+      },
+    })
+    createAngularPlugin({
+      name: 'Test',
+      render: () =>
+        Promise.resolve((inputs, hostElement) => {
+          expectTypeOf(inputs).toEqualTypeOf<() => DevtoolsPluginProps>()
+          expectTypeOf(hostElement).toEqualTypeOf<HTMLElement>()
+          return () => {}
+        }),
+    })
   })
 
   it('should reject a null render', () => {
