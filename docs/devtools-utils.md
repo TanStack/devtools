@@ -432,6 +432,8 @@ const [MyPanel, NoOpPanel] = createSveltePanel(MyDevtoolsCore)
 
 The panel constructs the core without arguments. It creates a `div` element, passes the complete `{ theme, devtoolsOpen, visible }` plugin props to `mount()`, and registers `unmount()` with Svelte's component cleanup lifecycle.
 
+On the server, the panel renders an empty `div`, and the core is mounted into it after hydration. Rendering it on the server needs Svelte 5.39 or later.
+
 When a plugin prop gets a new value, such as the theme or the open state, the panel passes the new props to the core's `update()` method, so the mounted panel keeps its state. Props with the same values do nothing. If the core has no `update()` method, or `update()` returns `false`, the panel unmounts the core and mounts a new one with the new props.
 
 ## Angular

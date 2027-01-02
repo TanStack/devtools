@@ -2,13 +2,16 @@ import NoOp from './NoOp.svelte'
 import type { Component } from 'svelte'
 import type { CustomProps, PluginArgs } from '../plugin-props'
 
+// The component has no bindings (`''`), as in the types of a `.svelte` file. The default, `string`,
+// does not satisfy the constraint of that parameter when TypeScript writes it into the declarations
+// of a package that exports a plugin or a panel (TS2344).
 type SveltePlugin<TComponentProps extends Record<string, any>> = <TPassedProps>(
   ...args: PluginArgs<TComponentProps, TPassedProps>
 ) => {
   name: string
   id?: string
   defaultOpen?: boolean
-  component: Component<TComponentProps>
+  component: Component<TComponentProps, {}, ''>
   props: CustomProps<TComponentProps> | undefined
 }
 
@@ -65,7 +68,8 @@ export function createSveltePlugin<
   function Plugin(props?: CustomProps<TComponentProps>) {
     return {
       ...config,
-      component: Component,
+      // The devtools only pass props to it, so its bindings do not matter.
+      component: Component as Component<TComponentProps, {}, ''>,
       props,
     }
   }
