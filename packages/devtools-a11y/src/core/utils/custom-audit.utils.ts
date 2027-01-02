@@ -8,6 +8,7 @@
  */
 
 import { meetsThreshold } from './ally-audit.utils'
+import { hasFrameworkHandler } from './framework-events.utils'
 import type {
   A11yIssue,
   CustomRulesConfig,
@@ -209,8 +210,8 @@ function isFocusable(element: Element): boolean {
 }
 
 /**
- * Checks whether an element handles clicks, through the `onclick` attribute or property, or the
- * React props for click, mouse down and mouse up. Listeners added with `addEventListener` cannot be
+ * Checks whether an element handles clicks, through the `onclick` attribute or property, or a click,
+ * mouse down or mouse up handler of a framework. Listeners added with `addEventListener` cannot be
  * detected.
  * @param element - The element to check.
  * @returns `true` if a handler is found.
@@ -255,11 +256,11 @@ function hasClickHandler(element: Element): boolean {
     }
   }
 
-  return false
+  return hasFrameworkHandler(element, ['click', 'mousedown', 'mouseup'])
 }
 
 /**
- * Checks whether an element handles key events, through attributes, properties or React props.
+ * Checks whether an element handles key events, through attributes, properties or a framework.
  * Listeners added with `addEventListener` cannot be detected.
  * @param element - The element to check.
  * @returns `true` if a handler is found.
@@ -299,7 +300,7 @@ function hasKeyboardHandler(element: Element): boolean {
     }
   }
 
-  return false
+  return hasFrameworkHandler(element, ['keydown', 'keyup', 'keypress'])
 }
 
 /**
