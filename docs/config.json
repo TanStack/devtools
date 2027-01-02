@@ -173,14 +173,17 @@
           "children": [
             { "label": "Basic", "to": "framework/react/examples/basic" },
             { "label": "TanStack Start", "to": "framework/react/examples/start" },
-            { "label": "Custom Devtools", "to": "framework/react/examples/custom-devtools" }
+            { "label": "Custom Devtools", "to": "framework/react/examples/custom-devtools" },
+            { "label": "Package.json", "to": "framework/react/examples/package-json" },
+            { "label": "WebMCP", "to": "framework/react/examples/webmcp" }
           ]
         },
         {
           "label": "preact",
           "children": [
             { "label": "Basic", "to": "framework/preact/examples/basic" },
-            { "label": "Custom Devtools", "to": "framework/preact/examples/custom-devtools" }
+            { "label": "Custom Devtools", "to": "framework/preact/examples/custom-devtools" },
+            { "label": "Package.json", "to": "framework/preact/examples/package-json" }
           ]
         },
         {

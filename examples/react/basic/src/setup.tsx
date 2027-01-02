@@ -1,4 +1,3 @@
-import { a11yDevtoolsPlugin } from '@tanstack/devtools-a11y/react'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools'
 import {
@@ -10,8 +9,6 @@ import {
   createRouter,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import { A11yAuditFixture } from './a11y-audit-fixture'
-import { PackageJsonPanel } from './package-json-panel'
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -63,9 +60,7 @@ export default function DevtoolsExample() {
         eventBusConfig={{
           connectToServerBus: true,
         }}
-        config={{ sourceAction: 'copy-path', position: 'bottom-left' }}
         plugins={[
-          a11yDevtoolsPlugin(),
           {
             name: 'TanStack Query',
             render: <ReactQueryDevtoolsPanel />,
@@ -74,23 +69,9 @@ export default function DevtoolsExample() {
             name: 'TanStack Router',
             render: <TanStackRouterDevtoolsPanel router={router} />,
           },
-          {
-            name: 'TanStack Router',
-            render: <TanStackRouterDevtoolsPanel router={router} />,
-          },
-          {
-            name: 'Package.json',
-            render: () => <PackageJsonPanel />,
-          },
-
-          /* {
-      name: "The actual app",
-      render: <iframe style={{ width: '100%', height: '100%' }} src="http://localhost:3005" />,
-    } */
         ]}
       />
       <RouterProvider router={router} />
-      {import.meta.env.DEV && <A11yAuditFixture />}
     </>
   )
 }

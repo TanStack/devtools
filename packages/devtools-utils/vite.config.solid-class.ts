@@ -20,6 +20,8 @@ export default mergeConfig(
   tanstackViteConfig({
     entry: ['./src/solid/class.ts', './src/solid/class-mount-impl.tsx'],
     srcDir: './src/solid',
+    // 'tsup.config.ts' creates the declarations.
+    exclude: ['./src/solid'],
     outDir: './dist/solid-class',
     cjs: false,
   }),

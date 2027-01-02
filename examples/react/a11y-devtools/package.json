@@ -6,6 +6,7 @@
     "dev": "vite --port=3002",
     "build": "vite build",
     "preview": "vite preview",
+    "test:fixture": "node ./scripts/check-a11y-fixture.mjs",
     "test:types": "tsc"
   },
   "dependencies": {

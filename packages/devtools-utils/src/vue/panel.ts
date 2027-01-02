@@ -1,6 +1,7 @@
 import { defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type { DefineComponent } from 'vue'
+import type { CorePanel } from '../core-panel'
 
 /**
  * The props accepted by the panels of {@link createVuePanel}: the theme, and whether the devtools
@@ -30,11 +31,7 @@ export interface DevtoolsPanelProps extends TanStackDevtoolsPluginProps {}
  */
 export function createVuePanel<
   TComponentProps extends DevtoolsPanelProps,
-  TCoreDevtoolsClass extends {
-    mount: (el: HTMLElement, props: TanStackDevtoolsPluginProps) => void
-    update?: (props: TanStackDevtoolsPluginProps) => boolean | void
-    unmount: () => void
-  },
+  TCoreDevtoolsClass extends CorePanel,
 >(CoreClass: new (props: TComponentProps) => TCoreDevtoolsClass) {
   const props = {
     devtoolsProps: {

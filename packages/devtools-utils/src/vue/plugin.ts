@@ -1,4 +1,3 @@
-import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type {
   AllowedComponentProps,
   Component,
@@ -9,6 +8,7 @@ import type {
   ExtractPropTypes,
   VNodeProps,
 } from 'vue'
+import type { CustomProps, PluginArgs, Simplify } from '../plugin-props'
 
 /**
  * The props a parent can pass to `TComponent`, without the ones Vue accepts on
@@ -76,62 +76,6 @@ type WithoutVNodeProps<TProps> = TProps extends unknown
   : never
 
 /**
- * `TKey` if it is a plugin prop that the devtools pass with a value `TProps` accepts.
- */
-type AcceptedPluginProp<
-  TProps,
-  TKey extends keyof TProps,
-> = TKey extends keyof TanStackDevtoolsPluginProps
-  ? TanStackDevtoolsPluginProps[TKey] extends TProps[TKey]
-    ? TKey
-    : never
-  : never
-
-/**
- * The plugin props that `TProps` does not accept as the devtools pass them. They are looked up from
- * the plugin props, so that the ones only covered by an index signature are checked too. A prop of
- * type `never` is left out, since no value can override it: a component without props can have the
- * type `Record<string, never>`.
- */
-type RejectedPluginProp<TProps> = {
-  [TKey in keyof TanStackDevtoolsPluginProps]-?: TKey extends keyof TProps
-    ? [TProps[TKey]] extends [never]
-      ? never
-      : TanStackDevtoolsPluginProps[TKey] extends TProps[TKey]
-        ? never
-        : TKey
-    : never
-}[keyof TanStackDevtoolsPluginProps] &
-  keyof TProps
-
-/**
- * `TProps` with the plugin props optional, since the devtools already pass them. A plugin prop that
- * does not accept what the devtools pass, such as `theme: 'dark'`, is required, since it must be
- * overridden. The keys are remapped instead of using `Omit`, which would drop the known keys of a
- * type with an index signature.
- */
-type CustomProps<TProps> = TProps extends unknown
-  ? Simplify<
-      {
-        [
-          TKey in keyof TProps as Exclude<
-            TKey,
-            keyof TanStackDevtoolsPluginProps
-          >
-        ]: TProps[TKey]
-      } & {
-        [
-          TKey in keyof TProps as AcceptedPluginProp<TProps, TKey>
-        ]?: TProps[TKey]
-      } & {
-        [TKey in RejectedPluginProp<TProps>]: TProps[TKey]
-      }
-    >
-  : never
-
-type Simplify<T> = { [TKey in keyof T]: T[TKey] }
-
-/**
  * `@tanstack/vue-devtools` renders the component with
  * `{ ...TanStackDevtoolsPluginProps, ...props }` and passes the same object as
  * `devtoolsProps`, so the props it expects there are taken instead.
@@ -149,72 +93,6 @@ type FlattenedProps<TProps> = TProps extends unknown
         : {})
     >
   : never
-
-/**
- * The plugin props that `TProps` does not accept as `undefined`.
- */
-type DefinedPluginProp<TProps> = {
-  [TKey in keyof TanStackDevtoolsPluginProps]-?: TKey extends keyof TProps
-    ? undefined extends TProps[TKey]
-      ? never
-      : TKey
-    : never
-}[keyof TanStackDevtoolsPluginProps] &
-  keyof TProps
-
-/**
- * The plugin props that `TPassedProps` can set to `undefined` although `TProps` does not
- * accept it. Only the members of `TPassedProps` that are meant for `TProps` are checked. A
- * prop that is optional and never has a value is ignored, since TypeScript adds such props when it
- * unites object literals, as in `condition ? { theme: 'dark' } : {}`. So is a prop of type `any`,
- * such as the ones of a `Record<string, any>`.
- */
-type UndefinedPluginProp<TProps, TPassedProps> =
-  TPassedProps extends CustomProps<TProps>
-    ? {
-        [
-          TKey in keyof TPassedProps & DefinedPluginProp<TProps>
-        ]-?: unknown extends TPassedProps[TKey]
-          ? never
-          : undefined extends TPassedProps[TKey]
-            ? Pick<TPassedProps, TKey> extends {
-                [TPassedKey in TKey]?: undefined
-              }
-              ? {} extends Pick<TPassedProps, TKey>
-                ? never
-                : TKey
-              : TKey
-            : never
-      }[keyof TPassedProps & DefinedPluginProp<TProps>]
-    : never
-
-/**
- * `CustomProps`, without an `undefined` plugin prop in the props passed to a plugin, `TPassedProps`,
- * unless the component accepts it. An optional prop also accepts an explicit `undefined`, which
- * would override the value the devtools pass. Each member of a union is checked on its own.
- */
-type CheckedProps<TProps, TPassedProps> = TProps extends unknown
-  ? CustomProps<TProps> & {
-      [TKey in UndefinedPluginProp<TProps, TPassedProps>]: TProps[TKey]
-    }
-  : never
-
-/**
- * `CheckedProps`. The condition lets TypeScript infer `TPassedProps` from the whole argument, which
- * keeps the members of a union, and is only true when there is no argument to infer it from.
- */
-type PassedProps<TProps, TPassedProps> = unknown extends TPassedProps
-  ? CustomProps<TProps> & TPassedProps
-  : CheckedProps<TProps, TPassedProps>
-
-/**
- * The arguments of a plugin: the custom props of the component, which can be left out when none of
- * them is required.
- */
-type PluginArgs<TProps, TPassedProps> =
-  {} extends CustomProps<TProps>
-    ? [props?: PassedProps<TProps, TPassedProps>]
-    : [props: PassedProps<TProps, TPassedProps>]
 
 /**
  * The details of a plugin created from an options object.

@@ -1,3 +1,5 @@
+import './a11y-audit-fixture.css'
+
 export function A11yAuditFixture() {
   return (
     <section

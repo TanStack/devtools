@@ -19,6 +19,8 @@ export default mergeConfig(
   tanstackViteConfig({
     entry: ['./src/angular/index.ts'],
     srcDir: './src/angular',
+    // 'tsup.config.ts' creates the declarations.
+    exclude: ['./src/angular'],
     outDir: './dist/angular',
     cjs: false,
   }),

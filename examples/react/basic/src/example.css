@@ -17,16 +17,6 @@ body {
     radial-gradient(circle at top right, #eeebd4, transparent 36rem), #f7f5ef;
 }
 
-button,
-input {
-  font: inherit;
-}
-
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
-}
-
 .example-shell {
   width: min(100% - 2rem, 48rem);
   margin: 0 auto;
@@ -79,60 +69,6 @@ a {
     0 10px 24px rgb(62 53 41 / 0.05);
 }
 
-.example-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.example-actions p {
-  margin: 0;
-  color: #756c5b;
-}
-
-.example-actions strong {
-  color: #111111;
-  font-variant-numeric: tabular-nums;
-}
-
-.example-button-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.example-shell button:not([data-testid^='a11y-']) {
-  min-height: 2.5rem;
-  padding: 0.55rem 0.875rem;
-  border: 1px solid #3e3529;
-  border-radius: 0.5rem;
-  background: #3e3529;
-  color: #ffffff;
-  cursor: pointer;
-  font-weight: 650;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    transform 120ms ease;
-}
-
-.example-shell button:not([data-testid^='a11y-']):hover {
-  border-color: #624a00;
-  background: #624a00;
-}
-
-.example-shell button:not([data-testid^='a11y-']):active {
-  transform: scale(0.96);
-}
-
-.example-shell button:disabled {
-  border-color: #eeebd4;
-  background: #eeebd4;
-  color: #3e3529;
-  cursor: not-allowed;
-}
-
 .example-shell :focus-visible {
   outline: 3px solid #61adbf;
   outline-offset: 3px;
@@ -161,40 +97,10 @@ a {
   text-underline-offset: 0.18em;
 }
 
-.a11y-audit-fixture {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.5rem;
-  border: 1px dashed #756c5b;
-  border-radius: 0.5rem;
-  background: #ffffff;
-}
-
-.a11y-audit-fixture button,
-.a11y-audit-fixture input {
-  min-height: 2rem;
-}
-
 @media (max-width: 36rem) {
   .example-shell {
     width: min(100% - 1.5rem, 48rem);
     padding-top: 1.5rem;
-  }
-
-  .example-actions {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .example-button-row {
-    width: 100%;
-  }
-
-  .example-button-row button {
-    flex: 1 1 12rem;
   }
 }
 
@@ -215,18 +121,15 @@ a {
 
   .example-header h1,
   .example-content h2,
-  .example-content h1,
-  .example-actions strong {
+  .example-content h1 {
     color: #ffffff;
   }
 
-  .example-header p:not(.example-eyebrow),
-  .example-actions p {
+  .example-header p:not(.example-eyebrow) {
     color: #aea691;
   }
 
-  .example-card,
-  .a11y-audit-fixture {
+  .example-card {
     border-color: #2d2d2d;
     background: #1f1f1f;
     box-shadow:
@@ -240,16 +143,5 @@ a {
 
   .example-content a {
     color: #9cd5e2;
-  }
-
-  .example-shell button:not([data-testid^='a11y-']) {
-    border-color: #aea691;
-    background: #aea691;
-    color: #111111;
-  }
-
-  .example-shell button:not([data-testid^='a11y-']):hover {
-    border-color: #ffffff;
-    background: #ffffff;
   }
 }

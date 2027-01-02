@@ -719,6 +719,373 @@ describe('workbench', { timeout: 30_000 }, () => {
     expect(document.documentElement.dataset.tanstackDevtoolsTheme).toBe('dark')
   })
 
+  describe('copying <style> elements into PiP', () => {
+    let source: HTMLStyleElement
+
+    beforeEach(() => {
+      // Stylesheets are only parsed in a document that has a window.
+      const frame = document.body.appendChild(document.createElement('iframe'))
+      Object.assign(popup, { document: frame.contentDocument })
+      source = document.createElement('style')
+      document.head.appendChild(source)
+    })
+
+    afterEach(() => source.remove())
+
+    const detachedStyles = () => {
+      mountWorkbench([plugin('one')])
+      click('Detach TanStack Devtools')
+      return [...popup.document.querySelectorAll('style')].map(
+        (style) => style.textContent,
+      )
+    }
+
+    it('keeps a shorthand with var() that a longhand partly overrides', () => {
+      const css = '.plugin-a { padding: var(--size); padding-left: 6px; }'
+      source.textContent = css
+      // The reason to copy the text: the serialized rule has lost the variable.
+      expect(source.sheet!.cssRules[0]!.cssText).not.toContain('var(--size)')
+
+      expect(detachedStyles()).toContain(css)
+    })
+
+    it('keeps rules added with insertRule()', () => {
+      source.textContent = '.plugin-a { color: red; }'
+      source.sheet!.insertRule('.plugin-b { color: blue; }', 1)
+
+      const css = detachedStyles().join('\n')
+      expect(css).toContain('.plugin-a {')
+      expect(css).toContain('.plugin-b {')
+    })
+
+    it('leaves out rules removed with deleteRule()', () => {
+      source.textContent =
+        '.plugin-a { color: red; } .plugin-b { color: blue; }'
+      source.sheet!.deleteRule(0)
+
+      const css = detachedStyles().join('\n')
+      expect(css).not.toContain('.plugin-a {')
+      expect(css).toContain('.plugin-b {')
+    })
+  })
+
+  it('copies adopted stylesheets into PiP with their order, media and disabled state', () => {
+    // jsdom has no constructed stylesheets, so stand in for the two windows'.
+    class PopupStyleSheet {
+      cssText = ''
+      constructor(readonly options: CSSStyleSheetInit) {}
+      replaceSync(cssText: string) {
+        this.cssText = cssText
+      }
+    }
+    const adopted = (
+      rules: Array<string>,
+      { mediaText = '', disabled = false } = {},
+    ) => ({
+      cssRules: rules.map((cssText) => ({ cssText })),
+      media: { mediaText },
+      disabled,
+    })
+    Object.assign(popup, { CSSStyleSheet: PopupStyleSheet })
+    Object.defineProperty(document, 'adoptedStyleSheets', {
+      configurable: true,
+      value: [
+        adopted(['.a { color: red; }', '.b { color: blue; }']),
+        adopted(['.a { color: green; }'], {
+          mediaText: 'print',
+          disabled: true,
+        }),
+      ],
+    })
+
+    try {
+      mountWorkbench([plugin('one')])
+      click('Detach TanStack Devtools')
+
+      const copies = popup.document.adoptedStyleSheets
+      expect(copies).toStrictEqual([
+        expect.any(PopupStyleSheet),
+        expect.any(PopupStyleSheet),
+      ])
+      expect(copies).toMatchObject([
+        {
+          cssText: '.a { color: red; }\n.b { color: blue; }',
+          options: { media: '', disabled: false },
+        },
+        {
+          cssText: '.a { color: green; }',
+          options: { media: 'print', disabled: true },
+        },
+      ])
+    } finally {
+      delete (document as Partial<Document>).adoptedStyleSheets
+    }
+  })
+
+  describe('returning adopted stylesheets from PiP', () => {
+    // jsdom has no constructed stylesheets, so stand in for them. Like a browser, drop an empty
+    // declaration when parsing: a rebuilt sheet can serialize differently from its original.
+    class ConstructedStyleSheet {
+      cssRules: Array<{ cssText: string }> = []
+      media: { mediaText: string }
+      disabled: boolean
+      constructor({ media = '', disabled = false }: CSSStyleSheetInit = {}) {
+        this.media = { mediaText: String(media) }
+        this.disabled = disabled
+      }
+      replaceSync(cssText: string) {
+        this.cssRules = cssText
+          .split('\n')
+          .map((rule) => ({ cssText: rule.replace('padding-right: ; ', '') }))
+      }
+    }
+    class PopupStyleSheet extends ConstructedStyleSheet {}
+
+    const popupSheet = (cssText: string, options?: CSSStyleSheetInit) => {
+      const sheet = new PopupStyleSheet(options)
+      sheet.cssRules = [{ cssText }]
+      return sheet as unknown as CSSStyleSheet
+    }
+    const detach = () => {
+      click('Detach TanStack Devtools')
+      flush()
+    }
+    const closePopup = () => {
+      popup.dispatchEvent(new Event('pagehide'))
+      flush()
+    }
+    const addToPopup = (...sheets: Array<CSSStyleSheet>) => {
+      popup.document.adoptedStyleSheets = [
+        ...popup.document.adoptedStyleSheets,
+        ...sheets,
+      ]
+    }
+
+    beforeEach(() => {
+      vi.stubGlobal('CSSStyleSheet', ConstructedStyleSheet)
+      Object.assign(popup, { CSSStyleSheet: PopupStyleSheet })
+      const pageSheet = new ConstructedStyleSheet()
+      pageSheet.cssRules = [{ cssText: '.page { padding-right: ; top: 0; }' }]
+      Object.defineProperty(document, 'adoptedStyleSheets', {
+        configurable: true,
+        writable: true,
+        value: [pageSheet],
+      })
+    })
+
+    afterEach(() => {
+      delete (document as Partial<Document>).adoptedStyleSheets
+    })
+
+    it('rebuilds the sheets a plugin added when the user closes the window', () => {
+      const [pageSheet] = document.adoptedStyleSheets
+      mountWorkbench([plugin('one')])
+      detach()
+      addToPopup(
+        popupSheet('.a { color: red; }'),
+        popupSheet('.b { color: blue; }', { media: 'print', disabled: true }),
+      )
+      closePopup()
+
+      const [first, ...returned] = document.adoptedStyleSheets
+      expect(first).toBe(pageSheet)
+      expect(returned).toMatchObject([
+        {
+          cssRules: [{ cssText: '.a { color: red; }' }],
+          media: { mediaText: '' },
+          disabled: false,
+        },
+        {
+          cssRules: [{ cssText: '.b { color: blue; }' }],
+          media: { mediaText: 'print' },
+          disabled: true,
+        },
+      ])
+      // The page can't adopt a sheet that the popup constructed.
+      for (const sheet of returned) {
+        expect(sheet).not.toBeInstanceOf(PopupStyleSheet)
+      }
+    })
+
+    it('returns the sheets before it closes the window itself', () => {
+      mountWorkbench([plugin('one')])
+      // Dispatching 'beforeunload' would also reach the listeners that earlier tests left behind.
+      const addListener = vi.spyOn(window, 'addEventListener')
+      detach()
+      const onBeforeUnload = addListener.mock.calls.find(
+        ([type]) => type === 'beforeunload',
+      )![1] as EventListener
+      addToPopup(popupSheet('.a { color: red; }'))
+      const countOnClose: Array<number> = []
+      vi.mocked(popup.close).mockImplementation(() => {
+        countOnClose.push(document.adoptedStyleSheets.length)
+      })
+      onBeforeUnload(new Event('beforeunload'))
+
+      expect(countOnClose).toStrictEqual([2])
+    })
+
+    it('does not pile up sheets when detached and closed repeatedly', () => {
+      mountWorkbench([plugin('one')])
+      for (let cycle = 0; cycle < 3; cycle++) {
+        detach()
+        addToPopup(popupSheet('.a { padding-right: ; padding-left: 6px; }'))
+        closePopup()
+        expect(document.adoptedStyleSheets).toHaveLength(2)
+      }
+    })
+
+    it('does not bring back a sheet the page removed while detached', () => {
+      mountWorkbench([plugin('one')])
+      detach()
+      document.adoptedStyleSheets = []
+      closePopup()
+
+      expect(document.adoptedStyleSheets).toHaveLength(0)
+    })
+  })
+
+  describe('returning <style> and <link> elements from PiP', () => {
+    beforeEach(() => {
+      // Stylesheets are only parsed in a document that has a window.
+      const frame = document.body.appendChild(document.createElement('iframe'))
+      Object.assign(popup, { document: frame.contentDocument })
+    })
+
+    afterEach(() => {
+      for (const element of addedToPage()) element.remove()
+    })
+
+    const addedToPage = () => [
+      ...document.head.querySelectorAll<HTMLElement>('[data-test-plugin]'),
+    ]
+    const detach = () => {
+      click('Detach TanStack Devtools')
+      flush()
+    }
+    const closePopup = () => {
+      popup.dispatchEvent(new Event('pagehide'))
+      flush()
+    }
+    const addToPopup = <TTag extends 'style' | 'link'>(
+      tag: TTag,
+      properties: Partial<HTMLElementTagNameMap[TTag]>,
+    ) => {
+      const element = popup.document.createElement(tag)
+      element.dataset.testPlugin = ''
+      Object.assign(element, properties)
+      popup.document.head.appendChild(element)
+      return element
+    }
+
+    it('moves the elements a plugin added when the user closes the window', () => {
+      const css = '.plugin-a { padding: var(--size); padding-left: 6px; }'
+      mountWorkbench([plugin('one')])
+      detach()
+      const style = addToPopup('style', { textContent: css, media: 'print' })
+      const link = addToPopup('link', {
+        rel: 'stylesheet',
+        href: 'https://example.com/plugin.css',
+      })
+      closePopup()
+
+      // The same elements, so that a plugin can still update or remove them.
+      const [first, second, ...rest] = addedToPage()
+      expect(first).toBe(style)
+      expect(second).toBe(link)
+      expect(rest).toHaveLength(0)
+      expect(style.textContent).toBe(css)
+      expect(style.media).toBe('print')
+    })
+
+    it('keeps changes made through the CSSOM', () => {
+      mountWorkbench([plugin('one')])
+      detach()
+      const style = addToPopup('style', {
+        textContent: '.plugin-a { color: red; } .plugin-b { color: blue; }',
+      })
+      style.sheet!.deleteRule(0)
+      style.sheet!.insertRule('.plugin-c { color: green; }', 1)
+      style.disabled = true
+      closePopup()
+
+      expect(addedToPage()).toStrictEqual([style])
+      expect(
+        [...style.sheet!.cssRules].map(
+          (rule) => (rule as CSSStyleRule).selectorText,
+        ),
+      ).toStrictEqual(['.plugin-b', '.plugin-c'])
+      expect(style.disabled).toBe(true)
+    })
+
+    it('returns the elements before it closes the window itself', () => {
+      mountWorkbench([plugin('one')])
+      // Dispatching 'beforeunload' would also reach the listeners that earlier tests left behind.
+      const addListener = vi.spyOn(window, 'addEventListener')
+      detach()
+      const onBeforeUnload = addListener.mock.calls.find(
+        ([type]) => type === 'beforeunload',
+      )![1] as EventListener
+      addToPopup('style', { textContent: '.plugin-a { color: red; }' })
+      const countOnClose: Array<number> = []
+      vi.mocked(popup.close).mockImplementation(() => {
+        countOnClose.push(addedToPage().length)
+      })
+      onBeforeUnload(new Event('beforeunload'))
+
+      expect(countOnClose).toStrictEqual([1])
+    })
+
+    it('leaves out the styles that the devtools put in the window', () => {
+      mountWorkbench([plugin('one')])
+      const styleCount = document.querySelectorAll('style, link').length
+      detach()
+      // Goober styles change while detached, and are synced into the popup's copy.
+      for (const style of popup.document.querySelectorAll('style')) {
+        style.textContent += '.changed { color: red; }'
+      }
+      closePopup()
+
+      expect(document.querySelectorAll('style, link')).toHaveLength(styleCount)
+    })
+
+    it('does not pile up elements when detached and closed repeatedly', () => {
+      mountWorkbench([plugin('one')])
+      for (let cycle = 0; cycle < 3; cycle++) {
+        detach()
+        addToPopup('style', { textContent: '.plugin-a { color: red; }' })
+        addToPopup('style', {}).sheet!.insertRule('.plugin-b { color: blue; }')
+        addToPopup('link', {
+          rel: 'stylesheet',
+          href: 'https://example.com/plugin.css',
+        })
+        closePopup()
+        expect(addedToPage()).toHaveLength(3)
+      }
+    })
+
+    it('does not bring back styles that the page already has', () => {
+      // Browsers serialize a shorthand with `var()` to empty declarations, which jsdom leaves out.
+      // They are dropped when the serialized rule is parsed again.
+      const insertRule = (style: HTMLStyleElement) => {
+        style.sheet!.insertRule('.plugin-a { padding-left: 6px; }')
+        Object.defineProperty(style.sheet!.cssRules[0]!, 'cssText', {
+          value: '.plugin-a { padding-right: ; padding-left: 6px; }',
+        })
+      }
+      const pageStyle = document.createElement('style')
+      pageStyle.dataset.testPlugin = ''
+      document.head.appendChild(pageStyle)
+      insertRule(pageStyle)
+      mountWorkbench([plugin('one')])
+      detach()
+      insertRule(addToPopup('style', {}))
+      closePopup()
+
+      expect(addedToPage()).toStrictEqual([pageStyle])
+    })
+  })
+
   it('keeps the active theme when another Devtools instance unmounts', () => {
     document.documentElement.dataset.tanstackDevtoolsTheme = 'host'
     mountWorkbench([plugin('one')], { theme: 'light' })
