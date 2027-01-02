@@ -857,8 +857,6 @@ importers:
         specifier: ~5.9.2
         version: 5.9.3
 
-  examples/angular/ssr: {}
-
   examples/angular/with-devtools:
     dependencies:
       '@angular/common':
