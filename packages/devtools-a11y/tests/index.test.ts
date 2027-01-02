@@ -33,4 +33,56 @@ describe('devtools-a11y', () => {
     })
     expect(rendered).toMatchObject({ type: Symbol.for('react.fragment') })
   })
+
+  it.each([
+    {
+      framework: 'Preact',
+      importEntry: () => import('../src/preact/index'),
+      importPanels: () => import('../src/preact/A11yDevtools'),
+      importPlugins: () => import('../src/preact/plugin'),
+    },
+    {
+      framework: 'Vue',
+      importEntry: () => import('../src/vue/index'),
+      importPanels: () => import('../src/vue/A11yDevtools'),
+      importPlugins: () => import('../src/vue/plugin'),
+    },
+    {
+      framework: 'Svelte',
+      importEntry: () => import('../src/svelte/index'),
+      importPanels: () => import('../src/svelte/A11yDevtools'),
+      importPlugins: () => import('../src/svelte/plugin'),
+    },
+  ])(
+    'exports the real $framework panel and plugin only in development',
+    async ({ importEntry, importPanels, importPlugins }) => {
+      vi.stubEnv('NODE_ENV', 'development')
+      vi.resetModules()
+      const development = await importEntry()
+      const developmentPanels = await importPanels()
+      const developmentPlugins = await importPlugins()
+
+      expect(development.A11yDevtoolsPanel).toBe(
+        developmentPanels.A11yDevtoolsPanel,
+      )
+      expect(development.a11yDevtoolsPlugin).toBe(
+        developmentPlugins.a11yDevtoolsPlugin,
+      )
+      expect(development.a11yDevtoolsPlugin().name).toBe('TanStack A11y')
+
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.resetModules()
+      const production = await importEntry()
+      const productionPanels = await importPanels()
+      const productionPlugins = await importPlugins()
+
+      expect(production.A11yDevtoolsPanel).toBe(
+        productionPanels.A11yDevtoolsPanelNoOp,
+      )
+      expect(production.a11yDevtoolsPlugin).toBe(
+        productionPlugins.a11yDevtoolsNoOpPlugin,
+      )
+      expect(production.a11yDevtoolsPlugin().name).toBe('TanStack A11y')
+    },
+  )
 })
