@@ -131,19 +131,36 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({
 ### React & Preact -- Options Object
 
 ```ts
-declare function createReactPlugin(options: {
+declare function createReactPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
 `createPreactPlugin` has the same signature.
 
-- `Component` receives `DevtoolsPanelProps` (with `theme`).
-- `Plugin()` returns `{ name, id?, defaultOpen?, render(el, theme) }`.
+- `Component` receives the plugin props (`theme`, `devtoolsOpen`, `visible`), merged with the custom props passed to `Plugin`.
+- `Plugin(props?)` returns `{ name, id?, defaultOpen?, render(el, pluginProps) }`. `NoOpPlugin` takes the same props and ignores them.
+- The type of `props` is inferred from `Component`. Its custom props keep their types, and `Plugin()` without arguments is an error when one of them is required. The plugin props are optional and override the values from the devtools, but one that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
 - Preact is identical to React but uses Preact JSX types and `preact/hooks`.
+
+```tsx
+const [MyPlugin, NoOpPlugin] = createReactPlugin({
+  name: 'My Store',
+  Component: ({
+    storeName,
+    theme,
+  }: DevtoolsPanelProps & { storeName: string }) => (
+    <div className={theme}>{storeName}</div>
+  ),
+})
+
+MyPlugin({ storeName: 'cart' })
+```
 
 ### Vue -- Positional Arguments, NOT Options Object
 
@@ -162,17 +179,19 @@ declare function createVuePlugin(
 ### Solid -- Same API as React, Different Internals
 
 ```ts
-declare function createSolidPlugin(options: {
+declare function createSolidPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
 - Same options-object API as React.
-- `Component` must be a Solid component function `(props: DevtoolsPanelProps) => JSX.Element`.
-- The render function internally returns `<Component theme={theme} />` -- Solid handles reactivity.
+- `Component` must be a Solid component function `(props: TComponentProps) => JSX.Element`.
+- `Plugin(props?)` takes the custom props of `Component`, with the same types as in React. The render function combines them with the plugin props through Solid's `merge`, so both stay reactive. Pass a reactive value as a getter.
 - Solid also exports `constructCoreClass` from `@tanstack/devtools-utils/solid/class` for building lazy-loaded devtools cores.
 
 ## Common Mistakes
