@@ -235,19 +235,30 @@ To add plugins, define them as an array and pass them via the `plugins` prop. Sv
 ```svelte
 <script lang="ts">
   import { TanStackDevtools } from '@tanstack/svelte-devtools'
+  import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query'
+  import QueryDevtoolsPanel from './QueryDevtoolsPanel.svelte'
   import type { TanStackDevtoolsSveltePlugin } from '@tanstack/svelte-devtools'
-  import { SvelteQueryDevtoolsPanel } from '@tanstack/svelte-query-devtools'
+
+  const queryClient = new QueryClient()
 
   const plugins: TanStackDevtoolsSveltePlugin[] = [
-    { name: 'Svelte Query', component: SvelteQueryDevtoolsPanel },
+    {
+      name: 'Svelte Query',
+      component: QueryDevtoolsPanel,
+      props: { client: queryClient },
+    },
   ]
 </script>
 
-<main>
-  <!-- Your app content -->
-</main>
+<QueryClientProvider client={queryClient}>
+  <main>
+    <!-- Your app content -->
+  </main>
+</QueryClientProvider>
 <TanStackDevtools {plugins} />
 ```
+
+`QueryDevtoolsPanel.svelte` is a local component that wraps the panel from `@tanstack/query-devtools`. See the [Svelte basic setup](./framework/svelte/basic-setup) for its code.
 
 ## Angular
 
@@ -280,8 +291,8 @@ To add plugins, define them as an array and pass them via the `[plugins]` input.
 ```typescript
 import { Component } from '@angular/core'
 import { TanStackDevtools } from '@tanstack/angular-devtools'
+import { QueryDevtoolsPanel } from './query-devtools-panel'
 import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
-import { AngularQueryDevtoolsPanel } from '@tanstack/angular-query-devtools'
 
 @Component({
   selector: 'app-root',
@@ -294,10 +305,12 @@ import { AngularQueryDevtoolsPanel } from '@tanstack/angular-query-devtools'
 })
 export class AppComponent {
   plugins: Array<TanStackDevtoolsAngularPlugin> = [
-    { name: 'Angular Query', render: AngularQueryDevtoolsPanel },
+    { name: 'Angular Query', render: QueryDevtoolsPanel },
   ]
 }
 ```
+
+`QueryDevtoolsPanel` is a local component that renders the panel from `@tanstack/angular-query-devtools`. See the [Angular basic setup](./framework/angular/basic-setup) for its code.
 
 ## Vite Plugin
 

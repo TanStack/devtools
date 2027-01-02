@@ -18,7 +18,13 @@ import {
   untracked,
 } from '@angular/core'
 import { PLUGIN_CONTAINER_ID, TanStackDevtoolsCore } from '@tanstack/devtools'
-import type { ComponentRef, Signal, Type, WritableSignal } from '@angular/core'
+import type {
+  ComponentMirror,
+  ComponentRef,
+  Signal,
+  Type,
+  WritableSignal,
+} from '@angular/core'
 import type { TanStackDevtoolsPlugin } from '@tanstack/devtools'
 import type {
   TanStackDevtoolsAngularFunctionalComponent,
@@ -208,7 +214,11 @@ export class TanStackDevtools {
               entry.ref = this.renderComponent(
                 plugin.name as Type<any>,
                 e,
-                mergeInputs(entry.props, entry.inputs),
+                mergeInputs(
+                  entry.props,
+                  entry.inputs,
+                  plugin.name as Type<any>,
+                ),
               )
             },
       destroyTitle: (heading) => {
@@ -256,11 +266,14 @@ export class TanStackDevtools {
           source: plugin.render,
         }
         this.#panes.set(containerId, entry)
-        const signalInputs = mergeInputs(entry.props, entry.inputs)
 
         runInInjectionContext(this.#viewInjector, () => {
           if (isClassConstructor<unknown>(plugin.render)) {
-            entry.ref = this.renderComponent(plugin.render, e, signalInputs)
+            entry.ref = this.renderComponent(
+              plugin.render,
+              e,
+              mergeInputs(entry.props, entry.inputs, plugin.render),
+            )
           } else {
             this.#renderComponentFunction(
               plugin.render as Exclude<
@@ -270,7 +283,6 @@ export class TanStackDevtools {
               e,
               containerId,
               entry,
-              signalInputs,
             )
           }
         })
@@ -290,7 +302,6 @@ export class TanStackDevtools {
     container: HTMLElement,
     containerId: string,
     entry: RenderedEntry,
-    signalInputs: Signal<TanStackDevtoolsAngularPluginInputProps>,
   ) {
     try {
       const result = await renderFn()
@@ -312,10 +323,19 @@ export class TanStackDevtools {
         const componentRef = createComponent(instance, {
           environmentInjector: this.#injector,
         })
-        this.#attachComponentRef(componentRef, container, signalInputs)
+        this.#attachComponentRef(
+          componentRef,
+          container,
+          mergeInputs(entry.props, entry.inputs, instance),
+        )
         entry.ref = componentRef
       } else {
-        this.#renderFunctionalComponent(result, container, entry, signalInputs)
+        this.#renderFunctionalComponent(
+          result,
+          container,
+          entry,
+          mergeInputs(entry.props, entry.inputs),
+        )
       }
     } catch (error) {
       entry.empty = true
@@ -387,11 +407,11 @@ export class TanStackDevtools {
       // instead of keeping the value of the previous one.
       let setKeys = new Set<string>()
       const setInputs = (latestInputs: Record<string, unknown>) => {
-        for (const { propName } of mirror.inputs) {
-          if (propName in latestInputs) {
-            componentRef.setInput(propName, latestInputs[propName])
-          } else if (setKeys.has(propName)) {
-            componentRef.setInput(propName, undefined)
+        for (const { templateName } of mirror.inputs) {
+          if (templateName in latestInputs) {
+            componentRef.setInput(templateName, latestInputs[templateName])
+          } else if (setKeys.has(templateName)) {
+            componentRef.setInput(templateName, undefined)
           }
         }
         setKeys = new Set(Object.keys(latestInputs))
@@ -435,19 +455,55 @@ export class TanStackDevtools {
  * function: read it inside `computed`, so signals it reads update the inputs.
  * @param props - The latest props from the core.
  * @param inputs - The latest `inputs` of the plugin.
+ * @param component - The component that receives the inputs. If passed, the merged inputs are the
+ * ones it declares, by the names that `setInput` takes.
  * @returns A signal of the merged inputs.
  */
-function mergeInputs<T extends object>(
-  props: Signal<T>,
+function mergeInputs(
+  props: Signal<TanStackDevtoolsAngularPluginInputProps>,
   inputs: Signal<TanStackDevtoolsAngularPluginInputs | undefined>,
-): Signal<T> {
+  component?: Type<unknown>,
+): Signal<TanStackDevtoolsAngularPluginInputProps> {
+  const mirror = component && reflectComponentType(component)
   return computed(() => {
-    const userInputs = inputs()
+    const coreProps = props()
+    const pluginInputs = inputs()
+    const userInputs =
+      typeof pluginInputs === 'function' ? pluginInputs() : pluginInputs
+    if (!mirror) return { ...coreProps, ...userInputs }
+
+    // Rename before merging, so the user inputs override the core props also
+    // when the two use different names of the same input.
     return {
-      ...props(),
-      ...(typeof userInputs === 'function' ? userInputs() : userInputs),
-    }
+      ...toTemplateNames(mirror, coreProps),
+      ...toTemplateNames(mirror, userInputs),
+    } as TanStackDevtoolsAngularPluginInputProps
   })
+}
+
+/**
+ * Renames inputs to the names that `setInput` takes, and drops the ones the component does not
+ * declare. An input with an alias can be passed by its alias, or by the name of its property, which
+ * is the name its type is inferred by. The alias wins, also over another input whose property has
+ * that name.
+ * @param mirror - The component that declares the inputs.
+ * @param values - The inputs by either name.
+ * @returns The inputs by the names used in a template.
+ */
+function toTemplateNames(
+  mirror: ComponentMirror<unknown>,
+  values: Record<string, unknown> = {},
+) {
+  const templateNames = new Set(mirror.inputs.map((i) => i.templateName))
+  const renamed: Record<string, unknown> = {}
+  for (const { propName, templateName } of mirror.inputs) {
+    if (templateName in values) {
+      renamed[templateName] = values[templateName]
+    } else if (propName in values && !templateNames.has(propName)) {
+      renamed[templateName] = values[propName]
+    }
+  }
+  return renamed
 }
 
 /**

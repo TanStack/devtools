@@ -54,7 +54,7 @@ const withIds = [
 Displayed as the tab title in the sidebar. This can be:
 
 - **A plain string** - rendered as text inside an `<h3>` element.
-- **A function** - receives the heading element and the current `{ theme, devtoolsOpen }` props. You can render anything into the heading, such as an icon next to the name or a fully custom title.
+- **A function** - receives the heading element and the current `{ theme, devtoolsOpen }` props. You can render anything into the heading, such as an icon next to the name or a fully custom title. The heading uses the theme's text color by default, so set a color only when you want a different one.
 
 ```ts
 // Simple string name

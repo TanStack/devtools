@@ -14,7 +14,11 @@
       "entry": ["scripts/generate-docs.ts", "scripts/verify-links.ts"]
     },
     "packages/devtools-a11y": {
-      "ignoreDependencies": ["@angular/core"]
+      "ignoreDependencies": [
+        "@angular/core",
+        "@tanstack/devtools",
+        "@types/react"
+      ]
     },
     "packages/devtools-utils": {
       "ignoreDependencies": ["react", "svelte", "@types/react", "vue"],

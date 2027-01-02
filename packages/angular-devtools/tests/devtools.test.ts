@@ -120,6 +120,55 @@ class PaneProbe extends Probe {
   }
 }
 
+// Inputs with an alias. `palette` takes the plugin prop `theme` by its alias,
+// and `devtoolsOpen` by the name of its property.
+@Component({
+  template: '<span data-testid="probe">{{ state }}</span>',
+})
+class AliasProbe {
+  @Input({ alias: 'text' }) label: unknown
+  @Input({ alias: 'theme' }) palette: unknown
+  @Input({ alias: 'open' }) devtoolsOpen: unknown
+
+  get state() {
+    return JSON.stringify({
+      label: this.label,
+      palette: this.palette,
+      devtoolsOpen: this.devtoolsOpen,
+    })
+  }
+
+  ngOnDestroy() {
+    onPaneDestroy()
+  }
+}
+
+@Component({
+  template: '<span data-testid="probe">{{ state }}</span>',
+})
+class SignalAliasProbe {
+  // JIT sees a signal input only through a decorator that marks it as one.
+  @Input({ alias: 'text', isSignal: true } as Input)
+  readonly label = input<unknown>('initial', { alias: 'text' })
+
+  get state() {
+    return JSON.stringify({ label: this.label() })
+  }
+}
+
+// The alias of `first` is the name of the property of `second`.
+@Component({
+  template: '<span data-testid="probe">{{ state }}</span>',
+})
+class SwappedAliasProbe {
+  @Input({ alias: 'second' }) first: unknown
+  @Input({ alias: 'third' }) second: unknown
+
+  get state() {
+    return JSON.stringify({ first: this.first, second: this.second })
+  }
+}
+
 const onTitleDestroy = vi.fn<() => void>()
 
 @Component({
@@ -674,6 +723,246 @@ describe('TanStackDevtools', () => {
       devtoolsOpen: true,
     })
   })
+
+  it.each([
+    ['alias', 'text'],
+    ['property name', 'label'],
+  ])(
+    'should pass an input with an alias to the plugin component by its %s',
+    async (_, key) => {
+      await renderDevtools([
+        {
+          id: 'probe',
+          name: 'Probe',
+          render: AliasProbe,
+          inputs: { [key]: 'custom' },
+        },
+      ])
+
+      const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+      expect(readProbe(target)).toStrictEqual({
+        label: 'custom',
+        palette: 'dark',
+        devtoolsOpen: true,
+      })
+    },
+  )
+
+  it.each([
+    ['alias', 'text'],
+    ['property name', 'label'],
+  ])(
+    'should update a signal input with an alias by its %s when the signals that function inputs read change',
+    async (_, key) => {
+      const label = signal('first')
+
+      await renderDevtools([
+        {
+          id: 'probe',
+          name: 'Probe',
+          render: SignalAliasProbe,
+          inputs: () => ({ [key]: label() }),
+        },
+      ])
+
+      const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+      expect(readProbe(target)).toStrictEqual({ label: 'first' })
+
+      label.set('second')
+      await appRef.whenStable()
+
+      expect(readProbe(target)).toStrictEqual({ label: 'second' })
+    },
+  )
+
+  it.each([
+    ['alias', 'text'],
+    ['property name', 'label'],
+  ])(
+    'should pass an input with an alias to a lazy plugin component by its %s',
+    async (_, key) => {
+      await renderDevtools([
+        {
+          id: 'probe',
+          name: 'Probe',
+          render: () => Promise.resolve({ default: AliasProbe }),
+          inputs: { [key]: 'custom' },
+        },
+      ])
+
+      const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+      await vi.waitFor(() =>
+        expect(readProbe(target)).toStrictEqual({
+          label: 'custom',
+          palette: 'dark',
+          devtoolsOpen: true,
+        }),
+      )
+    },
+  )
+
+  it.each([
+    ['alias', 'text'],
+    ['property name', 'label'],
+  ])(
+    'should pass an input with an alias to the title component by its %s',
+    async (_, key) => {
+      await renderDevtools([
+        {
+          id: 'probe',
+          name: AliasProbe,
+          render: Probe,
+          inputs: { [key]: 'custom' },
+        },
+      ])
+
+      const target = createTarget(`${PLUGIN_TITLE_CONTAINER_ID}-probe`)
+      const name = plugins[0]!.name as Exclude<
+        TanStackDevtoolsPlugin['name'],
+        string
+      >
+
+      name(target, { theme: 'dark', devtoolsOpen: true })
+
+      expect(readProbe(target)).toStrictEqual({
+        label: 'custom',
+        palette: 'dark',
+        devtoolsOpen: true,
+      })
+    },
+  )
+
+  it.each([
+    ['alias first', { text: 'alias', label: 'property' }],
+    ['property name first', { label: 'property', text: 'alias' }],
+  ])(
+    'should prefer the alias of an input when both of its names are passed, %s',
+    async (_, inputs) => {
+      await renderDevtools([
+        { id: 'probe', name: 'Probe', render: AliasProbe, inputs },
+      ])
+
+      const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+      expect(readProbe(target)).toMatchObject({ label: 'alias' })
+    },
+  )
+
+  it('should not pass the alias of an input to another input with a property of that name', async () => {
+    await renderDevtools([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: SwappedAliasProbe,
+        inputs: { second: 'a' },
+      },
+    ])
+
+    const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+    expect(readProbe(target)).toStrictEqual({ first: 'a' })
+
+    await setPlugins([
+      {
+        id: 'probe',
+        name: 'Probe',
+        render: SwappedAliasProbe,
+        inputs: { first: 'b', third: 'c' },
+      },
+    ])
+    plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+    await appRef.whenStable()
+
+    expect(readProbe(target)).toStrictEqual({ first: 'b', second: 'c' })
+  })
+
+  it.each([
+    ['alias', 'property name', 'text', 'label'],
+    ['property name', 'alias', 'label', 'text'],
+  ])(
+    'should keep the value of an input when the `plugins` input passes it by its %s and then by its %s, and reset it when it is no longer passed',
+    async (_from, _to, from, to) => {
+      const render = async (inputs: Record<string, unknown>) => {
+        await setPlugins([
+          { id: 'probe', name: 'Probe', render: AliasProbe, inputs },
+        ])
+        plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+        await appRef.whenStable()
+      }
+      await renderDevtools([])
+      const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+
+      await render({ [from]: 'a' })
+      expect(readProbe(target)).toMatchObject({ label: 'a' })
+
+      await render({ [to]: 'a' })
+      expect(readProbe(target)).toMatchObject({ label: 'a' })
+
+      await render({ [from]: 'b' })
+      expect(readProbe(target)).toMatchObject({ label: 'b' })
+
+      await render({})
+      expect(readProbe(target)).toStrictEqual({
+        palette: 'dark',
+        devtoolsOpen: true,
+      })
+      expect(onPaneDestroy).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['alias', { theme: 'custom', open: 'custom' }],
+    ['property name', { palette: 'custom', devtoolsOpen: 'custom' }],
+  ])(
+    'should let user inputs override the core plugin props of inputs with an alias by their %s, and follow the core again when they are no longer passed',
+    async (_, overrides) => {
+      const inputs = signal<Record<string, unknown>>(overrides)
+
+      await renderDevtools([
+        {
+          id: 'probe',
+          name: 'Probe',
+          render: AliasProbe,
+          inputs: () => inputs(),
+        },
+      ])
+
+      const target = createTarget(`${PLUGIN_CONTAINER_ID}-probe`)
+      plugins[0]!.render(target, { theme: 'dark', devtoolsOpen: true })
+
+      expect(readProbe(target)).toStrictEqual({
+        palette: 'custom',
+        devtoolsOpen: 'custom',
+      })
+
+      inputs.set({})
+      await appRef.whenStable()
+
+      expect(readProbe(target)).toStrictEqual({
+        palette: 'dark',
+        devtoolsOpen: true,
+      })
+
+      plugins[0]!.render(target, { theme: 'light', devtoolsOpen: false })
+      await appRef.whenStable()
+
+      expect(readProbe(target)).toStrictEqual({
+        palette: 'light',
+        devtoolsOpen: false,
+      })
+    },
+  )
 
   it('should remove the plugin component but keep its container when the `plugins` input sets its `render` to `null`', async () => {
     await renderDevtools([{ id: 'probe', name: 'Probe', render: PaneProbe }])

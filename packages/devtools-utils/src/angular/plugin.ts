@@ -186,20 +186,21 @@ type AcceptedPluginProp<
   : never
 
 /**
- * The plugin props in `T` that do not accept the value the devtools pass. They are collected as keys
- * first, since `-?` on the props would also remove `undefined` from their values.
+ * The plugin props that `T` does not accept as the devtools pass them. They are looked up from the
+ * plugin props, so that the ones only covered by an index signature are checked too. A prop of type
+ * `never` is left out, since no value can override it: a component without props can have the type
+ * `Record<string, never>`.
  */
-type RejectedPluginProp<T> = Extract<
-  keyof {
-    [
-      TKey in keyof T as Exclude<
-        Extract<TKey, keyof TanStackDevtoolsPluginProps>,
-        AcceptedPluginProp<T, TKey>
-      >
-    ]: TKey
-  },
+type RejectedPluginProp<T> = {
+  [TKey in keyof TanStackDevtoolsPluginProps]-?: TKey extends keyof T
+    ? [T[TKey]] extends [never]
+      ? never
+      : TanStackDevtoolsPluginProps[TKey] extends T[TKey]
+        ? never
+        : TKey
+    : never
+}[keyof TanStackDevtoolsPluginProps] &
   keyof T
->
 
 /**
  * The inputs passed to a plugin: the ones declared in `T`, with the plugin props optional since the

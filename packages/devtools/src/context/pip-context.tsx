@@ -26,6 +26,76 @@ type PiPContextType = {
 
 const PiPContext = createContext<Accessor<PiPContextType>>()
 
+const serializeRules = (sheet: CSSStyleSheet) =>
+  [...sheet.cssRules].map((rule) => rule.cssText).join('\n')
+
+/**
+ * Rebuilds a constructed stylesheet for another window, since only the document that constructed a
+ * sheet can adopt it. These sheets expose no source text, so a shorthand with `var()` that a
+ * longhand in the same rule partly overrides is lost.
+ * @param sheet - The stylesheet to rebuild.
+ * @param target - The window to rebuild it for.
+ * @returns The new stylesheet, not yet adopted.
+ */
+const rebuildStyleSheet = (sheet: CSSStyleSheet, target: Window) => {
+  const { CSSStyleSheet: TargetStyleSheet } = target as Window &
+    typeof globalThis
+  const copy = new TargetStyleSheet({
+    media: sheet.media.mediaText,
+    disabled: sheet.disabled,
+  })
+  copy.replaceSync(serializeRules(sheet))
+  return copy
+}
+
+/** The sheets in a popup that came from the page, as opposed to those a plugin added there. */
+const copiedStyleSheets = new WeakSet<CSSStyleSheet>()
+
+/**
+ * Copies the page's adopted stylesheets into the popup. `document.styleSheets` does not list them.
+ * @param pip - The popup to copy the stylesheets into.
+ */
+const copyAdoptedStyleSheets = (pip: Window) => {
+  // Not supported before Safari 16.4 and Firefox 101, nor in jsdom.
+  if (!('adoptedStyleSheets' in document)) return
+
+  pip.document.adoptedStyleSheets = document.adoptedStyleSheets.map((sheet) => {
+    const copy = rebuildStyleSheet(sheet, pip)
+    copiedStyleSheets.add(copy)
+    return copy
+  })
+}
+
+/**
+ * Brings the adopted stylesheets that plugins added in the popup back to the page. A plugin that
+ * first mounts in the popup adds its styles only there, but its panel moves to the page on close.
+ * @param pip - The popup that is about to close.
+ */
+const returnAdoptedStyleSheets = (pip: Window) => {
+  if (!('adoptedStyleSheets' in document)) return
+
+  const key = (sheet: CSSStyleSheet) =>
+    JSON.stringify([
+      sheet.media.mediaText,
+      sheet.disabled,
+      serializeRules(sheet),
+    ])
+  const present = new Set(document.adoptedStyleSheets.map(key))
+  const added: Array<CSSStyleSheet> = []
+  for (const sheet of pip.document.adoptedStyleSheets) {
+    if (copiedStyleSheets.has(sheet) || present.has(key(sheet))) continue
+    // A plugin that mounts again in a later popup adds its sheet again. The page then holds the
+    // rebuilt one, whose rules can differ from the original's, so compare that version as well.
+    const rebuilt = rebuildStyleSheet(sheet, window)
+    if (present.has(key(rebuilt))) continue
+    present.add(key(rebuilt))
+    added.push(rebuilt)
+  }
+  if (added.length > 0) {
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, ...added]
+  }
+}
+
 /**
  * Provides the picture-in-picture window, a popup the devtools can be moved into. The popup gets a
  * copy of the page's styles, and is closed when the page unloads.
@@ -40,6 +110,7 @@ export const PiPProvider = (props: PiPProviderProps) => {
   const closePipWindow = () => {
     const w = pipWindow()
     if (w != null) {
+      returnAdoptedStyleSheets(w)
       w.close()
       setPipWindow(null)
     }
@@ -88,9 +159,7 @@ export const PiPProvider = (props: PiPProviderProps) => {
     // https://developer.chrome.com/docs/web-platform/document-picture-in-picture/#copy-style-sheets-to-the-picture-in-picture-window
     ;[...document.styleSheets].forEach((styleSheet) => {
       try {
-        const cssRules = [...styleSheet.cssRules]
-          .map((rule) => rule.cssText)
-          .join('')
+        const cssRules = serializeRules(styleSheet)
         const style = document.createElement('style')
         const style_node = styleSheet.ownerNode
         let style_id = ''
@@ -102,8 +171,14 @@ export const PiPProvider = (props: PiPProviderProps) => {
         if (style_id) {
           style.setAttribute('id', style_id)
         }
-        style.textContent = cssRules
+        // A serialized rule loses a shorthand with `var()` that a longhand in the same rule partly
+        // overrides, so prefer the source text. It lacks changes made through the CSSOM, such as
+        // `insertRule`. Fall back to the serialized rules when the two differ.
+        style.textContent = style_node?.textContent || cssRules
         pip.document.head.appendChild(style)
+        if (!style.sheet || serializeRules(style.sheet) !== cssRules) {
+          style.textContent = cssRules
+        }
       } catch (e) {
         const link = document.createElement('link')
         if (styleSheet.href == null) {
@@ -117,6 +192,7 @@ export const PiPProvider = (props: PiPProviderProps) => {
         pip.document.head.appendChild(link)
       }
     })
+    copyAdoptedStyleSheets(pip)
     ensureDevtoolsStyles(pip.document)
     // The Portal that renders into this window registers it with the render
     // root, so delegated events reach it once their names are declared.

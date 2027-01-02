@@ -97,6 +97,7 @@
   },
   "dependencies": {
     "@solidjs/web": "^2.0.0",
+    "@tanstack/devtools": "workspace:^",
     "@tanstack/devtools-ui": "workspace:*",
     "@tanstack/devtools-utils": "workspace:^",
     "axe-core": "^4.10.0",
@@ -115,6 +116,9 @@
     "vue": ">=3.2.0"
   },
   "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    },
     "preact": {
       "optional": true
     },

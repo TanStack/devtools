@@ -1,0 +1,22 @@
+{
+  "name": "@tanstack/devtools-example-vue-custom-devtools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=3001",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:types": "vue-tsc"
+  },
+  "dependencies": {
+    "@tanstack/devtools-event-client": "0.5.2",
+    "@tanstack/vue-devtools": "^0.2.31",
+    "vue": "^3.5.22"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.1",
+    "typescript": "~5.9.2",
+    "vite": "^8.0.0",
+    "vue-tsc": "^3.3.13"
+  }
+}

@@ -1,6 +1,9 @@
-# Example
+# Basic Preact example
 
-To run this example:
+Run the example from the repository root:
 
-- `npm install`
-- `npm run dev`
+```sh
+pnpm --filter @tanstack/devtools-example-preact-basic dev
+```
+
+The example renders the TanStack Query panel in TanStack Devtools.

@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import { defineComponent } from 'vue'
+import { constructCoreClass } from '../src/solid/class'
 import { createVuePanel, createVuePlugin } from '../src/vue'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
 import type {
@@ -69,6 +70,41 @@ describe('createVuePanel', () => {
 
     // @ts-expect-error `update` must accept the plugin props
     createVuePanel(CoreClassWithInvalidUpdate)
+  })
+
+  it('should accept a core class whose `mount` requires the props', () => {
+    class CoreClassWithRequiredProps {
+      constructor(_props: CustomProps) {}
+      mount(_el: HTMLElement, _props: TanStackDevtoolsPluginProps) {}
+      unmount() {}
+    }
+
+    const [Panel, NoOpPanel] = createVuePanel(CoreClassWithRequiredProps)
+
+    expectTypeOf(Panel).toEqualTypeOf<
+      DefineComponent<{
+        devtoolsProps: CustomProps
+      }>
+    >()
+    expectTypeOf(NoOpPanel).toEqualTypeOf<typeof Panel>()
+  })
+
+  it('should accept the core classes of `constructCoreClass`', () => {
+    const [DevtoolsCore, NoOpDevtoolsCore] = constructCoreClass(() =>
+      Promise.resolve({ default: () => null }),
+    )
+    const [Panel, NoOpPanel] = createVuePanel(DevtoolsCore)
+
+    expectTypeOf(Panel).toEqualTypeOf<
+      DefineComponent<{
+        devtoolsProps: DevtoolsPanelProps
+      }>
+    >()
+    expectTypeOf(NoOpPanel).toEqualTypeOf<typeof Panel>()
+
+    const [PanelOfNoOpCore] = createVuePanel(NoOpDevtoolsCore)
+
+    expectTypeOf(PanelOfNoOpCore).toEqualTypeOf<typeof Panel>()
   })
 })
 
@@ -323,6 +359,59 @@ describe('createVuePlugin', () => {
     Plugin({ extra: 'value', theme: 'blue' })
   })
 
+  it('should require the plugin props that an index signature does not accept', () => {
+    const Component: FunctionalComponent<Record<string, number>> = () => null
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    Plugin({ theme: 1, devtoolsOpen: 1, visible: 1, other: 1 })
+    // @ts-expect-error - the plugin props are required
+    Plugin()
+    // @ts-expect-error - 'devtoolsOpen' and 'visible' are required
+    Plugin({ theme: 1 })
+    // @ts-expect-error - the plugin props are required
+    NoOpPlugin()
+  })
+
+  it('should allow a call without props when an index signature accepts the plugin props', () => {
+    const Component: FunctionalComponent<Record<string, unknown>> = () => null
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    Plugin()
+    Plugin({ other: 1 })
+  })
+
+  it('should check each plugin prop against the values of an index signature', () => {
+    const StringComponent: FunctionalComponent<Record<string, string>> = () =>
+      null
+    const [StringPlugin] = createVuePlugin('Test', StringComponent)
+    const MixedComponent: FunctionalComponent<
+      Record<string, string | boolean>
+    > = () => null
+    const [MixedPlugin] = createVuePlugin('Test', MixedComponent)
+    const AnyComponent: FunctionalComponent<Record<string, any>> = () => null
+    const [AnyPlugin] = createVuePlugin('Test', AnyComponent)
+
+    MixedPlugin({ other: 'value', visible: true })
+    AnyPlugin()
+    AnyPlugin({ other: 1 })
+    // @ts-expect-error - 'devtoolsOpen' and 'visible' are not strings
+    StringPlugin()
+    // @ts-expect-error - the devtools can pass 'undefined' for 'visible'
+    MixedPlugin({ other: 'value' })
+  })
+
+  it('should allow a call without props when the component takes none', () => {
+    const Component: FunctionalComponent<Record<string, never>> = () => null
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    Plugin()
+    NoOpPlugin()
+    // @ts-expect-error - the component takes no props
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - the component takes no props
+    NoOpPlugin({ other: 1 })
+  })
+
   it('should reject an undefined plugin prop unless the component accepts it', () => {
     const TestComponent = defineComponent<CustomProps>(
       (props) => () => props.extra,
@@ -399,6 +488,19 @@ describe('createVuePlugin', () => {
     Plugin({ extra: 'value', visible: undefined })
     // @ts-expect-error - 'theme' must not be undefined
     Plugin({ extra: 'value', theme: undefined })
+  })
+
+  it('should accept props of type any, unless a plugin prop is set to undefined', () => {
+    const Component: FunctionalComponent<DevtoolsPanelProps> = () => null
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+    const anyProps: Record<string, any> = {}
+
+    Plugin(anyProps)
+    NoOpPlugin(anyProps)
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ ...anyProps, theme: undefined })
   })
 
   it('should check an undefined plugin prop against each member of a union of props', () => {
