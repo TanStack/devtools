@@ -28,24 +28,20 @@ declare function createReactPlugin(config: {
 ### createVuePlugin
 
 ```ts
-declare function createVuePlugin<TComponentProps extends Record<string, any>>(
+declare function createVuePlugin<TComponent extends Component>(options: {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  Component: TComponent
+}): readonly [Plugin, NoOpPlugin]
+
+declare function createVuePlugin<TComponent extends Component>(
   name: string,
-  component: DefineComponent<TComponentProps, {}, unknown>,
-): readonly [
-  (props: TComponentProps) => {
-    name: string
-    component: DefineComponent
-    props: TComponentProps
-  },
-  (props: TComponentProps) => {
-    name: string
-    component: Fragment
-    props: TComponentProps
-  },
-]
+  component: TComponent,
+): readonly [Plugin, NoOpPlugin]
 ```
 
-Vue uses positional `(name, component)` args, not an options object.
+`Plugin(props)` returns the metadata with `component` and `props` instead of a `render` function. `(name, component)` cannot set `id` or `defaultOpen`.
 
 ---
 

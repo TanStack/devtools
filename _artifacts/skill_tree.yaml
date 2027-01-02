@@ -185,8 +185,8 @@ skills:
       adapters. createReactPlugin/createSolidPlugin/createVuePlugin/
       createPreactPlugin, createReactPanel/createSolidPanel/createVuePanel/
       createPreactPanel. [Plugin, NoOpPlugin] tuple for tree-shaking.
-      DevtoolsPanelProps (theme). Vue uses (name, component) not options
-      object. Solid render must be function. Class-based panel factories.
+      DevtoolsPanelProps (theme). Vue plugins use component and props,
+      not render. Solid render must be function. Class-based panel factories.
     requires:
       - 'devtools-plugin-panel'
     sources:

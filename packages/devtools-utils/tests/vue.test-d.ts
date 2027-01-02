@@ -24,6 +24,7 @@ type TanStackDevtoolsVuePlugin = {
   component: Component
   name: string | Component
   props?: Record<string, any>
+  defaultOpen?: boolean
 }
 
 class CoreClass {
@@ -530,5 +531,153 @@ describe('createVuePlugin', () => {
     expectTypeOf(
       (dev ? Plugin : NoOpPlugin)({ extra: '' }),
     ).toExtend<TanStackDevtoolsVuePlugin>()
+  })
+})
+
+describe('createVuePlugin with an options object', () => {
+  const TestComponent = defineComponent<CustomProps>(
+    (props) => () => props.extra,
+  )
+
+  it('should infer the same plugin props as the separate arguments', () => {
+    const PropsOptions = defineComponent({
+      props: {
+        extra: { type: String, required: true },
+        count: { type: Number, default: 0 },
+      },
+      emits: { select: (_id: number) => true },
+      setup: (props) => () => props.extra,
+    })
+    const ComponentOptions = {
+      props: { extra: { type: String, required: true as const } },
+      emits: { change: (_value: string) => true },
+      render: () => null,
+    }
+    const UnionProps: FunctionalComponent<
+      { kind: 'a'; a: string } | { kind: 'b'; b: number }
+    > = () => null
+    const NarrowTheme: FunctionalComponent<{ theme: 'dark' }> = () => null
+    const VueFile = {} as DefineComponent<{}, {}, any>
+    const [Panel] = createVuePanel(CoreClass)
+
+    const [A] = createVuePlugin({ name: 'Test', Component: PropsOptions })
+    const [PositionalA] = createVuePlugin('Test', PropsOptions)
+    expectTypeOf<Parameters<typeof A>>().toEqualTypeOf<
+      Parameters<typeof PositionalA>
+    >()
+    const [B] = createVuePlugin({ name: 'Test', Component: ComponentOptions })
+    const [PositionalB] = createVuePlugin('Test', ComponentOptions)
+    expectTypeOf<Parameters<typeof B>>().toEqualTypeOf<
+      Parameters<typeof PositionalB>
+    >()
+    const [C] = createVuePlugin({ name: 'Test', Component: UnionProps })
+    const [PositionalC] = createVuePlugin('Test', UnionProps)
+    expectTypeOf<Parameters<typeof C>>().toEqualTypeOf<
+      Parameters<typeof PositionalC>
+    >()
+    const [D] = createVuePlugin({ name: 'Test', Component: NarrowTheme })
+    const [PositionalD] = createVuePlugin('Test', NarrowTheme)
+    expectTypeOf<Parameters<typeof D>>().toEqualTypeOf<
+      Parameters<typeof PositionalD>
+    >()
+    const [E] = createVuePlugin({ name: 'Test', Component: VueFile })
+    const [PositionalE] = createVuePlugin('Test', VueFile)
+    expectTypeOf<Parameters<typeof E>>().toEqualTypeOf<
+      Parameters<typeof PositionalE>
+    >()
+    const [F] = createVuePlugin({ name: 'Test', Component: Panel })
+    expectTypeOf(F).parameter(0).toEqualTypeOf<PluginCustomProps>()
+  })
+
+  it('should check the custom props', () => {
+    const [Plugin, NoOpPlugin] = createVuePlugin({
+      name: 'Test',
+      Component: TestComponent,
+    })
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginCustomProps>()
+    Plugin({ extra: 'value' })
+    Plugin({ extra: 'value', theme: 'dark', visible: undefined })
+    // @ts-expect-error - 'extra' is required
+    Plugin()
+    // @ts-expect-error - 'extra' is required
+    NoOpPlugin()
+    // @ts-expect-error - 'extra' is required
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - 'extra' must be a string
+    Plugin({ extra: 1 })
+    // @ts-expect-error - the component has no such prop
+    Plugin({ extra: 'value', unknown: 1 })
+    // @ts-expect-error - an overridden plugin prop must keep its type
+    Plugin({ extra: 'value', theme: 'blue' })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ extra: 'value', theme: undefined })
+    // @ts-expect-error - 'devtoolsOpen' must not be undefined
+    NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
+  })
+
+  it('should accept no argument when no prop is required', () => {
+    const [Plugin, NoOpPlugin] = createVuePlugin({
+      name: 'Test',
+      Component: defineComponent<DevtoolsPanelProps>(
+        (props) => () => props.theme,
+      ),
+    })
+
+    Plugin()
+    NoOpPlugin()
+  })
+
+  it('should apply the same rules to an explicit props type argument', () => {
+    const [Plugin, NoOpPlugin] = createVuePlugin<CustomProps>({
+      name: 'Test',
+      id: 'test',
+      Component: {} as DefineComponent<CustomProps, {}, unknown>,
+    })
+
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginCustomProps>()
+    expectTypeOf(NoOpPlugin).toEqualTypeOf<typeof Plugin>()
+    // @ts-expect-error - 'extra' is required
+    Plugin()
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ extra: 'value', theme: undefined })
+  })
+
+  it('should check the options', () => {
+    // @ts-expect-error - 'Component' is required
+    createVuePlugin({ name: 'Test' })
+    // @ts-expect-error - 'name' is required
+    createVuePlugin({ Component: TestComponent })
+    // @ts-expect-error - the key is 'Component'
+    createVuePlugin({ name: 'Test', component: TestComponent })
+    // @ts-expect-error - there is no such option
+    createVuePlugin({ name: 'Test', Component: TestComponent, open: true })
+    createVuePlugin({
+      name: 'Test',
+      Component: TestComponent,
+      // @ts-expect-error - 'defaultOpen' must be a boolean
+      defaultOpen: 'true',
+    })
+    // @ts-expect-error - the separate arguments take no options
+    createVuePlugin('Test', TestComponent, { id: 'test' })
+  })
+
+  it('should return the details in both plugins', () => {
+    const [Plugin, NoOpPlugin] = createVuePlugin({
+      name: 'Test',
+      id: 'test',
+      defaultOpen: true,
+      Component: TestComponent,
+    })
+
+    expectTypeOf(Plugin({ extra: '' })).toEqualTypeOf<{
+      name: string
+      id?: string
+      defaultOpen?: boolean
+      component: Component
+      props: PluginCustomProps
+    }>()
+    expectTypeOf(NoOpPlugin).toEqualTypeOf<typeof Plugin>()
+    expectTypeOf(Plugin({ extra: '' })).toExtend<TanStackDevtoolsVuePlugin>()
   })
 })

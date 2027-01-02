@@ -636,7 +636,7 @@ skills:
         config_surface: 'createSolidPlugin({name, id, defaultOpen, Component})'
       - name: 'Vue adapter'
         package: '@tanstack/devtools-utils'
-        config_surface: 'createVuePlugin(name, component)'
+        config_surface: 'createVuePlugin({name, id, defaultOpen, Component}) or createVuePlugin(name, component)'
       - name: 'Preact adapter'
         package: '@tanstack/devtools-utils'
         config_surface: 'createPreactPlugin({name, id, defaultOpen, Component})'
@@ -644,14 +644,18 @@ skills:
       - mistake: 'Using React JSX pattern in Vue adapter'
         mechanism: >
           Vue uses component reference + props, not JSX render elements.
-          createVuePlugin takes (name, component) not an options object.
+          createVuePlugin takes the component in Component, and has no render
+          option.
         wrong_pattern: |
+          const [Plugin] = createVuePlugin({
+            name: 'My Plugin',
+            render: () => h(MyPanel),
+          })
+        correct_pattern: |
           const [Plugin] = createVuePlugin({
             name: 'My Plugin',
             Component: MyPanel,
           })
-        correct_pattern: |
-          const [Plugin] = createVuePlugin('My Plugin', MyPanel)
         source: 'packages/devtools-utils/src/vue/plugin.ts'
         priority: 'CRITICAL'
         status: 'active'
