@@ -17,6 +17,20 @@ vi.mock(
   }),
 )
 
+// Solid 2.0.5 and later return a value that is not a store as it is. Older
+// versions also unwrap the store items in it.
+const solidSnapshot = vi.hoisted(() => ({ keepsPlainValues: false }))
+vi.mock(import('solid-js'), async (importOriginal) => {
+  const original = await importOriginal()
+  return {
+    ...original,
+    snapshot: (value) =>
+      solidSnapshot.keepsPlainValues && !(original.$PROXY in Object(value))
+        ? value
+        : original.snapshot(value),
+  }
+})
+
 const audit: A11yAuditResult = {
   issues: [
     {
@@ -132,6 +146,7 @@ describe('accessibility overlays', () => {
     document.body.replaceChildren()
     localStorage.clear()
     vi.mocked(runAudit).mockReset()
+    solidSnapshot.keepsPlainValues = false
   })
 
   async function finishAudit(result = audit) {
@@ -172,6 +187,26 @@ describe('accessibility overlays', () => {
     setTheme('light')
     flush()
     expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+    dispose()
+  })
+
+  it('draws the overlays without a Solid warning when snapshot does not unwrap a plain array', async () => {
+    solidSnapshot.keepsPlainValues = true
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { dispose, runButton, issueButton } = mountDevtools()
+    flush()
+    runButton().click()
+    await finishAudit({ ...audit, issues: [...audit.issues, secondIssue] })
+    issueButton('image-alt').click()
+    flush()
+    expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+    // jsdom does not implement scrollIntoView, so the click logs a warning too.
+    expect(
+      warn.mock.calls.filter(([message]) =>
+        String(message).includes('STRICT_READ_UNTRACKED'),
+      ),
+    ).toStrictEqual([])
     warn.mockRestore()
     dispose()
   })

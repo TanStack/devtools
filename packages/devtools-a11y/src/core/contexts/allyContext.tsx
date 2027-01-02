@@ -126,7 +126,12 @@ function createAllyValue(props: AllyProviderProps) {
     return allyResult.state === 'done' ? filteredIssues() : undefined
   })
   createEffect(
-    () => snapshot(overlayIssues()),
+    // Each issue on its own, because 'snapshot' returns a plain array as it is
+    // since Solid 2.0.5, with the issues in it still store proxies.
+    () => {
+      const issues = overlayIssues()
+      return issues && issues.map((issue) => snapshot(issue))
+    },
     (issues) => {
       if (issues === null) clearHighlights()
       // Read once on purpose. The effect below handles a theme change.
