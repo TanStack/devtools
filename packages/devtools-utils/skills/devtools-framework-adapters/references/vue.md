@@ -50,7 +50,7 @@ A `readonly [Plugin, NoOpPlugin]` tuple:
 The type of `props` is inferred from `component`:
 
 - Its custom props keep their types. When one is required, calling `Plugin()` without arguments is an error. When none is, `props` is `{}` if omitted.
-- `theme`, `devtoolsOpen` and `visible` are optional when the component declares them, since the devtools pass them. A passed one overrides the value from the devtools.
+- `theme`, `devtoolsOpen` and `visible` are optional when the component declares them, since the devtools pass them. A passed one overrides the value from the devtools, so `undefined` is only accepted when the component accepts it.
 - A plugin prop that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
 - A component with a `devtoolsProps` prop, such as one created with `createVuePanel`, takes the props it expects there, with the same rules.
 

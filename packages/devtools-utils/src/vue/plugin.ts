@@ -135,25 +135,82 @@ type Simplify<T> = { [TKey in keyof T]: T[TKey] }
  * `{ ...TanStackDevtoolsPluginProps, ...props }` and passes the same object as
  * `devtoolsProps`, so the props it expects there are taken instead.
  */
-type VuePluginProps<TComponent> = PluginProps<VueComponentProps<TComponent>>
+type VuePluginProps<TComponent> = FlattenedProps<VueComponentProps<TComponent>>
 
-type PluginProps<TProps> = TProps extends unknown
+type FlattenedProps<TProps> = TProps extends unknown
   ? Simplify<
-      CustomProps<{
+      {
         [TKey in keyof TProps as Exclude<TKey, 'devtoolsProps'>]: TProps[TKey]
-      }> &
-        (TProps extends { devtoolsProps?: infer TDevtoolsProps }
-          ? unknown extends TDevtoolsProps
-            ? {}
-            : CustomProps<NonNullable<TDevtoolsProps>>
-          : {})
+      } & (TProps extends { devtoolsProps?: infer TDevtoolsProps }
+        ? unknown extends TDevtoolsProps
+          ? {}
+          : NonNullable<TDevtoolsProps>
+        : {})
     >
   : never
 
 /**
- * The props can be left out when none of them is required.
+ * The plugin props that `TProps` does not accept as `undefined`.
  */
-type PluginArgs<TProps> = {} extends TProps ? [props?: TProps] : [props: TProps]
+type DefinedPluginProp<TProps> = {
+  [TKey in keyof TanStackDevtoolsPluginProps]-?: TKey extends keyof TProps
+    ? undefined extends TProps[TKey]
+      ? never
+      : TKey
+    : never
+}[keyof TanStackDevtoolsPluginProps] &
+  keyof TProps
+
+/**
+ * The plugin props that `TPassedProps` can set to `undefined` although `TProps` does not
+ * accept it. Only the members of `TPassedProps` that are meant for `TProps` are checked. A
+ * prop that is optional and never has a value is ignored, since TypeScript adds such props when it
+ * unites object literals, as in `condition ? { theme: 'dark' } : {}`.
+ */
+type UndefinedPluginProp<TProps, TPassedProps> =
+  TPassedProps extends CustomProps<TProps>
+    ? {
+        [
+          TKey in keyof TPassedProps & DefinedPluginProp<TProps>
+        ]-?: undefined extends TPassedProps[TKey]
+          ? Pick<TPassedProps, TKey> extends {
+              [TPassedKey in TKey]?: undefined
+            }
+            ? {} extends Pick<TPassedProps, TKey>
+              ? never
+              : TKey
+            : TKey
+          : never
+      }[keyof TPassedProps & DefinedPluginProp<TProps>]
+    : never
+
+/**
+ * `CustomProps`, without an `undefined` plugin prop in the props passed to a plugin, `TPassedProps`,
+ * unless the component accepts it. An optional prop also accepts an explicit `undefined`, which
+ * would override the value the devtools pass. Each member of a union is checked on its own.
+ */
+type CheckedProps<TProps, TPassedProps> = TProps extends unknown
+  ? CustomProps<TProps> & {
+      [TKey in UndefinedPluginProp<TProps, TPassedProps>]: TProps[TKey]
+    }
+  : never
+
+/**
+ * `CheckedProps`. The condition lets TypeScript infer `TPassedProps` from the whole argument, which
+ * keeps the members of a union, and is only true when there is no argument to infer it from.
+ */
+type PassedProps<TProps, TPassedProps> = unknown extends TPassedProps
+  ? CustomProps<TProps> & TPassedProps
+  : CheckedProps<TProps, TPassedProps>
+
+/**
+ * The arguments of a plugin: the custom props of the component, which can be left out when none of
+ * them is required.
+ */
+type PluginArgs<TProps, TPassedProps> =
+  {} extends CustomProps<TProps>
+    ? [props?: PassedProps<TProps, TPassedProps>]
+    : [props: PassedProps<TProps, TPassedProps>]
 
 /**
  * The real plugin and the no-op plugin share this type, so
@@ -162,10 +219,12 @@ type PluginArgs<TProps> = {} extends TProps ? [props?: TProps] : [props: TProps]
  * options of a `Component<Props>` to list every prop, so a union of components
  * with different props is not a `Component` of the props they all accept.
  */
-type VuePlugin<TProps> = (...args: PluginArgs<TProps>) => {
+type VuePlugin<TProps> = <TPassedProps>(
+  ...args: PluginArgs<TProps, TPassedProps>
+) => {
   name: string
   component: Component
-  props: TProps
+  props: CustomProps<TProps>
 }
 
 type PluginFactories<TProps> = readonly [VuePlugin<TProps>, VuePlugin<TProps>]
@@ -217,7 +276,7 @@ export function createVuePlugin<TComponent extends Component>(
 export function createVuePlugin<TProps extends Record<string, any>>(
   name: string,
   component: DefineComponent<TProps, {}, unknown>,
-): PluginFactories<CustomProps<TProps>>
+): PluginFactories<TProps>
 /**
  * Implements both overloads, which only differ in the type of the props.
  * @param name - The name shown as the title of the plugin.
@@ -229,7 +288,7 @@ export function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
 ): PluginFactories<VuePluginProps<TComponent>> {
-  type Props = VuePluginProps<TComponent>
+  type Props = CustomProps<VuePluginProps<TComponent>>
 
   /**
    * Builds the plugin to pass to the `plugins` of the devtools.

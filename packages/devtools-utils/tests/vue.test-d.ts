@@ -322,6 +322,151 @@ describe('createVuePlugin', () => {
     Plugin({ extra: 'value', theme: 'blue' })
   })
 
+  it('should reject an undefined plugin prop unless the component accepts it', () => {
+    const TestComponent = defineComponent<CustomProps>(
+      (props) => () => props.extra,
+    )
+    const OptionalComponent = defineComponent<Partial<DevtoolsPanelProps>>(
+      (props) => () => props.theme,
+    )
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', TestComponent)
+    const [OptionalPlugin] = createVuePlugin('Test', OptionalComponent)
+    const theme = undefined as 'light' | 'dark' | undefined
+    const visibleProps: { visible?: boolean } = {}
+    const optionalProps: { theme?: 'light' | 'dark'; visible?: boolean } = {}
+
+    Plugin({ extra: 'value', visible: undefined })
+    OptionalPlugin({ theme, devtoolsOpen: undefined })
+    Plugin({ extra: 'value', ...visibleProps })
+    OptionalPlugin(optionalProps)
+    OptionalPlugin(undefined)
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin({ extra: 'value', ...optionalProps })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ extra: 'value', theme: undefined })
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin({ extra: 'value', theme })
+    // @ts-expect-error - 'devtoolsOpen' must not be undefined
+    NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
+    // @ts-expect-error - 'extra' is required
+    Plugin(undefined)
+  })
+
+  it('should check an undefined plugin prop from the props options of the component', () => {
+    const props = {
+      theme: { type: String as PropType<'light' | 'dark'>, required: true },
+      devtoolsOpen: Boolean,
+    } as const
+    const [Plugin] = createVuePlugin(
+      'Test',
+      defineComponent({ props, setup: (_props) => () => null }),
+    )
+    const [OptionsPlugin] = createVuePlugin('Test', {
+      props,
+      render: () => null,
+    })
+
+    Plugin({ devtoolsOpen: undefined })
+    OptionsPlugin({ devtoolsOpen: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    OptionsPlugin({ theme: undefined })
+  })
+
+  it('should check an undefined plugin prop in the devtools props of a component', () => {
+    const [Panel] = createVuePanel(CoreClass)
+    const [Plugin] = createVuePlugin('Test', Panel)
+    const Component: FunctionalComponent<{
+      theme?: 'light' | 'dark'
+      devtoolsProps: DevtoolsPanelProps
+    }> = () => null
+    const [BothPlugin] = createVuePlugin('Test', Component)
+
+    Plugin({ extra: 'value', visible: undefined })
+    BothPlugin({ theme: 'dark' })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ extra: 'value', theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined in 'devtoolsProps'
+    BothPlugin({ theme: undefined })
+  })
+
+  it('should check an undefined plugin prop with an explicit props type argument', () => {
+    const component = {} as DefineComponent<CustomProps, {}, unknown>
+    const [Plugin] = createVuePlugin<CustomProps>('Test', component)
+
+    Plugin({ extra: 'value', visible: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ extra: 'value', theme: undefined })
+  })
+
+  it('should check an undefined plugin prop against each member of a union of props', () => {
+    const Component: FunctionalComponent<
+      | { kind: 'optional'; theme?: 'light' | 'dark' }
+      | { kind: 'required'; theme: 'light' | 'dark' }
+      | { kind: 'none' }
+    > = () => null
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    Plugin({ kind: 'optional', theme: undefined })
+    Plugin({ kind: 'required' })
+    Plugin({ kind: 'required', theme: 'dark' })
+    Plugin({ kind: 'none' })
+    // @ts-expect-error - 'theme' must not be undefined for this 'kind'
+    Plugin({ kind: 'required', theme: undefined })
+    // @ts-expect-error - one of the members is required
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - every member of the union has a required prop
+    Plugin()
+  })
+
+  it('should check an undefined plugin prop in each member of a union of passed props', () => {
+    const TestComponent = defineComponent<CustomProps>(
+      (props) => () => props.extra,
+    )
+    const [Plugin] = createVuePlugin('Test', TestComponent)
+    const condition = true as boolean
+    const validProps = { extra: 'value' } as
+      | { extra: string; theme: 'dark' }
+      | { extra: string }
+    const invalidProps = { extra: 'value' } as
+      | { extra: string; theme: undefined }
+      | { extra: string }
+
+    Plugin(validProps)
+    Plugin(condition ? { extra: 'value', theme: 'dark' } : { extra: 'value' })
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin(invalidProps)
+  })
+
+  it('should accept an explicit undefined for a required plugin prop that is optional in the component', () => {
+    const Component: FunctionalComponent<{ theme?: undefined }> = () => null
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    Plugin({ theme: undefined })
+    NoOpPlugin({ theme: undefined })
+  })
+
+  it('should reject unknown props and infer the types of callbacks', () => {
+    const Component = defineComponent({
+      props: {
+        theme: { type: String as PropType<'light' | 'dark'>, required: true },
+      },
+      emits: { select: (_id: number) => true },
+      setup: (props) => () => props.theme,
+    })
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    Plugin({
+      theme: 'dark',
+      onSelect: (id) => expectTypeOf(id).toEqualTypeOf<number>(),
+    })
+    // @ts-expect-error - the component has no such prop
+    Plugin({ onSelect: () => {}, unknown: 1 })
+    // @ts-expect-error - the component has no such prop
+    Plugin({ onSelect: () => {}, theme: 'dark', unknown: 1 })
+  })
+
   it('should accept any props when the component does', () => {
     const Component: FunctionalComponent<any> = () => null
     const [Plugin] = createVuePlugin('Test', Component)
