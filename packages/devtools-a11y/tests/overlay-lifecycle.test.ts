@@ -149,6 +149,33 @@ describe('accessibility overlays', () => {
     dispose()
   })
 
+  it('draws, hides and recolors the overlays without a Solid warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { dispose, setTheme, runButton } = mountDevtools()
+    const overlaysButton = (text: string) =>
+      [...document.querySelectorAll('button')].find(
+        (button) => button.textContent === text,
+      )!
+    flush()
+    runButton().click()
+    await finishAudit()
+    expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+
+    overlaysButton('Hide Overlays').click()
+    flush()
+    expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 0 })
+
+    overlaysButton('Show Overlays').click()
+    flush()
+    expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+
+    setTheme('light')
+    flush()
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+    dispose()
+  })
+
   it('removes the overlays when the panel is disposed', async () => {
     const { dispose, runButton } = mountDevtools()
     flush()
