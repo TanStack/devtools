@@ -132,25 +132,25 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@solidjs/web": "^2.0.0",
+    "@solidjs/web": "^2.0.6",
     "@tanstack/devtools": "workspace:^",
     "@tanstack/devtools-ui": "workspace:*",
     "@tanstack/devtools-utils": "workspace:^",
-    "axe-core": "^4.10.0",
-    "goober": "^2.1.16",
-    "solid-js": "^2.0.0"
+    "axe-core": "^4.14.1",
+    "goober": "^2.2.0",
+    "solid-js": "^2.0.6"
   },
   "devDependencies": {
-    "@angular/compiler": "^21.2.0",
-    "@angular/platform-browser": "^21.2.0",
-    "@solidjs/vite-plugin": "^3.0.0",
-    "@sveltejs/vite-plugin-svelte": "^6.0.0",
-    "@types/react-dom": "^19.2.0",
-    "preact": "^11.0.1",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "svelte": "^5.0.0",
-    "vue": "^3.5.22"
+    "@angular/compiler": "^21.2.28",
+    "@angular/platform-browser": "^21.2.28",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "@types/react-dom": "^19.3.0",
+    "preact": "^11.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "svelte": "^5.65.0",
+    "vue": "^3.5.49"
   },
   "peerDependencies": {
     "@angular/core": ">=19.0.0",

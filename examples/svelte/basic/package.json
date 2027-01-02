@@ -12,12 +12,12 @@
     "@tanstack/query-devtools": "^5.109.0",
     "@tanstack/svelte-devtools": "^0.1.11",
     "@tanstack/svelte-query": "^6.4.15",
-    "svelte": "^5.0.0"
+    "svelte": "^5.65.0"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^6.0.0",
-    "svelte-check": "^4.2.0",
-    "typescript": "~5.9.2",
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "svelte-check": "^4.8.2",
+    "typescript": "~5.9.3",
     "vite": "^8.0.0"
   }
 }
