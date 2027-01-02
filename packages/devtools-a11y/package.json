@@ -104,24 +104,18 @@
     "solid-js": "^2.0.0"
   },
   "devDependencies": {
-    "@solidjs/vite-plugin": "^3.0.0",
-    "preact": "^11.0.1"
+    "@solidjs/vite-plugin": "^3.0.0"
   },
   "peerDependencies": {
     "@angular/core": ">=19.0.0",
     "@types/react": ">=17.0.0",
-    "preact": ">=10.0.0",
-    "react": ">=17.0.0",
-    "vue": ">=3.2.0"
+    "react": ">=17.0.0"
   },
   "peerDependenciesMeta": {
-    "preact": {
+    "@types/react": {
       "optional": true
     },
     "react": {
-      "optional": true
-    },
-    "vue": {
       "optional": true
     },
     "@angular/core": {
