@@ -11,6 +11,7 @@ import {
   useContext as getContext,
   onCleanup,
   snapshot,
+  untrack,
 } from 'solid-js'
 import { filterIssuesAboveThreshold, runAudit } from '../utils/ally-audit.utils'
 import { mergeConfig, saveConfig } from '../utils/config.utils'
@@ -124,10 +125,14 @@ function createAllyValue(props: AllyProviderProps) {
     if (!config.showOverlays) return null
     return allyResult.state === 'done' ? filteredIssues() : undefined
   })
-  createEffect(overlayIssues, (issues) => {
-    if (issues === null) clearHighlights()
-    else if (issues) highlightAllIssues(issues, theme())
-  })
+  createEffect(
+    () => snapshot(overlayIssues()),
+    (issues) => {
+      if (issues === null) clearHighlights()
+      // Read once on purpose. The effect below handles a theme change.
+      else if (issues) highlightAllIssues(issues, untrack(theme))
+    },
+  )
 
   // The theme only recolors the overlays that are already drawn.
   createEffect(theme, updateOverlayTheme)
