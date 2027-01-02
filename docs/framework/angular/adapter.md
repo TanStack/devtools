@@ -30,7 +30,7 @@ type TanStackDevtoolsAngularPlugin = {
   id?: string
   render: TanStackDevtoolsAngularPluginRender
   name: string | Type<any>
-  inputs?: Record<string, any>
+  inputs?: Record<string, any> | (() => Record<string, any>)
   defaultOpen?: boolean
 }
 ```
@@ -40,7 +40,7 @@ type TanStackDevtoolsAngularPlugin = {
 | `id`          | `string` (optional) | Unique identifier for the plugin. |
 | `render`      | `Type<any>` | The Angular component class to render as the plugin panel content. |
 | `name`        | `string \| Type<any>` | Display name for the tab title. Can be a plain string or an Angular component class for custom rendering. |
-| `inputs`      | `Record<string, any>` (optional) | Additional inputs passed to the plugin component via `setInput()`. |
+| `inputs`      | `Record<string, any> \| (() => Record<string, any>)` (optional) | Additional inputs passed to the plugin component via `setInput()`. Can be an object, or a function that returns one and can read signals. The inputs are updated when those signals change. |
 | `defaultOpen` | `boolean` (optional) | Whether this plugin tab should be open by default. |
 
 ## Key Differences from Other Frameworks
