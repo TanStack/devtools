@@ -70,10 +70,41 @@ const plugins = [
 
 In the Angular adapter, the `render` field of a plugin takes an Angular component class, or an arrow function that returns or loads one, instead of a JSX element. Inputs are provided through the `inputs` field and bound to the component with `setInput()`, rather than being embedded directly in a JSX expression or passed via `v-bind`.
 
+For example, this component renders the TanStack Query panel. The adapter sets `theme`, and the plugin sets `hideDisabledQueries` through `inputs`:
+
+```typescript
+// query-devtools-panel.ts
+import { Component, ElementRef, inject, input } from '@angular/core'
+import { injectDevtoolsPanel } from '@tanstack/angular-query-devtools/devtools-panel'
+
+@Component({
+  selector: 'query-devtools-panel',
+  template: '',
+  host: { style: 'display: block; height: 100%' },
+})
+export class QueryDevtoolsPanel {
+  readonly #elementRef = inject<ElementRef<HTMLElement>>(ElementRef)
+
+  // Passed by TanStack Devtools
+  readonly theme = input<'light' | 'dark'>()
+
+  // Set through the plugin's `inputs`
+  readonly hideDisabledQueries = input(false)
+
+  constructor() {
+    injectDevtoolsPanel(() => ({
+      hostElement: this.#elementRef,
+      theme: this.theme(),
+      hideDisabledQueries: this.hideDisabledQueries(),
+    }))
+  }
+}
+```
+
 ```typescript
 import { Component } from '@angular/core'
 import { TanStackDevtools } from '@tanstack/angular-devtools'
-import { AngularQueryDevtoolsPanel } from '@tanstack/angular-query-devtools'
+import { QueryDevtoolsPanel } from './query-devtools-panel'
 
 @Component({
   selector: 'app-root',
@@ -87,8 +118,8 @@ export class App {
   plugins = [
     {
       name: 'Angular Query',
-      render: AngularQueryDevtoolsPanel,
-      inputs: { style: 'height: 100%' },
+      render: QueryDevtoolsPanel,
+      inputs: { hideDisabledQueries: true },
     },
   ]
 }
