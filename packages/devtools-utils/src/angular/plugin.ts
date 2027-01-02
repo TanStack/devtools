@@ -34,11 +34,13 @@ export type TanStackDevtoolsAngularPluginRenderFn<
   | ((inputs: () => TInputs, hostElement: HTMLElement) => () => void)
   | ComponentResult
 
+declare const expected: unique symbol
+
 /**
  * Marks the types that TypeScript adds to what `render` loads only because it expects them there.
  */
 interface Expected {
-  expected?: never
+  [expected]?: never
 }
 
 /**

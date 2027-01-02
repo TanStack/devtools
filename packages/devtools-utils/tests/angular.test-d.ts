@@ -519,6 +519,20 @@ describe('createAngularPlugin', () => {
     NullablePlugin({ labels: 'x' })
   })
 
+  it('should infer the inputs from a module with any other exports', () => {
+    const [Plugin] = createAngularPlugin({
+      name: 'Test',
+      render: () =>
+        Promise.resolve({ default: SignalComponent, expected: true }),
+    })
+
+    Plugin({ label: 'x' })
+    // @ts-expect-error - 'label' must be a string
+    Plugin({ label: 1 })
+    // @ts-expect-error - 'labels' is not an input
+    Plugin({ labels: 'x' })
+  })
+
   it('should accept any inputs of a component with decorator inputs only', () => {
     const [Plugin] = createAngularPlugin({
       name: 'Test',
