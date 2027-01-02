@@ -100,6 +100,15 @@ function createAllyValue(props: AllyProviderProps) {
     filteredIssues().find((issue) => issue.id === selectedIssueId()),
   )
 
+  // The selected issue as the list to draw. A memo of its own, so a re-run of
+  // `overlayIssues` with the same props gets the same array and does not redraw.
+  const selectedOverlayIssues = createMemo(() => {
+    // Read on purpose, so showing overlays always makes a new array and redraws.
+    void config.showOverlays
+    const selected = selectedIssue()
+    return selected && [selected]
+  })
+
   // Closing devtools, or showing another tab of the same group, keeps the
   // panel mounted, so the overlays come off the page while it is hidden and
   // are drawn again from the result when it is shown. A selected issue is
@@ -110,11 +119,9 @@ function createAllyValue(props: AllyProviderProps) {
   // selector again.
   const overlayIssues = createMemo(() => {
     if (props.devtoolsOpen === false || props.visible === false) return null
-    // Read before the early return, so showing overlays always redraws.
-    const showOverlays = config.showOverlays
-    const selected = selectedIssue()
-    if (selected) return [selected]
-    if (!showOverlays) return null
+    const selected = selectedOverlayIssues()
+    if (selected) return selected
+    if (!config.showOverlays) return null
     return allyResult.state === 'done' ? filteredIssues() : undefined
   })
   createEffect(overlayIssues, (issues) => {
