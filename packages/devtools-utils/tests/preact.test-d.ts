@@ -117,6 +117,10 @@ describe('createPreactPlugin', () => {
     createPreactPlugin({ name: 'Test', Component: () => 'text' })
     createPreactPlugin({ name: 'Test', Component: () => 1 })
     createPreactPlugin({ name: 'Test', Component: () => ['text', null] })
+    createPreactPlugin({
+      name: 'Test',
+      Component: (): ReadonlyArray<string> => ['text'],
+    })
   })
 
   it('should reject a component that returns a value Preact cannot render', () => {

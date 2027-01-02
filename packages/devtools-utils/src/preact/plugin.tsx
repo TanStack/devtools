@@ -11,7 +11,7 @@ import type { DevtoolsPanelProps } from './panel'
 type RenderedNode =
   | VNode<any>
   | Exclude<ComponentChild, object>
-  | Array<RenderedNode>
+  | ReadonlyArray<RenderedNode>
 
 type Simplify<T> = { [TKey in keyof T]: T[TKey] }
 

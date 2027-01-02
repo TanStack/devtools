@@ -180,7 +180,7 @@ Identical API to `createReactPlugin`, using Preact's JSX types. Import from `@ta
 type RenderedNode =
   | VNode<any>
   | Exclude<ComponentChild, object>
-  | Array<RenderedNode>
+  | ReadonlyArray<RenderedNode>
 
 function createPreactPlugin<
   TComponentProps extends object | undefined = DevtoolsPanelProps,

@@ -54,6 +54,17 @@ describe('TanStackDevtoolsReactPlugin', () => {
     }
   })
 
+  it('should accept a readonly array', () => {
+    const values: ReadonlyArray<string> = ['text']
+
+    assertType<TanStackDevtoolsReactPlugin>({ name: values, render: values })
+    assertType<TanStackDevtoolsReactPlugin>({
+      name: () => values,
+      render: () => values,
+    })
+    assertType<TanStackDevtoolsReactInit>({ config: { customTrigger: values } })
+  })
+
   it('should reject values that React cannot render', () => {
     const Panel = (_props: { label: string }) => <div />
 

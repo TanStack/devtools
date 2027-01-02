@@ -28,7 +28,7 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a Preact component and plugin metada
 type RenderedNode =
   | VNode<any>
   | Exclude<ComponentChild, object>
-  | Array<RenderedNode>
+  | ReadonlyArray<RenderedNode>
 
 declare function createPreactPlugin<
   TComponentProps extends object | undefined = DevtoolsPanelProps,

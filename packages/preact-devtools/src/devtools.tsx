@@ -17,7 +17,7 @@ import type { ComponentChild, ComponentChildren, JSX, VNode } from 'preact'
 type RenderedNode =
   | VNode<any>
   | Exclude<ComponentChild, object>
-  | Array<RenderedNode>
+  | ReadonlyArray<RenderedNode>
 
 type PluginRender =
   | RenderedNode

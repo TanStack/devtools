@@ -105,6 +105,10 @@ describe('createReactPlugin', () => {
     createReactPlugin({ name: 'Test', Component: () => 'text' })
     createReactPlugin({ name: 'Test', Component: () => 1 })
     createReactPlugin({ name: 'Test', Component: () => ['text', null] })
+    createReactPlugin({
+      name: 'Test',
+      Component: (): ReadonlyArray<string> => ['text'],
+    })
   })
 
   it('should reject a component that returns a value React cannot render', () => {

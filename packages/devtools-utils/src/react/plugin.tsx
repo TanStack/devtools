@@ -3,10 +3,20 @@ import type { ReactNode } from 'react'
 import type { DevtoolsPanelProps } from './panel'
 
 /**
+ * `T` without `{}`, which `ReactNode` includes in the types of React 17 and older, and which accepts
+ * any object.
+ */
+type WithoutEmptyObject<T> = T extends unknown
+  ? {} extends T
+    ? never
+    : T
+  : never
+
+/**
  * What a component can return, except a promise: React does not support async components on the
  * client.
  */
-type RenderedNode = Exclude<ReactNode, Promise<unknown>>
+type RenderedNode = Exclude<WithoutEmptyObject<ReactNode>, Promise<unknown>>
 
 type Simplify<T> = { [TKey in keyof T]: T[TKey] }
 

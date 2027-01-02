@@ -11,10 +11,20 @@ import type {
 import type { ReactElement, ReactNode } from 'react'
 
 /**
+ * `T` without `{}`, which `ReactNode` includes in the types of React 17 and older, and which accepts
+ * any object.
+ */
+type WithoutEmptyObject<T> = T extends unknown
+  ? {} extends T
+    ? never
+    : T
+  : never
+
+/**
  * What React can render, except a promise: React 18 and older throw on one, and React 19 suspends
  * the app that renders the devtools until it resolves.
  */
-type RenderedNode = Exclude<ReactNode, Promise<unknown>>
+type RenderedNode = Exclude<WithoutEmptyObject<ReactNode>, Promise<unknown>>
 
 type PluginRender =
   | RenderedNode

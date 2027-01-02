@@ -54,6 +54,19 @@ describe('TanStackDevtoolsPreactPlugin', () => {
     }
   })
 
+  it('should accept a readonly array', () => {
+    const values: ReadonlyArray<string> = ['text']
+
+    assertType<TanStackDevtoolsPreactPlugin>({ name: values, render: values })
+    assertType<TanStackDevtoolsPreactPlugin>({
+      name: () => values,
+      render: () => values,
+    })
+    assertType<TanStackDevtoolsPreactInit>({
+      config: { customTrigger: values },
+    })
+  })
+
   it('should reject values that Preact cannot render', () => {
     const Panel = (_props: { label: string }) => <div />
 
