@@ -199,6 +199,7 @@
           "label": "angular",
           "children": [
             { "label": "Basic", "to": "framework/angular/examples/basic" },
+            { "label": "Custom Devtools", "to": "framework/angular/examples/custom-devtools" },
             { "label": "Panel", "to": "framework/angular/examples/panel" },
             { "label": "With Devtools", "to": "framework/angular/examples/with-devtools" }
           ]
