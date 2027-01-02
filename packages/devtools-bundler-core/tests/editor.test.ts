@@ -82,3 +82,57 @@ describe('handleOpenSource', () => {
     )
   })
 })
+
+describe('shell-special paths (Cursor wrapper)', () => {
+  it('detects parentheses, brackets, dollar and spaces', async () => {
+    const { hasShellMetacharacters } = await import('../src/editor')
+    expect(
+      hasShellMetacharacters('/app/src/pages/(dashboard)/AlertFilters.tsx'),
+    ).toBe(true)
+    expect(hasShellMetacharacters('/app/src/routes/[id]/page.tsx')).toBe(true)
+    expect(hasShellMetacharacters('/app/src/routes/$id/page.tsx')).toBe(true)
+    expect(hasShellMetacharacters('/app/my project/page.tsx')).toBe(true)
+    expect(hasShellMetacharacters('/app/src/pages/alerts/page.tsx')).toBe(false)
+  })
+
+  it('single-quotes the target so the wrapper eval keeps it intact', async () => {
+    const { buildCursorOpenArgs } = await import('../src/editor')
+    expect(
+      buildCursorOpenArgs(
+        '/app/src/pages/(dashboard)/AlertFilters.tsx',
+        '27',
+        '9',
+      ),
+    ).toStrictEqual([
+      '-r',
+      '-g',
+      `'/app/src/pages/(dashboard)/AlertFilters.tsx:27:9'`,
+    ])
+    expect(
+      buildCursorOpenArgs("/app/it's/page.tsx", undefined, undefined),
+    ).toStrictEqual(['-r', '-g', `'/app/it'\\''s/page.tsx'`])
+  })
+
+  it('resolves cursor from env before processes, like launch-editor', async () => {
+    const { resolveCursorCommand } = await import('../src/editor')
+    expect(
+      resolveCursorCommand({ LAUNCH_EDITOR: 'cursor' }, 'darwin', ''),
+    ).toBe('cursor')
+    expect(
+      resolveCursorCommand({ LAUNCH_EDITOR: 'code' }, 'darwin', 'Cursor'),
+    ).toBeUndefined()
+    expect(
+      resolveCursorCommand(
+        {},
+        'darwin',
+        '/Applications/Cursor.app/Contents/MacOS/Cursor',
+      ),
+    ).toBe('cursor')
+    expect(
+      resolveCursorCommand({ EDITOR: 'vim' }, 'linux', 'vim'),
+    ).toBeUndefined()
+    expect(resolveCursorCommand({ VISUAL: 'cursor' }, 'linux', '')).toBe(
+      'cursor',
+    )
+  })
+})
