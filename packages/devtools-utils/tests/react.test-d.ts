@@ -398,6 +398,44 @@ describe('createReactPlugin', () => {
     Plugin({ other: 1 })
   })
 
+  it('should check each plugin prop against the values of an index signature', () => {
+    const [StringPlugin] = createReactPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, string>) => createElement('div'),
+    })
+    const [MixedPlugin] = createReactPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, string | boolean>) =>
+        createElement('div'),
+    })
+    const [AnyPlugin] = createReactPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, any>) => createElement('div'),
+    })
+
+    MixedPlugin({ other: 'value', visible: true })
+    AnyPlugin()
+    AnyPlugin({ other: 1 })
+    // @ts-expect-error - 'devtoolsOpen' and 'visible' are not strings
+    StringPlugin()
+    // @ts-expect-error - the devtools can pass 'undefined' for 'visible'
+    MixedPlugin({ other: 'value' })
+  })
+
+  it('should allow a call without props when the component takes none', () => {
+    const [Plugin, NoOpPlugin] = createReactPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, never>) => createElement('div'),
+    })
+
+    Plugin()
+    NoOpPlugin()
+    // @ts-expect-error - the component takes no props
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - the component takes no props
+    NoOpPlugin({ other: 1 })
+  })
+
   it('should keep each member of a union of props', () => {
     type UnionProps = DevtoolsPanelProps &
       ({ kind: 'text'; text: string } | { kind: 'count'; count: number })

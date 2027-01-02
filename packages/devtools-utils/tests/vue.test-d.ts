@@ -359,6 +359,59 @@ describe('createVuePlugin', () => {
     Plugin({ extra: 'value', theme: 'blue' })
   })
 
+  it('should require the plugin props that an index signature does not accept', () => {
+    const Component: FunctionalComponent<Record<string, number>> = () => null
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    Plugin({ theme: 1, devtoolsOpen: 1, visible: 1, other: 1 })
+    // @ts-expect-error - the plugin props are required
+    Plugin()
+    // @ts-expect-error - 'devtoolsOpen' and 'visible' are required
+    Plugin({ theme: 1 })
+    // @ts-expect-error - the plugin props are required
+    NoOpPlugin()
+  })
+
+  it('should allow a call without props when an index signature accepts the plugin props', () => {
+    const Component: FunctionalComponent<Record<string, unknown>> = () => null
+    const [Plugin] = createVuePlugin('Test', Component)
+
+    Plugin()
+    Plugin({ other: 1 })
+  })
+
+  it('should check each plugin prop against the values of an index signature', () => {
+    const StringComponent: FunctionalComponent<Record<string, string>> = () =>
+      null
+    const [StringPlugin] = createVuePlugin('Test', StringComponent)
+    const MixedComponent: FunctionalComponent<
+      Record<string, string | boolean>
+    > = () => null
+    const [MixedPlugin] = createVuePlugin('Test', MixedComponent)
+    const AnyComponent: FunctionalComponent<Record<string, any>> = () => null
+    const [AnyPlugin] = createVuePlugin('Test', AnyComponent)
+
+    MixedPlugin({ other: 'value', visible: true })
+    AnyPlugin()
+    AnyPlugin({ other: 1 })
+    // @ts-expect-error - 'devtoolsOpen' and 'visible' are not strings
+    StringPlugin()
+    // @ts-expect-error - the devtools can pass 'undefined' for 'visible'
+    MixedPlugin({ other: 'value' })
+  })
+
+  it('should allow a call without props when the component takes none', () => {
+    const Component: FunctionalComponent<Record<string, never>> = () => null
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+
+    Plugin()
+    NoOpPlugin()
+    // @ts-expect-error - the component takes no props
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - the component takes no props
+    NoOpPlugin({ other: 1 })
+  })
+
   it('should reject an undefined plugin prop unless the component accepts it', () => {
     const TestComponent = defineComponent<CustomProps>(
       (props) => () => props.extra,

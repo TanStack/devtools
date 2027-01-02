@@ -29,15 +29,19 @@ type AcceptedPluginProp<
 
 /**
  * The plugin props that `TComponentProps` does not accept as the devtools pass them. They are looked
- * up from the plugin props, so that the ones only covered by an index signature are checked too.
+ * up from the plugin props, so that the ones only covered by an index signature are checked too. A
+ * prop of type `never` is left out, since no value can override it: a component without props can
+ * have the type `Record<string, never>`.
  */
 type RejectedPluginProp<TComponentProps> = {
   [
     TKey in keyof TanStackDevtoolsPluginProps
   ]-?: TKey extends keyof TComponentProps
-    ? TanStackDevtoolsPluginProps[TKey] extends TComponentProps[TKey]
+    ? [TComponentProps[TKey]] extends [never]
       ? never
-      : TKey
+      : TanStackDevtoolsPluginProps[TKey] extends TComponentProps[TKey]
+        ? never
+        : TKey
     : never
 }[keyof TanStackDevtoolsPluginProps] &
   keyof TComponentProps
