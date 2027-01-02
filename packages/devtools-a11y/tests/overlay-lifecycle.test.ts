@@ -529,5 +529,43 @@ describe('accessibility overlays', () => {
       )
       dispose()
     })
+
+    it('keeps the drawn overlay of a selected issue when the core gets the new theme through update', async () => {
+      const button = document.body.appendChild(document.createElement('button'))
+      button.id = 'bad-button'
+      const host = document.body.appendChild(document.createElement('div'))
+      const core = new A11yDevtoolsCore()
+      await core.mount(host, { theme: 'dark', devtoolsOpen: true })
+      const runButton = await vi.waitFor(() => {
+        flush()
+        const element = [...host.querySelectorAll('button')].find(
+          (candidate) => candidate.textContent === 'Run Audit',
+        )
+        expect(element).toBeDefined()
+        return element!
+      })
+      runButton.click()
+      await finishAudit({ ...audit, issues: [...audit.issues, secondIssue] })
+      ;[...host.querySelectorAll<HTMLElement>('button[aria-pressed]')]
+        .find((element) => element.textContent.includes('button-name'))!
+        .click()
+      flush()
+      expect(overlays()).toStrictEqual({ highlights: 1, tooltips: 1 })
+      const tooltip = document.querySelector('.tsd-a11y-tooltip')
+
+      const replacement = document.createElement('button')
+      replacement.id = 'bad-button'
+      button.replaceWith(replacement)
+
+      core.update({ theme: 'light', devtoolsOpen: true })
+      flush()
+      expect(document.querySelector('.tsd-a11y-tooltip')).toBe(tooltip)
+      expect(replacement).not.toHaveClass('tsd-a11y-highlight')
+      expect(overlays()).toStrictEqual({ highlights: 0, tooltips: 1 })
+      expect(overlayStyle()).toContain(
+        getSeverityStyle('serious', 'light').colors.border,
+      )
+      core.unmount()
+    })
   })
 })
