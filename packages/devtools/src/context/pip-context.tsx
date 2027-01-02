@@ -234,6 +234,7 @@ export const PiPProvider = (props: PiPProviderProps) => {
         if (style_id) {
           style.setAttribute('id', style_id)
         }
+        style.media = styleSheet.media.mediaText
         // A serialized rule loses a shorthand with `var()` that a longhand in the same rule partly
         // overrides, so prefer the source text. It lacks changes made through the CSSOM, such as
         // `insertRule`. Fall back to the serialized rules when the two differ.
@@ -242,6 +243,8 @@ export const PiPProvider = (props: PiPProviderProps) => {
         if (!style.sheet || serializeRules(style.sheet) !== cssRules) {
           style.textContent = cssRules
         }
+        // Changing the text parses the sheet again, which enables it, so set this last.
+        if (style.sheet) style.sheet.disabled = styleSheet.disabled
       } catch (e) {
         const link = document.createElement('link')
         if (styleSheet.href == null) {
@@ -252,6 +255,7 @@ export const PiPProvider = (props: PiPProviderProps) => {
         link.type = styleSheet.type
         link.media = styleSheet.media.toString()
         link.href = styleSheet.href
+        link.disabled = styleSheet.disabled
         pip.document.head.appendChild(link)
       }
     })
