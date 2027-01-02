@@ -137,11 +137,11 @@ declare function createReactPlugin<
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => Exclude<ReactNode, Promise<unknown>>
 }): readonly [Plugin, NoOpPlugin]
 ```
 
-`createPreactPlugin` has the same signature.
+`createPreactPlugin` has the same signature with Preact's types. In both, `Component` can return any value the framework can render, such as `null` or a string, except a promise.
 
 - `Component` receives the plugin props (`theme`, `devtoolsOpen`, `visible`), merged with the custom props passed to `Plugin`.
 - `Plugin(props?)` returns `{ name, id?, defaultOpen?, render(el, pluginProps) }`. `NoOpPlugin` takes the same props and ignores them.

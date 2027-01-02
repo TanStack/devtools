@@ -88,6 +88,32 @@ describe('createReactPlugin', () => {
     createReactPlugin({ name: 'Test' })
   })
 
+  it('should accept a component that returns any value React can render', () => {
+    const condition = true as boolean
+    const [Plugin] = createReactPlugin({
+      name: 'Test',
+      Component: ({ extra }: CustomProps) =>
+        condition ? createElement('div', null, extra) : null,
+    })
+
+    Plugin({ extra: 'value' })
+    // @ts-expect-error - 'extra' is required
+    Plugin()
+    createReactPlugin({ name: 'Test', Component: () => null })
+    createReactPlugin({ name: 'Test', Component: () => undefined })
+    createReactPlugin({ name: 'Test', Component: () => false })
+    createReactPlugin({ name: 'Test', Component: () => 'text' })
+    createReactPlugin({ name: 'Test', Component: () => 1 })
+    createReactPlugin({ name: 'Test', Component: () => ['text', null] })
+  })
+
+  it('should reject a component that returns a value React cannot render', () => {
+    // @ts-expect-error - an object cannot be rendered
+    createReactPlugin({ name: 'Test', Component: () => ({ a: 1 }) })
+    // @ts-expect-error - a promise is not supported, so neither is an async component
+    createReactPlugin({ name: 'Test', Component: () => Promise.resolve(null) })
+  })
+
   it('should infer the custom props from the component', () => {
     const [Plugin, NoOpPlugin] = createReactPlugin({
       name: 'Test',

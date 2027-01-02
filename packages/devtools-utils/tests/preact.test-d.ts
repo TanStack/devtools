@@ -100,6 +100,32 @@ describe('createPreactPlugin', () => {
     createPreactPlugin({ name: 'Test' })
   })
 
+  it('should accept a component that returns any value Preact can render', () => {
+    const condition = true as boolean
+    const [Plugin] = createPreactPlugin({
+      name: 'Test',
+      Component: ({ extra }: CustomProps) =>
+        condition ? h('div', null, extra) : null,
+    })
+
+    Plugin({ extra: 'value' })
+    // @ts-expect-error - 'extra' is required
+    Plugin()
+    createPreactPlugin({ name: 'Test', Component: () => null })
+    createPreactPlugin({ name: 'Test', Component: () => undefined })
+    createPreactPlugin({ name: 'Test', Component: () => false })
+    createPreactPlugin({ name: 'Test', Component: () => 'text' })
+    createPreactPlugin({ name: 'Test', Component: () => 1 })
+    createPreactPlugin({ name: 'Test', Component: () => ['text', null] })
+  })
+
+  it('should reject a component that returns a value Preact cannot render', () => {
+    // @ts-expect-error - an object cannot be rendered
+    createPreactPlugin({ name: 'Test', Component: () => ({ a: 1 }) })
+    // @ts-expect-error - a promise is not supported, so neither is an async component
+    createPreactPlugin({ name: 'Test', Component: () => Promise.resolve(null) })
+  })
+
   it('should infer the custom props from the component', () => {
     const [Plugin, NoOpPlugin] = createPreactPlugin({
       name: 'Test',

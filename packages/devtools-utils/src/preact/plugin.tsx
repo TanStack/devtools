@@ -1,8 +1,17 @@
 /** @jsxImportSource preact */
 
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { JSX } from 'preact'
+import type { ComponentChild, VNode } from 'preact'
 import type { DevtoolsPanelProps } from './panel'
+
+/**
+ * What a component can return. `ComponentChildren` also accepts any object, such as a promise, but
+ * Preact renders nothing for those.
+ */
+type RenderedNode =
+  | VNode<any>
+  | Exclude<ComponentChild, object>
+  | Array<RenderedNode>
 
 type Simplify<T> = { [TKey in keyof T]: T[TKey] }
 
@@ -176,7 +185,7 @@ export function createPreactPlugin<
    * The component rendered in the pane. It receives the plugin props, such as `theme`, merged with
    * the extra props.
    */
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => RenderedNode
 }) {
   /**
    * Builds the plugin to pass to the `plugins` of the devtools.
