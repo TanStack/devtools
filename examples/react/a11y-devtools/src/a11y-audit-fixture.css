@@ -1,0 +1,15 @@
+.a11y-audit-fixture {
+  display: grid;
+  gap: 0.5rem;
+  width: fit-content;
+  margin: 20px 20px 0;
+  padding: 0.5rem;
+  border: 1px dashed #756c5b;
+  border-radius: 0.5rem;
+  background: #ffffff;
+}
+
+.a11y-audit-fixture button,
+.a11y-audit-fixture input {
+  min-height: 2rem;
+}
