@@ -235,19 +235,30 @@ To add plugins, define them as an array and pass them via the `plugins` prop. Sv
 ```svelte
 <script lang="ts">
   import { TanStackDevtools } from '@tanstack/svelte-devtools'
+  import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query'
+  import QueryDevtoolsPanel from './QueryDevtoolsPanel.svelte'
   import type { TanStackDevtoolsSveltePlugin } from '@tanstack/svelte-devtools'
-  import { SvelteQueryDevtoolsPanel } from '@tanstack/svelte-query-devtools'
+
+  const queryClient = new QueryClient()
 
   const plugins: TanStackDevtoolsSveltePlugin[] = [
-    { name: 'Svelte Query', component: SvelteQueryDevtoolsPanel },
+    {
+      name: 'Svelte Query',
+      component: QueryDevtoolsPanel,
+      props: { client: queryClient },
+    },
   ]
 </script>
 
-<main>
-  <!-- Your app content -->
-</main>
+<QueryClientProvider client={queryClient}>
+  <main>
+    <!-- Your app content -->
+  </main>
+</QueryClientProvider>
 <TanStackDevtools {plugins} />
 ```
+
+`QueryDevtoolsPanel.svelte` is a local component that wraps the panel from `@tanstack/query-devtools`. See the [Svelte basic setup](./framework/svelte/basic-setup) for its code.
 
 ## Angular
 
