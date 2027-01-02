@@ -60,6 +60,18 @@ function Consumer() {
 describe('TanStackDevtools (Preact adapter)', () => {
   const host = document.createElement('div')
 
+  const nodeCases = [
+    { type: 'null', value: null, html: '' },
+    { type: 'undefined', value: undefined, html: '' },
+    { type: 'false', value: false, html: '' },
+    { type: 'an empty string', value: '', html: '' },
+    { type: 'a string', value: 'text', html: 'text' },
+    { type: 'zero', value: 0, html: '0' },
+    { type: 'a number', value: 1, html: '1' },
+    { type: 'an array', value: ['a', null, <i key="i" />], html: 'a<i></i>' },
+    { type: 'a fragment', value: <>fragment</>, html: 'fragment' },
+  ]
+
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -162,6 +174,62 @@ describe('TanStackDevtools (Preact adapter)', () => {
     expect(renderFn).toHaveBeenCalledExactlyOnceWith(pluginEl, props)
     expect(pluginEl.textContent).toBe('render fn')
   })
+
+  it.each(nodeCases)(
+    'renders $type and replaces it with the next render',
+    ({ value, html }) => {
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[{ id: 'p', name: 'P', render: value }]}
+          />,
+          host,
+        )
+      })
+      const pluginEl = createContainer('div', 'p')
+
+      act(() => {
+        getCorePlugins()[0]!.render(pluginEl, props)
+      })
+
+      expect(pluginEl.innerHTML).toBe(html)
+
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[{ id: 'p', name: 'P', render: <b /> }]}
+          />,
+          host,
+        )
+      })
+      act(() => {
+        setConfigMock.mock.lastCall![0].plugins![0]!.render(pluginEl, props)
+      })
+
+      expect(pluginEl.innerHTML).toBe('<b></b>')
+    },
+  )
+
+  it.each(nodeCases)(
+    'renders $type returned by a function render',
+    ({ value, html }) => {
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[{ id: 'p', name: 'P', render: () => value }]}
+          />,
+          host,
+        )
+      })
+      const pluginEl = createContainer('div', 'p')
+
+      act(() => {
+        getCorePlugins()[0]!.render(pluginEl, props)
+      })
+
+      expect(pluginEl.innerHTML).toBe(html)
+    },
+  )
 
   it('does not render into a container whose id is not found in the document', () => {
     act(() => {
@@ -288,6 +356,47 @@ describe('TanStackDevtools (Preact adapter)', () => {
     expect(titleEl.textContent).toBe('title element')
   })
 
+  it.each(nodeCases.filter(({ value }) => typeof value !== 'string'))(
+    'renders $type name into the title container',
+    ({ value, html }) => {
+      act(() => {
+        render(
+          <TanStackDevtools
+            plugins={[{ id: 'p', name: value, render: null }]}
+          />,
+          host,
+        )
+      })
+      const { name } = getCorePlugins()[0]!
+      const titleEl = createContainer('h3', 'title-p')
+
+      act(() => {
+        ;(name as Exclude<typeof name, string>)(titleEl, props)
+      })
+
+      expect(titleEl.innerHTML).toBe(html)
+    },
+  )
+
+  it('renders a string returned by a function name', () => {
+    act(() => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'p', name: () => 'title', render: null }]}
+        />,
+        host,
+      )
+    })
+    const { name } = getCorePlugins()[0]!
+    const titleEl = createContainer('h3', 'title-p')
+
+    act(() => {
+      ;(name as Exclude<typeof name, string>)(titleEl, props)
+    })
+
+    expect(titleEl.innerHTML).toBe('title')
+  })
+
   it('calls a function name with the title container and plugin props and renders its result', () => {
     const nameFn = vi.fn<
       (el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element
@@ -332,6 +441,33 @@ describe('TanStackDevtools (Preact adapter)', () => {
     })
     expect(triggerEl.textContent).toBe('trigger fn')
   })
+
+  it.each(nodeCases.filter(({ value }) => Boolean(value)))(
+    'renders $type custom trigger into the trigger element',
+    ({ value, html }) => {
+      act(() => {
+        render(<TanStackDevtools config={{ customTrigger: value }} />, host)
+      })
+      const triggerEl = createContainer('div', 'trigger')
+
+      act(() => {
+        getCoreInit().config!.customTrigger!(triggerEl, { theme: 'dark' })
+      })
+
+      expect(triggerEl.innerHTML).toBe(html)
+    },
+  )
+
+  it.each(nodeCases.filter(({ value }) => !value))(
+    'keeps the default trigger when the custom trigger is $type',
+    ({ value }) => {
+      act(() => {
+        render(<TanStackDevtools config={{ customTrigger: value }} />, host)
+      })
+
+      expect(getCoreInit().config!.customTrigger).toBeUndefined()
+    },
+  )
 
   it('passes an undefined custom trigger to the core when none is configured', () => {
     act(() => {

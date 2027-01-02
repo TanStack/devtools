@@ -8,19 +8,35 @@ import type {
   TanStackDevtoolsPluginProps,
   TanStackDevtoolsTheme,
 } from '@tanstack/devtools'
-import type { JSX, ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+
+/**
+ * `T` without `{}`, which `ReactNode` includes in the types of React 17 and older, and which accepts
+ * any object.
+ */
+type WithoutEmptyObject<T> = T extends unknown
+  ? {} extends T
+    ? never
+    : T
+  : never
+
+/**
+ * What React can render, except a promise: React 18 and older throw on one, and React 19 suspends
+ * the app that renders the devtools until it resolves.
+ */
+type RenderedNode = Exclude<WithoutEmptyObject<ReactNode>, Promise<unknown>>
 
 type PluginRender =
-  | JSX.Element
-  | ((el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element)
+  | RenderedNode
+  | ((el: HTMLElement, props: TanStackDevtoolsPluginProps) => RenderedNode)
 
 type TriggerProps = {
   theme: TanStackDevtoolsTheme
 }
 
 type TriggerRender =
-  | JSX.Element
-  | ((el: HTMLElement, props: TriggerProps) => JSX.Element)
+  | RenderedNode
+  | ((el: HTMLElement, props: TriggerProps) => RenderedNode)
 
 /**
  * A plugin for {@link TanStackDevtools}, with its pane and title rendered by React.
@@ -30,9 +46,10 @@ export type TanStackDevtoolsReactPlugin = Omit<
   'render' | 'name'
 > & {
   /**
-   * The render function can be a React element or a function that returns a React element.
+   * The render function can be a React element, another value that React can render, such as a
+   * string or `null`, or a function that returns one of them.
    * A function is called with the mount element and the plugin props, again whenever those props
-   * change. An element is rendered directly, without the props.
+   * change. Any other value is rendered directly, without the props.
    * @example
    * ```tsx
    * const plugin = {
@@ -52,9 +69,10 @@ export type TanStackDevtoolsReactPlugin = Omit<
   /**
    * Name to be displayed in the devtools UI.
    * If a string, it will be used as the plugin name.
-   * If a React element, it will be rendered as the title.
+   * If a React element or another value that React can render, it will be rendered as the title.
    * If a function, it will be called with the mount element and the plugin props, without
-   * `visible`, and the element it returns will be rendered as the title.
+   * `visible`, and the value it returns will be rendered as the title.
+   * A title that renders nothing, such as `null`, leaves the plugin without a visible label.
    * @example
    * ```tsx
    * const plugin = {
@@ -79,7 +97,9 @@ type TanStackDevtoolsReactConfig = Omit<
 > & {
   /**
    * Optional custom trigger component for the devtools.
-   * It can be a React element or a function that renders one.
+   * It can be a React element, another value that React can render, or a function that returns one of
+   * them.
+   * A falsy value, such as `null` or `false`, keeps the default trigger.
    * @example
    * ```tsx
    * const config = {
@@ -128,7 +148,7 @@ export interface TanStackDevtoolsReactInit {
   eventBusConfig?: ClientEventBusConfig
 }
 
-type Portals = Record<string, { container: HTMLElement; element: JSX.Element }>
+type Portals = Record<string, { container: HTMLElement; element: RenderedNode }>
 
 // Plugins can change the mount id during render. Keep the original portal
 // key for updates and cleanup across theme and open-state changes.
@@ -203,12 +223,7 @@ export const TanStackDevtools = ({
             typeof plugin.name === 'string'
               ? plugin.name
               : (e, props) =>
-                  registerPortal(
-                    plugin.name as PluginRender,
-                    setTitlePortals,
-                    e,
-                    props,
-                  ),
+                  registerPortal(plugin.name, setTitlePortals, e, props),
           destroyTitle: (heading) => {
             const id = portalIds.get(heading)
             if (id !== undefined) {

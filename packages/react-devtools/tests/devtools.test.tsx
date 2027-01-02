@@ -52,6 +52,18 @@ describe('TanStackDevtools (React adapter)', () => {
     return el
   }
 
+  const nodeCases = [
+    { type: 'null', value: null, html: '' },
+    { type: 'undefined', value: undefined, html: '' },
+    { type: 'false', value: false, html: '' },
+    { type: 'an empty string', value: '', html: '' },
+    { type: 'a string', value: 'text', html: 'text' },
+    { type: 'zero', value: 0, html: '0' },
+    { type: 'a number', value: 1, html: '1' },
+    { type: 'an array', value: ['a', null, <i key="i" />], html: 'a<i></i>' },
+    { type: 'a fragment', value: <>fragment</>, html: 'fragment' },
+  ]
+
   const getCoreInit = () => CoreMock.mock.calls[0]![0]
 
   const getCorePlugin = () => getCoreInit().plugins![0]!
@@ -124,6 +136,49 @@ describe('TanStackDevtools (React adapter)', () => {
 
     expect(within(pluginEl).getByTestId('x')).toBeInTheDocument()
   })
+
+  it.each(nodeCases)(
+    'should portal $type and replace it with the next render',
+    ({ value, html }) => {
+      const { rerender } = render(
+        <TanStackDevtools plugins={[{ id: 'p', name: 'P', render: value }]} />,
+      )
+      const pluginEl = createContainer('div', 'p')
+
+      act(() => {
+        getCorePlugin().render(pluginEl, props)
+      })
+
+      expect(pluginEl.innerHTML).toBe(html)
+
+      rerender(
+        <TanStackDevtools plugins={[{ id: 'p', name: 'P', render: <b /> }]} />,
+      )
+      act(() => {
+        setConfigMock.mock.lastCall![0].plugins![0]!.render(pluginEl, props)
+      })
+
+      expect(pluginEl.innerHTML).toBe('<b></b>')
+    },
+  )
+
+  it.each(nodeCases)(
+    'should portal $type returned by a function render',
+    ({ value, html }) => {
+      render(
+        <TanStackDevtools
+          plugins={[{ id: 'p', name: 'P', render: () => value }]}
+        />,
+      )
+      const pluginEl = createContainer('div', 'p')
+
+      act(() => {
+        getCorePlugin().render(pluginEl, props)
+      })
+
+      expect(pluginEl.innerHTML).toBe(html)
+    },
+  )
 
   it('should call a function render with the container and plugin props and portal its result', () => {
     const renderFn = vi.fn<
@@ -392,6 +447,39 @@ describe('TanStackDevtools (React adapter)', () => {
     expect(within(titleEl).getByTestId('title-element')).toBeInTheDocument()
   })
 
+  it.each(nodeCases.filter(({ value }) => typeof value !== 'string'))(
+    'should portal $type name into the title container',
+    ({ value, html }) => {
+      render(
+        <TanStackDevtools plugins={[{ id: 'p', name: value, render: null }]} />,
+      )
+      const { name } = getCorePlugin()
+      const titleEl = createContainer('h3', 'title-p')
+
+      act(() => {
+        ;(name as Exclude<typeof name, string>)(titleEl, props)
+      })
+
+      expect(titleEl.innerHTML).toBe(html)
+    },
+  )
+
+  it('should portal a string returned by a function name', () => {
+    render(
+      <TanStackDevtools
+        plugins={[{ id: 'p', name: () => 'title', render: null }]}
+      />,
+    )
+    const { name } = getCorePlugin()
+    const titleEl = createContainer('h3', 'title-p')
+
+    act(() => {
+      ;(name as Exclude<typeof name, string>)(titleEl, props)
+    })
+
+    expect(titleEl.innerHTML).toBe('title')
+  })
+
   it('should call a function name with the title container and plugin props and portal its result', () => {
     const nameFn = vi.fn<
       (el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element
@@ -476,6 +564,29 @@ describe('TanStackDevtools (React adapter)', () => {
       within(triggerEl).queryByTestId('trigger-before'),
     ).not.toBeInTheDocument()
   })
+
+  it.each(nodeCases.filter(({ value }) => Boolean(value)))(
+    'should portal $type custom trigger into the trigger element',
+    ({ value, html }) => {
+      render(<TanStackDevtools config={{ customTrigger: value }} />)
+      const triggerEl = createContainer('div', 'trigger')
+
+      act(() => {
+        getCoreInit().config!.customTrigger!(triggerEl, { theme: 'dark' })
+      })
+
+      expect(triggerEl.innerHTML).toBe(html)
+    },
+  )
+
+  it.each(nodeCases.filter(({ value }) => !value))(
+    'should keep the default trigger when the custom trigger is $type',
+    ({ value }) => {
+      render(<TanStackDevtools config={{ customTrigger: value }} />)
+
+      expect(getCoreInit().config!.customTrigger).toBeUndefined()
+    },
+  )
 
   it('should pass an undefined custom trigger to the core when none is configured', () => {
     render(<TanStackDevtools config={{ hideUntilHover: true }} />)
