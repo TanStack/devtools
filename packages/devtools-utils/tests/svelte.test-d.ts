@@ -212,6 +212,74 @@ describe('createSveltePlugin', () => {
     Plugin({ extra: 'value', theme: 'blue' })
   })
 
+  it('should require the plugin props that an index signature does not accept', () => {
+    const NumberPanel: Component<Record<string, number>> = () => ({})
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: NumberPanel,
+    })
+
+    Plugin({ theme: 1, devtoolsOpen: 1, visible: 1, other: 1 })
+    // @ts-expect-error - the plugin props are required
+    Plugin()
+    // @ts-expect-error - 'devtoolsOpen' and 'visible' are required
+    Plugin({ theme: 1 })
+    // @ts-expect-error - the plugin props are required
+    NoOpPlugin()
+  })
+
+  it('should allow a call without props when an index signature accepts the plugin props', () => {
+    const UnknownPanel: Component<Record<string, unknown>> = () => ({})
+    const [Plugin] = createSveltePlugin({
+      name: 'Test',
+      Component: UnknownPanel,
+    })
+
+    Plugin()
+    Plugin({ other: 1 })
+  })
+
+  it('should check each plugin prop against the values of an index signature', () => {
+    const StringPanel: Component<Record<string, string>> = () => ({})
+    const [StringPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: StringPanel,
+    })
+    const MixedPanel: Component<Record<string, string | boolean>> = () => ({})
+    const [MixedPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: MixedPanel,
+    })
+    const AnyPanel: Component<Record<string, any>> = () => ({})
+    const [AnyPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: AnyPanel,
+    })
+
+    MixedPlugin({ other: 'value', visible: true })
+    AnyPlugin()
+    AnyPlugin({ other: 1 })
+    // @ts-expect-error - 'devtoolsOpen' and 'visible' are not strings
+    StringPlugin()
+    // @ts-expect-error - the devtools can pass 'undefined' for 'visible'
+    MixedPlugin({ other: 'value' })
+  })
+
+  it('should allow a call without props when the component takes none', () => {
+    const EmptyPanel: Component<Record<string, never>> = () => ({})
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: EmptyPanel,
+    })
+
+    Plugin()
+    NoOpPlugin()
+    // @ts-expect-error - the component takes no props
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - the component takes no props
+    NoOpPlugin({ other: 1 })
+  })
+
   it('should keep each member of a union of props', () => {
     const UnionPanel: Component<
       DevtoolsPanelProps &
@@ -253,6 +321,22 @@ describe('createSveltePlugin', () => {
     Plugin({ extra: 'value', theme })
     // @ts-expect-error - 'devtoolsOpen' must not be undefined
     NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
+  })
+
+  it('should accept props of type any, unless a plugin prop is set to undefined', () => {
+    const PropsPanel: Component<DevtoolsPanelProps> = () => ({})
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PropsPanel,
+    })
+    const anyProps: Record<string, any> = {}
+
+    Plugin(anyProps)
+    NoOpPlugin(anyProps)
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ ...anyProps, theme: undefined })
   })
 
   it('should check an undefined plugin prop against each member of a union of props', () => {

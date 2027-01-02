@@ -186,21 +186,31 @@
         {
           "label": "solid",
           "children": [
-            { "label": "Basic", "to": "framework/solid/examples/basic" }
+            { "label": "Basic", "to": "framework/solid/examples/basic" },
+            { "label": "Custom Devtools", "to": "framework/solid/examples/custom-devtools" }
           ]
         },
         {
           "label": "vue",
           "children": [
-            { "label": "Basic", "to": "framework/vue/examples/basic" }
+            { "label": "Basic", "to": "framework/vue/examples/basic" },
+            { "label": "Custom Devtools", "to": "framework/vue/examples/custom-devtools" }
           ]
         },
         {
           "label": "angular",
           "children": [
             { "label": "Basic", "to": "framework/angular/examples/basic" },
+            { "label": "Custom Devtools", "to": "framework/angular/examples/custom-devtools" },
             { "label": "Panel", "to": "framework/angular/examples/panel" },
             { "label": "With Devtools", "to": "framework/angular/examples/with-devtools" }
+          ]
+        },
+        {
+          "label": "svelte",
+          "children": [
+            { "label": "Basic", "to": "framework/svelte/examples/basic" },
+            { "label": "Custom Devtools", "to": "framework/svelte/examples/custom-devtools" }
           ]
         }
       ]

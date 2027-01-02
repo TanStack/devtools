@@ -1,4 +1,4 @@
-# @tanstack/devtools-example-angular-basic
+# @tanstack/devtools-example-angular-custom-devtools
 
 ## 0.0.15
 
