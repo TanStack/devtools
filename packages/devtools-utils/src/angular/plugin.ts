@@ -125,19 +125,86 @@ type PluginInputs<T extends DevtoolsPluginProps> =
   | (() => CustomInputs<T>)
 
 /**
+ * The plugin props that `T` does not accept as `undefined`.
+ */
+type DefinedPluginProp<T> = {
+  [TKey in keyof TanStackDevtoolsPluginProps]-?: TKey extends keyof T
+    ? undefined extends T[TKey]
+      ? never
+      : TKey
+    : never
+}[keyof TanStackDevtoolsPluginProps] &
+  keyof T
+
+/**
+ * The plugin props that `TPassed` can set to `undefined` although `T` does not accept it. Only the
+ * members of `TPassed` that are meant for `T` are checked. A prop that is optional and never has a
+ * value is ignored, since TypeScript adds such props when it unites object literals, as in
+ * `condition ? { theme: 'dark' } : {}`. So is a prop of type `any`, such as the ones of a
+ * `Record<string, any>`.
+ */
+type UndefinedPluginProp<T extends DevtoolsPluginProps, TPassed> =
+  TPassed extends CustomInputs<T>
+    ? {
+        [
+          TKey in keyof TPassed & DefinedPluginProp<T>
+        ]-?: unknown extends TPassed[TKey]
+          ? never
+          : undefined extends TPassed[TKey]
+            ? Pick<TPassed, TKey> extends { [TPassedKey in TKey]?: undefined }
+              ? {} extends Pick<TPassed, TKey>
+                ? never
+                : TKey
+              : TKey
+            : never
+      }[keyof TPassed & DefinedPluginProp<T>]
+    : never
+
+/**
+ * `CustomInputs`, without an `undefined` plugin prop in the inputs passed to a plugin, `TPassed`,
+ * unless `T` accepts it. An optional prop also accepts an explicit `undefined`, which would override
+ * the value the devtools pass. Each member of a union is checked on its own.
+ */
+type CheckedInputs<T extends DevtoolsPluginProps, TPassed> = T extends unknown
+  ? CustomInputs<T> & {
+      [TKey in UndefinedPluginProp<T, TPassed>]: T[TKey]
+    }
+  : never
+
+type InputsFn = (...args: any) => unknown
+
+/**
+ * `PluginInputs` with `CheckedInputs`, for the argument passed to a plugin, `TPassed`. A function is
+ * only compared with a function, since the index signature of `T` would accept it as an object and
+ * leave what it returns unchecked. The first condition lets TypeScript infer `TPassed` from the
+ * whole argument, and is only true when there is no argument to infer it from.
+ */
+type PassedInputs<
+  T extends DevtoolsPluginProps,
+  TPassed,
+> = unknown extends TPassed
+  ? PluginInputs<T> & TPassed
+  : | ([Exclude<TPassed, InputsFn>] extends [never]
+        ? never
+        : CheckedInputs<T, Exclude<TPassed, InputsFn>>)
+    | ([Extract<TPassed, InputsFn>] extends [never]
+        ? never
+        : () => CheckedInputs<T, ReturnType<Extract<TPassed, InputsFn>>>)
+
+/**
  * The arguments of a plugin: `inputs` can only be left out when none of them is required.
  */
-type PluginArgs<T extends DevtoolsPluginProps> =
+type PluginArgs<T extends DevtoolsPluginProps, TPassed> =
   {} extends CustomInputs<T>
-    ? [inputs?: PluginInputs<T>]
-    : [inputs: PluginInputs<T>]
+    ? [inputs?: PassedInputs<T, TPassed>]
+    : [inputs: PassedInputs<T, TPassed>]
 
 /**
  * The type of `Plugin` and `NoOpPlugin`. The `render` of the plugin they return takes any inputs, as
  * the devtools accept it: the ones declared in `T` are already checked when `inputs` is passed.
  */
-type AngularPlugin<T extends DevtoolsPluginProps> = (
-  ...args: PluginArgs<T>
+type AngularPlugin<T extends DevtoolsPluginProps> = <TPassed>(
+  ...args: PluginArgs<T, TPassed>
 ) => {
   name: string
   id?: string

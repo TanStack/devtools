@@ -199,6 +199,137 @@ describe('createAngularPlugin', () => {
     Plugin({ kind: 'count' })
   })
 
+  it('should reject an undefined plugin prop unless the inputs accept it', () => {
+    interface AcceptingProps extends DevtoolsPluginProps {
+      theme: any
+    }
+
+    const [Plugin, NoOpPlugin] = createAngularPlugin<CustomProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+    const [AcceptingPlugin] = createAngularPlugin<AcceptingProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+    const theme = undefined as 'light' | 'dark' | undefined
+    const visibleProps: { visible?: boolean } = {}
+    const optionalProps: { theme?: 'light' | 'dark'; visible?: boolean } = {}
+
+    Plugin({ extra: 'value', visible: undefined })
+    Plugin(() => ({ extra: 'value', visible: undefined }))
+    Plugin({ extra: 'value', ...visibleProps })
+    Plugin(() => ({ extra: 'value', ...visibleProps }))
+    AcceptingPlugin({ theme })
+    AcceptingPlugin(() => ({ theme: undefined }))
+    AcceptingPlugin(optionalProps)
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ extra: 'value', theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin(() => ({ extra: 'value', theme: undefined }))
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin({ extra: 'value', theme })
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin(() => ({ extra: 'value', theme }))
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin({ extra: 'value', ...optionalProps })
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin(() => ({ extra: 'value', ...optionalProps }))
+    // @ts-expect-error - 'devtoolsOpen' must not be undefined
+    NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
+    // @ts-expect-error - 'devtoolsOpen' must not be undefined
+    NoOpPlugin(() => ({ extra: 'value', devtoolsOpen: undefined }))
+  })
+
+  it('should check the plugin props when no inputs are declared', () => {
+    const [Plugin] = createAngularPlugin({
+      name: 'Test',
+      render: TestComponent,
+    })
+    const anyInputs: Record<string, any> = {}
+
+    Plugin(undefined)
+    Plugin(anyInputs)
+    Plugin(() => anyInputs)
+    Plugin(() => ({ theme: 'dark' }))
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin(() => ({ theme: undefined }))
+    // @ts-expect-error - an overridden plugin prop must keep its type
+    Plugin(() => ({ theme: 'blue' }))
+  })
+
+  it('should check an undefined plugin prop against each member of a union of inputs', () => {
+    const [Plugin] = createAngularPlugin<
+      { devtoolsOpen: boolean; [key: string]: any } & (
+        | { kind: 'optional'; theme: any }
+        | { kind: 'required'; theme: 'light' | 'dark' }
+      )
+    >({ name: 'Test', render: TestComponent })
+
+    Plugin({ kind: 'optional', theme: undefined })
+    Plugin(() => ({ kind: 'optional', theme: undefined }))
+    Plugin({ kind: 'required' })
+    Plugin(() => ({ kind: 'required', theme: 'dark' }))
+    // @ts-expect-error - 'theme' must not be undefined for this 'kind'
+    Plugin({ kind: 'required', theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined for this 'kind'
+    Plugin(() => ({ kind: 'required', theme: undefined }))
+  })
+
+  it('should check an undefined plugin prop in each member of a union of passed inputs', () => {
+    const [Plugin] = createAngularPlugin<CustomProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+    const condition = true as boolean
+    const validInputs = { extra: 'value' } as
+      | { extra: string; theme: 'dark' }
+      | { extra: string }
+    const invalidInputs = { extra: 'value' } as
+      | { extra: string; theme: undefined }
+      | { extra: string }
+    const mixedInputs = { extra: 'value' } as PluginInputs<{ extra: string }>
+    const invalidMixedInputs = { extra: 'value' } as
+      | { extra: string }
+      | (() => { extra: string; theme: undefined })
+
+    Plugin(validInputs)
+    Plugin(() => validInputs)
+    Plugin(mixedInputs)
+    Plugin(condition ? { extra: 'value', theme: 'dark' } : { extra: 'value' })
+    Plugin(() =>
+      condition ? { extra: 'value', theme: 'dark' } : { extra: 'value' },
+    )
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin(invalidInputs)
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin(() => invalidInputs)
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin(invalidMixedInputs)
+  })
+
+  it('should infer the types of callbacks in the inputs', () => {
+    interface CallbackProps extends DevtoolsPluginProps {
+      onSelect: (id: number) => void
+    }
+
+    const [Plugin] = createAngularPlugin<CallbackProps>({
+      name: 'Test',
+      render: TestComponent,
+    })
+
+    Plugin({
+      theme: 'dark',
+      onSelect: (id) => expectTypeOf(id).toEqualTypeOf<number>(),
+    })
+    Plugin(() => ({
+      theme: 'dark',
+      onSelect: (id) => expectTypeOf(id).toEqualTypeOf<number>(),
+    }))
+  })
+
   it('should return a plugin that the devtools accept when it declares inputs', () => {
     // The parts of 'TanStackDevtoolsAngularPlugin' that depend on the inputs
     interface AcceptedPlugin {
