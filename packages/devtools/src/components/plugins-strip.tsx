@@ -189,7 +189,12 @@ export const PluginsStrip = (props: { isOpen: Accessor<boolean> }) => {
                 style={
                   typeof plugin.name === 'function'
                     ? {
+                        // Keeps the page's own `h3` styles out of a custom
+                        // title. It also resets the color to black, so the
+                        // theme color is taken back. `color` must come after
+                        // `all`, which would reset it otherwise.
                         all: 'initial',
+                        color: 'inherit',
                       }
                     : undefined
                 }

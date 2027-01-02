@@ -47,6 +47,23 @@ function App() {
             name: 'Event Probe',
             render: <EventProbePanel />,
           },
+          // Off by default, so the other tests keep their two plugins.
+          ...(new URLSearchParams(location.search).has('element-titles')
+            ? [
+                {
+                  id: 'unstyled-title',
+                  name: <span>Unstyled</span>,
+                  render: <DemoPlugin />,
+                },
+                {
+                  id: 'colored-title',
+                  name: (
+                    <span style={{ color: 'rgb(255, 0, 0)' }}>Colored</span>
+                  ),
+                  render: <DemoPlugin />,
+                },
+              ]
+            : []),
         ]}
       />
     </>
