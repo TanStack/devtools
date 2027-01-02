@@ -310,11 +310,18 @@ The no-op class has the same methods, which do nothing.
 
 ### createVuePlugin
 
-The Vue factory has a different API from the JSX-based frameworks. It takes a `name` string and a Vue `DefineComponent` as separate arguments rather than an options object.
+The Vue factory takes the plugin metadata and a Vue component in an options object, like the other factories. It also accepts the `name` and the component as separate arguments.
 
 **Signature:**
 
 ```ts
+function createVuePlugin<TComponent extends Component>(options: {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  Component: TComponent
+}): readonly [Plugin, NoOpPlugin]
+
 function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
@@ -327,15 +334,26 @@ function createVuePlugin<TComponent extends Component>(
 import { createVuePlugin } from '@tanstack/devtools-utils/vue'
 import MyStorePanel from './MyStorePanel.vue'
 
-const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
+const [MyPlugin, NoOpPlugin] = createVuePlugin({
+  name: 'My Store',
+  id: 'my-store',
+  defaultOpen: true,
+  Component: MyStorePanel,
+})
 
 const plugins = [MyPlugin()]
 ```
 
+When the plugin only needs a name, you can pass the two arguments instead. Use the options object to set `id` or `defaultOpen`:
+
+```ts
+const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
+```
+
 The returned functions differ from the JSX-based variants:
 
-- **`Plugin(props)`** -- returns `{ name, component, props }` where `component` is your Vue component.
-- **`NoOpPlugin(props)`** -- returns `{ name, component, props }` where `component` renders nothing.
+- **`Plugin(props)`** -- returns the plugin metadata, `component`, and `props`, where `component` is your Vue component.
+- **`NoOpPlugin(props)`** -- returns the same metadata and `props`, but `component` renders nothing.
 
 Both have the same type and accept props that get forwarded to the component. The type of the props is inferred from the component:
 
@@ -344,7 +362,7 @@ Both have the same type and accept props that get forwarded to the component. Th
 - One of these props is required when its type does not accept every value the devtools pass, such as `theme: 'dark'`, so that it is always overridden.
 - A component with a `devtoolsProps` prop, such as one created with `createVuePanel`, takes the props it expects there, with the same rules.
 
-With an explicit type argument, as in `createVuePlugin<Props>(...)`, the same rules apply to `Props`, except that a `devtoolsProps` prop is kept as it is.
+Both ways to call the factory follow these rules. With an explicit type argument, as in `createVuePlugin<Props>(...)`, the same rules apply to `Props`, except that a `devtoolsProps` prop is kept as it is.
 
 ### createVuePanel
 

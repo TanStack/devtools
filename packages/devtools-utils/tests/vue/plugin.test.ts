@@ -60,4 +60,64 @@ describe('createVuePlugin', () => {
     expect(host.textContent).toBe('')
     app.unmount()
   })
+
+  describe('with an options object', () => {
+    const options = {
+      name: 'Test',
+      id: 'test',
+      defaultOpen: true,
+      Component,
+    }
+
+    it('should return the details, the component, and the props', () => {
+      const [Plugin] = createVuePlugin(options)
+      const props = { extra: 'value' }
+
+      expect(Plugin(props)).toStrictEqual({
+        name: 'Test',
+        id: 'test',
+        defaultOpen: true,
+        component: Component,
+        props,
+      })
+    })
+
+    it('should return the same plugin as the separate arguments when only the name is given', () => {
+      const props = { extra: 'value' }
+      const [Plugin] = createVuePlugin({ name: 'Test', Component })
+      const [PositionalPlugin] = createVuePlugin('Test', Component)
+
+      expect(Plugin(props)).toStrictEqual(PositionalPlugin(props))
+    })
+
+    it('should return empty props when called without them', () => {
+      const [Plugin, NoOpPlugin] = createVuePlugin({
+        name: 'Test',
+        Component: defineComponent({ setup: () => () => null }),
+      })
+
+      expect(Plugin().props).toStrictEqual({})
+      expect(NoOpPlugin().props).toStrictEqual({})
+    })
+
+    it('should keep the details and the props of the no-op plugin but render nothing', () => {
+      const [, NoOpPlugin] = createVuePlugin(options)
+      const props = { extra: 'value' }
+      const noop = NoOpPlugin(props)
+
+      expect(noop).toStrictEqual({
+        name: 'Test',
+        id: 'test',
+        defaultOpen: true,
+        component: expect.any(Function),
+        props,
+      })
+
+      const { host, app } = render(noop.component, noop.props)
+
+      expect(host.children).toHaveLength(0)
+      expect(host.textContent).toBe('')
+      app.unmount()
+    })
+  })
 })
