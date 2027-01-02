@@ -54,11 +54,13 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a React component and plugin metadat
 **Signature:**
 
 ```ts
-function createReactPlugin(options: {
+function createReactPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -77,8 +79,8 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({
 
 The returned tuple contains two factory functions:
 
-- **`Plugin()`** -- returns a plugin object with `name`, `id`, `defaultOpen`, and a `render` function that renders your `Component` with the current plugin props.
-- **`NoOpPlugin()`** -- returns a plugin object with the same metadata but a `render` function that renders an empty fragment. Use this for production builds where you want to strip devtools out.
+- **`Plugin(props?)`** -- returns a plugin object with `name`, `id`, `defaultOpen`, and a `render` function that renders your `Component` with the current plugin props, merged with `props`.
+- **`NoOpPlugin(props?)`** -- returns a plugin object with the same metadata but a `render` function that renders an empty fragment. Use this for production builds where you want to strip devtools out.
 
 A common pattern for tree-shaking:
 
@@ -87,6 +89,31 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({ /* ... */ })
 
 const ActivePlugin = process.env.NODE_ENV === 'development' ? MyPlugin : NoOpPlugin
 ```
+
+**Custom props:**
+
+Pass extra props for your `Component` to `Plugin`. Their type is inferred from the component:
+
+```tsx
+interface MyStorePanelProps extends DevtoolsPanelProps {
+  storeName: string
+}
+
+const [MyPlugin, NoOpPlugin] = createReactPlugin({
+  name: 'My Store',
+  Component: ({ storeName, theme }: MyStorePanelProps) => (
+    <MyStorePanel name={storeName} theme={theme} />
+  ),
+})
+
+MyPlugin({ storeName: 'cart' })
+```
+
+- The custom props that the component requires are required. When it requires none, you can call `Plugin()` without arguments.
+- `theme`, `devtoolsOpen` and `visible` are optional, since the devtools pass them. If you pass one, it overrides the value from the devtools, so `undefined` is only accepted when the component accepts it.
+- If the component does not accept every value the devtools pass for one of them, such as `theme: 'dark'`, that prop is required.
+
+`NoOpPlugin` takes the same props and ignores them.
 
 ### createReactPanel
 
@@ -148,11 +175,13 @@ Identical API to `createReactPlugin`, using Preact's JSX types. Import from `@ta
 **Signature:**
 
 ```ts
-function createPreactPlugin(options: {
+function createPreactPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -168,7 +197,7 @@ const [MyPlugin, NoOpPlugin] = createPreactPlugin({
 })
 ```
 
-The return value and behavior are the same as `createReactPlugin` -- a `[Plugin, NoOpPlugin]` tuple where `Plugin` renders your component and `NoOpPlugin` renders nothing.
+The return value and behavior are the same as `createReactPlugin` -- a `[Plugin, NoOpPlugin]` tuple where `Plugin` renders your component and `NoOpPlugin` renders nothing. Both take the [custom props](#createreactplugin) of the component.
 
 ### createPreactPanel
 
@@ -191,11 +220,13 @@ Same option-object API as React and Preact, using Solid's JSX types. Import from
 **Signature:**
 
 ```ts
-function createSolidPlugin(options: {
+function createSolidPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -208,6 +239,29 @@ const [MyPlugin, NoOpPlugin] = createSolidPlugin({
   name: 'My Store',
   id: 'my-store',
   Component: (props) => <MyStorePanel theme={props.theme} />,
+})
+```
+
+`Plugin` and `NoOpPlugin` take the [custom props](#createreactplugin) of the component, as in React. `Plugin` merges them with the plugin props without reading them, so both stay reactive. Use a getter to pass a reactive value:
+
+```tsx
+interface MyStorePanelProps extends DevtoolsPanelProps {
+  storeName: string
+}
+
+const [MyPlugin, NoOpPlugin] = createSolidPlugin({
+  name: 'My Store',
+  Component: (props: MyStorePanelProps) => (
+    <MyStorePanel name={props.storeName} theme={props.theme} />
+  ),
+})
+
+const [storeName, setStoreName] = createSignal('cart')
+
+MyPlugin({
+  get storeName() {
+    return storeName()
+  },
 })
 ```
 
@@ -265,14 +319,23 @@ import { createVuePlugin } from '@tanstack/devtools-utils/vue'
 import MyStorePanel from './MyStorePanel.vue'
 
 const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
+
+const plugins = [MyPlugin()]
 ```
 
 The returned functions differ from the JSX-based variants:
 
 - **`Plugin(props)`** -- returns `{ name, component, props }` where `component` is your Vue component.
-- **`NoOpPlugin(props)`** -- returns `{ name, component: Fragment, props }` where the component is Vue's built-in `Fragment` (renders nothing visible).
+- **`NoOpPlugin(props)`** -- returns `{ name, component, props }` where `component` renders nothing.
 
-Both accept props that get forwarded to the component. Their type is inferred from the component's props: `theme`, `devtoolsOpen` and `visible` are left out when the component accepts the values `@tanstack/vue-devtools` passes for them (and required otherwise, so they are overridden), and a component with a `devtoolsProps` prop (such as one created with `createVuePanel`) takes the props it expects there.
+Both have the same type and accept props that get forwarded to the component. The type of the props is inferred from the component:
+
+- The component's own required props are required. If no prop is required, the argument can be left out, as in `MyPlugin()`.
+- `theme`, `devtoolsOpen` and `visible` are optional when the component declares them, since `@tanstack/vue-devtools` already passes them. A value you pass overrides the one from the devtools, so `MyPlugin({ theme: 'dark' })` keeps the panel dark when the devtools theme changes. For the same reason, `undefined` is only accepted when the component accepts it.
+- One of these props is required when its type does not accept every value the devtools pass, such as `theme: 'dark'`, so that it is always overridden.
+- A component with a `devtoolsProps` prop, such as one created with `createVuePanel`, takes the props it expects there, with the same rules.
+
+With an explicit type argument, as in `createVuePlugin<Props>(...)`, the same rules apply to `Props`, except that a `devtoolsProps` prop is kept as it is.
 
 ### createVuePanel
 
@@ -324,7 +387,11 @@ The returned functions:
 - **`Plugin(props?)`** -- returns the plugin metadata, component, and forwarded props.
 - **`NoOpPlugin(props?)`** -- preserves the plugin metadata and props but replaces the component with one that renders nothing visible.
 
-Both accept an optional `props` object that gets forwarded to the component on mount.
+Both have the same type and accept props that get forwarded to the component. The type of the props is inferred from the component:
+
+- The component's own required props are required. If no prop is required, the argument can be left out, as in `MyPlugin()`.
+- `theme`, `devtoolsOpen` and `visible` are optional when the component declares them, since `@tanstack/svelte-devtools` already passes them. A value you pass overrides the one from the devtools, so `MyPlugin({ theme: 'dark' })` keeps the panel dark when the devtools theme changes. For the same reason, `undefined` is only accepted when the component accepts it.
+- One of these props is required when its type does not accept every value the devtools pass, such as `theme: 'dark'`, so that it is always overridden.
 
 ### createSveltePanel
 
@@ -344,16 +411,20 @@ When a plugin prop gets a new value, such as the theme or the open state, the pa
 
 ### createAngularPlugin
 
-The Angular factory takes a `name` string and an Angular component class as separate arguments, similar to the Vue API.
+The Angular factory takes the plugin metadata and what to render in an options object.
 
 **Signature:**
 
 ```ts
-function createAngularPlugin(
-  name: string,
-  component: Type<any>,
-): readonly [Plugin, NoOpPlugin]
+function createAngularPlugin<T extends DevtoolsPluginProps>(options: {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  render: NonNullable<TanStackDevtoolsAngularPluginRender<T>>
+}): readonly [Plugin, NoOpPlugin]
 ```
+
+`render` is an Angular component class, or an arrow function that returns or loads one. It also accepts a panel created with `createAngularPanel`.
 
 **Usage:**
 
@@ -361,15 +432,53 @@ function createAngularPlugin(
 import { createAngularPlugin } from '@tanstack/devtools-utils/angular'
 import { MyStorePanelComponent } from './my-store-panel.component'
 
-const [MyPlugin, NoOpPlugin] = createAngularPlugin('My Store', MyStorePanelComponent)
+const [MyPlugin, NoOpPlugin] = createAngularPlugin({
+  name: 'My Store',
+  id: 'my-store',
+  render: MyStorePanelComponent,
+})
+```
+
+To load the component with a dynamic import, pass an `async` arrow function:
+
+```ts
+const [MyPlugin, NoOpPlugin] = createAngularPlugin({
+  name: 'My Store',
+  render: async () => {
+    const { MyStorePanelComponent } = await import('./my-store-panel.component')
+    return MyStorePanelComponent
+  },
+})
 ```
 
 The returned functions:
 
-- **`Plugin(inputs?)`** -- returns `{ name, component, inputs }` where `component` is your Angular component class.
-- **`NoOpPlugin(inputs?)`** -- returns `{ name, component: NoOpComponent, inputs }` where the component is an empty standalone component (renders nothing visible).
+- **`Plugin(inputs?)`** -- returns the plugin metadata, `render`, and `inputs`.
+- **`NoOpPlugin(inputs?)`** -- returns the same metadata with `render: null`, which renders nothing. It ignores `inputs`.
 
-Both accept an optional `inputs` object that gets forwarded to the component via `setInput()`.
+Both have the same type and accept an `inputs` object, or a function that returns one and can read signals. The devtools pass the inputs of `Plugin` to what `render` provides. TypeScript cannot infer them from a component class, so declare them in the type argument. The inputs of a panel created with `createAngularPanel` are inferred:
+
+```ts
+import { createAngularPlugin } from '@tanstack/devtools-utils/angular'
+import type { DevtoolsPluginProps } from '@tanstack/devtools-utils/angular'
+import { MyStorePanelComponent } from './my-store-panel.component'
+
+interface MyStoreInputs extends DevtoolsPluginProps {
+  label: string
+}
+
+const [MyPlugin, NoOpPlugin] = createAngularPlugin<MyStoreInputs>({
+  name: 'My Store',
+  render: MyStorePanelComponent,
+})
+
+const plugins = [MyPlugin({ label: 'Cart' })]
+```
+
+- The required inputs you declare are required. If no input is required, the argument can be left out, as in `MyPlugin()`.
+- `theme`, `devtoolsOpen` and `visible` are optional, since `@tanstack/angular-devtools` already passes them. A value you pass overrides the one from the devtools, so `theme: 'dark'` keeps the panel dark when the devtools theme changes. For the same reason, `undefined` is only accepted when the declared type accepts it.
+- One of these props is required when its type does not accept every value the devtools pass, such as `theme: 'dark'`, so that it is always overridden.
+- Inputs that are not declared are accepted without a type check.
 
 ### createAngularPanel
 

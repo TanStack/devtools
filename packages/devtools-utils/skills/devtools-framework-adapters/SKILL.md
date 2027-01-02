@@ -131,48 +131,68 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({
 ### React & Preact -- Options Object
 
 ```ts
-declare function createReactPlugin(options: {
+declare function createReactPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
 `createPreactPlugin` has the same signature.
 
-- `Component` receives `DevtoolsPanelProps` (with `theme`).
-- `Plugin()` returns `{ name, id?, defaultOpen?, render(el, theme) }`.
+- `Component` receives the plugin props (`theme`, `devtoolsOpen`, `visible`), merged with the custom props passed to `Plugin`.
+- `Plugin(props?)` returns `{ name, id?, defaultOpen?, render(el, pluginProps) }`. `NoOpPlugin` takes the same props and ignores them.
+- The type of `props` is inferred from `Component`. Its custom props keep their types, and `Plugin()` without arguments is an error when one of them is required. The plugin props are optional and override the values from the devtools, but one that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
 - Preact is identical to React but uses Preact JSX types and `preact/hooks`.
+
+```tsx
+const [MyPlugin, NoOpPlugin] = createReactPlugin({
+  name: 'My Store',
+  Component: ({
+    storeName,
+    theme,
+  }: DevtoolsPanelProps & { storeName: string }) => (
+    <div className={theme}>{storeName}</div>
+  ),
+})
+
+MyPlugin({ storeName: 'cart' })
+```
 
 ### Vue -- Positional Arguments, NOT Options Object
 
 ```ts
-declare function createVuePlugin(
+declare function createVuePlugin<TComponent extends Component>(
   name: string,
-  component: DefineComponent,
+  component: TComponent,
 ): readonly [Plugin, NoOpPlugin]
 ```
 
 - Takes `(name, component)` as separate arguments, NOT an options object.
-- `Plugin(props)` returns `{ name, component, props }` -- it passes props through.
-- `NoOpPlugin(props)` returns `{ name, component: Fragment, props }`.
+- `Plugin(props)` returns `{ name, component, props }`. `@tanstack/vue-devtools` renders `component` with the plugin props (`theme`, `devtoolsOpen`, `visible`), merged with `props`.
+- `NoOpPlugin(props)` returns the same shape with a `component` that renders nothing.
+- The type of `props` is inferred from `component`. Its custom props keep their types, and `Plugin()` without arguments is an error when one of them is required. The plugin props that the component declares are optional and override the values from the devtools, but one that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
 - Vue's `DevtoolsPanelProps.theme` also accepts `'system'`.
 
 ### Solid -- Same API as React, Different Internals
 
 ```ts
-declare function createSolidPlugin(options: {
+declare function createSolidPlugin<
+  TComponentProps extends object | undefined = DevtoolsPanelProps,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: DevtoolsPanelProps) => JSX.Element
+  Component: (props: TComponentProps) => JSX.Element
 }): readonly [Plugin, NoOpPlugin]
 ```
 
 - Same options-object API as React.
-- `Component` must be a Solid component function `(props: DevtoolsPanelProps) => JSX.Element`.
-- The render function internally returns `<Component theme={theme} />` -- Solid handles reactivity.
+- `Component` must be a Solid component function `(props: TComponentProps) => JSX.Element`.
+- `Plugin(props?)` takes the custom props of `Component`, with the same types as in React. The render function combines them with the plugin props through Solid's `merge`, so both stay reactive. Pass a reactive value as a getter.
 - Solid also exports `constructCoreClass` from `@tanstack/devtools-utils/solid/class` for building lazy-loaded devtools cores.
 
 ## Common Mistakes
@@ -194,16 +214,19 @@ const [MyPlugin, NoOpPlugin] = createVuePlugin({
 const [MyPlugin, NoOpPlugin] = createVuePlugin('My Plugin', MyPanel)
 ```
 
-Vue plugins also work differently at call time -- you pass props:
+At call time, pass the custom props of the component, or nothing when no prop is required. Do not pass `theme` just to provide it. The devtools already do, and a passed value overrides theirs:
 
 ```ts
-// WRONG -- calling Plugin() with no args (React pattern)
-const plugin = MyPlugin()
+// WRONG -- the panel stays dark when the devtools theme changes, unless that is what you want
+MyPlugin({ theme: 'dark' })
 ```
 
 ```ts
-// CORRECT -- Vue Plugin takes props
-const plugin = MyPlugin({ theme: 'dark' })
+// CORRECT -- no prop is required
+MyPlugin()
+
+// CORRECT -- the component requires `storeName`
+MyPlugin({ storeName: 'cart' })
 ```
 
 ### CRITICAL: Solid Render Prop Not Wrapped in Function

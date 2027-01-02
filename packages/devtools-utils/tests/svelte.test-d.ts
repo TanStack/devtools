@@ -12,6 +12,10 @@ class CoreClass {
   unmount() {}
 }
 
+interface PluginCustomProps extends Partial<DevtoolsPanelProps> {
+  extra: string
+}
+
 const PanelComponent: Component<CustomProps> = () => ({})
 
 describe('createSveltePanel', () => {
@@ -58,8 +62,8 @@ describe('createSveltePlugin', () => {
       Component: PanelComponent,
     })
 
-    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<CustomProps | undefined>()
-    expectTypeOf(Plugin())
+    expectTypeOf(Plugin).parameter(0).toEqualTypeOf<PluginCustomProps>()
+    expectTypeOf(Plugin({ extra: 'value' }))
       .toHaveProperty('component')
       .toEqualTypeOf<Component<CustomProps>>()
   })
@@ -71,5 +75,264 @@ describe('createSveltePlugin', () => {
     })
 
     expectTypeOf(NoOpPlugin).toEqualTypeOf<typeof Plugin>()
+  })
+
+  it('should accept props without the plugin props', () => {
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+
+    Plugin({ extra: 'value' })
+    NoOpPlugin({ extra: 'value' })
+  })
+
+  it('should accept props that override the plugin props', () => {
+    const [Plugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+
+    Plugin({ extra: 'value', theme: 'dark', devtoolsOpen: true })
+    // @ts-expect-error - an overridden plugin prop must keep its type
+    Plugin({ extra: 'value', theme: 'blue' })
+  })
+
+  it('should require the custom props', () => {
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+
+    // @ts-expect-error - 'extra' is required
+    Plugin({})
+    // @ts-expect-error - 'extra' is required
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - 'extra' must be a string
+    Plugin({ extra: 1 })
+    // @ts-expect-error - 'extra' is required
+    NoOpPlugin({})
+  })
+
+  it('should require the argument when a prop is required', () => {
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+
+    // @ts-expect-error - 'extra' is required
+    Plugin()
+    // @ts-expect-error - 'extra' is required
+    Plugin(undefined)
+    // @ts-expect-error - 'extra' is required
+    NoOpPlugin()
+    // @ts-expect-error - 'extra' is required
+    NoOpPlugin(undefined)
+  })
+
+  it('should accept no argument when the custom props are optional', () => {
+    const OptionalPanel: Component<
+      DevtoolsPanelProps & { extra?: string }
+    > = () => ({})
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: OptionalPanel,
+    })
+
+    expectTypeOf(Plugin)
+      .parameter(0)
+      .toEqualTypeOf<Partial<PluginCustomProps> | undefined>()
+    Plugin()
+    Plugin(undefined)
+    Plugin({ extra: 'value' })
+    NoOpPlugin()
+  })
+
+  it('should accept no argument when the component declares no custom props', () => {
+    const PropsPanel: Component<DevtoolsPanelProps> = () => ({})
+    const EmptyPanel: Component = () => ({})
+    const [PropsPlugin, NoOpPropsPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PropsPanel,
+    })
+    const [EmptyPlugin, NoOpEmptyPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: EmptyPanel,
+    })
+
+    PropsPlugin()
+    PropsPlugin({ theme: 'dark' })
+    NoOpPropsPlugin()
+    EmptyPlugin()
+    NoOpEmptyPlugin()
+  })
+
+  it('should require a plugin prop that does not accept what the devtools pass', () => {
+    const DarkPanel: Component<{
+      theme?: 'dark'
+      devtoolsOpen: boolean
+    }> = () => ({})
+    const [Plugin] = createSveltePlugin({ name: 'Test', Component: DarkPanel })
+
+    expectTypeOf(Plugin)
+      .parameter(0)
+      .toEqualTypeOf<{ theme: 'dark' | undefined; devtoolsOpen?: boolean }>()
+    // @ts-expect-error - 'theme' is required
+    Plugin({})
+    // @ts-expect-error - 'theme' is required
+    Plugin()
+  })
+
+  it('should accept an explicit undefined for a required plugin prop that is optional in the component', () => {
+    const NoThemePanel: Component<{ theme?: undefined }> = () => ({})
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: NoThemePanel,
+    })
+
+    Plugin({ theme: undefined })
+    NoOpPlugin({ theme: undefined })
+  })
+
+  it('should keep the known keys of props with an index signature', () => {
+    interface IndexedProps extends CustomProps {
+      [key: string]: unknown
+    }
+
+    const IndexedPanel: Component<IndexedProps> = () => ({})
+    const [Plugin] = createSveltePlugin({
+      name: 'Test',
+      Component: IndexedPanel,
+    })
+
+    Plugin({ extra: 'value', other: 1 })
+    // @ts-expect-error - 'extra' is required
+    Plugin({ other: 1 })
+    // @ts-expect-error - an overridden plugin prop must keep its type
+    Plugin({ extra: 'value', theme: 'blue' })
+  })
+
+  it('should keep each member of a union of props', () => {
+    const UnionPanel: Component<
+      DevtoolsPanelProps &
+        ({ kind: 'text'; text: string } | { kind: 'count'; count: number })
+    > = () => ({})
+    const [Plugin] = createSveltePlugin({ name: 'Test', Component: UnionPanel })
+
+    Plugin({ kind: 'text', text: 'value' })
+    Plugin({ kind: 'count', count: 1 })
+    // @ts-expect-error - 'count' is required for this 'kind'
+    Plugin({ kind: 'count', text: 'value' })
+    // @ts-expect-error - every member of the union has a required prop
+    Plugin()
+  })
+
+  it('should reject an undefined plugin prop unless the component accepts it', () => {
+    const OptionalPanel: Component<Partial<DevtoolsPanelProps>> = () => ({})
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+    const [OptionalPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: OptionalPanel,
+    })
+    const theme = undefined as 'light' | 'dark' | undefined
+    const visibleProps: { visible?: boolean } = {}
+    const optionalProps: { theme?: 'light' | 'dark'; visible?: boolean } = {}
+
+    Plugin({ extra: 'value', visible: undefined })
+    OptionalPlugin({ theme, devtoolsOpen: undefined })
+    Plugin({ extra: 'value', ...visibleProps })
+    OptionalPlugin(optionalProps)
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin({ extra: 'value', ...optionalProps })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ extra: 'value', theme: undefined })
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin({ extra: 'value', theme })
+    // @ts-expect-error - 'devtoolsOpen' must not be undefined
+    NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
+  })
+
+  it('should check an undefined plugin prop against each member of a union of props', () => {
+    const UnionPanel: Component<
+      | { kind: 'optional'; theme?: 'light' | 'dark' }
+      | { kind: 'required'; theme: 'light' | 'dark' }
+      | { kind: 'none' }
+    > = () => ({})
+    const [Plugin] = createSveltePlugin({ name: 'Test', Component: UnionPanel })
+
+    Plugin({ kind: 'optional', theme: undefined })
+    Plugin({ kind: 'required' })
+    Plugin({ kind: 'required', theme: 'dark' })
+    Plugin({ kind: 'none' })
+    // @ts-expect-error - 'theme' must not be undefined for this 'kind'
+    Plugin({ kind: 'required', theme: undefined })
+    // @ts-expect-error - one of the members is required
+    Plugin({ theme: 'dark' })
+  })
+
+  it('should check an undefined plugin prop in each member of a union of passed props', () => {
+    const [Plugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+    const condition = true as boolean
+    const validProps = { extra: 'value' } as
+      | { extra: string; theme: 'dark' }
+      | { extra: string }
+    const invalidProps = { extra: 'value' } as
+      | { extra: string; theme: undefined }
+      | { extra: string }
+
+    Plugin(validProps)
+    Plugin(condition ? { extra: 'value', theme: 'dark' } : { extra: 'value' })
+    // @ts-expect-error - 'theme' can be undefined
+    Plugin(invalidProps)
+  })
+
+  it('should reject unknown props and infer the types of callbacks', () => {
+    const CallbackPanel: Component<
+      DevtoolsPanelProps & { onSelect: (id: number) => void }
+    > = () => ({})
+    const [Plugin] = createSveltePlugin({
+      name: 'Test',
+      Component: CallbackPanel,
+    })
+
+    Plugin({
+      theme: 'dark',
+      onSelect: (id) => expectTypeOf(id).toEqualTypeOf<number>(),
+    })
+    // @ts-expect-error - the component has no such prop
+    Plugin({ onSelect: () => {}, unknown: 1 })
+    // @ts-expect-error - the component has no such prop
+    Plugin({ onSelect: () => {}, theme: 'dark', unknown: 1 })
+  })
+
+  it('should accept any props when the component does', () => {
+    const AnyPanel: Component<any> = () => ({})
+    const [Plugin] = createSveltePlugin({ name: 'Test', Component: AnyPanel })
+
+    Plugin()
+    Plugin({ label: 'x' })
+  })
+
+  it('should return a plugin that the devtools accept', () => {
+    // The parts of 'TanStackDevtoolsSveltePlugin' that depend on the props
+    interface AcceptedPlugin {
+      name: string | Component<any>
+      component: Component<any>
+      props?: Record<string, any>
+    }
+
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PanelComponent,
+    })
+
+    expectTypeOf(Plugin({ extra: 'value' })).toExtend<AcceptedPlugin>()
+    expectTypeOf(NoOpPlugin({ extra: 'value' })).toExtend<AcceptedPlugin>()
   })
 })
