@@ -45,7 +45,7 @@ type TanStackDevtoolsAngularPlugin = {
 
 ## Key Differences from Other Frameworks
 
-In the Angular adapter, the `render` field of a plugin takes an Angular component class, or a function that returns or loads one, instead of a JSX element. Inputs are provided through the `inputs` field and bound to the component with `setInput()`, rather than being embedded directly in a JSX expression or passed via `v-bind`.
+In the Angular adapter, the `render` field of a plugin takes an Angular component class, or an arrow function that returns or loads one, instead of a JSX element. Inputs are provided through the `inputs` field and bound to the component with `setInput()`, rather than being embedded directly in a JSX expression or passed via `v-bind`.
 
 ```typescript
 import { Component } from '@angular/core'

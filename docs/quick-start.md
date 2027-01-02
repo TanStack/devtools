@@ -275,7 +275,7 @@ import { TanStackDevtoolsComponent } from '@tanstack/angular-devtools'
 export class AppComponent {}
 ```
 
-To add plugins, define them as an array and pass them via the `[plugins]` input. In Angular, `render` takes a component class, or a function that returns or loads one:
+To add plugins, define them as an array and pass them via the `[plugins]` input. In Angular, `render` takes a component class, or an arrow function that returns or loads one:
 
 ```typescript
 import { Component } from '@angular/core'
