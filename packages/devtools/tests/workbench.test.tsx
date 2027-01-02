@@ -775,6 +775,22 @@ describe('workbench', { timeout: 30_000 }, () => {
       expect(css).toContain('.plugin-b {')
     })
 
+    it('includes the styles that detaching itself adds', () => {
+      mountWorkbench([plugin('one')])
+      const goober = document.querySelector<HTMLStyleElement>('#_goober')!
+      // jsdom's `ownerNode` is not the element itself, so the copy gets no id.
+      Object.defineProperty(goober.sheet, 'ownerNode', { value: goober })
+      const attachedCss = goober.textContent
+
+      click('Detach TanStack Devtools')
+
+      // The detached panel has its own class, created after the styles are copied.
+      expect(goober.textContent).not.toBe(attachedCss)
+      expect(popup.document.querySelector('#_goober')!.textContent).toBe(
+        goober.textContent,
+      )
+    })
+
     it('keeps the media and disabled state', () => {
       source.textContent = '.plugin-a { color: red; }'
       // jsdom does not pass the element's attribute on to the sheet.
