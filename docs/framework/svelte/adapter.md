@@ -49,23 +49,33 @@ The Svelte adapter uses `component` (a Svelte component reference) instead of `r
 
 When the core renders a plugin again, the adapter updates the existing Svelte host with the latest component and props. If the component identity is unchanged, its state and lifecycle remain intact. The adapter unmounts the host when the plugin is destroyed or the Devtools instance shuts down.
 
+Because `mount()` renders plugins outside of your app's component tree, plugin components can't read context set by your app, such as the client from `QueryClientProvider`. Pass these values through `props`:
+
 ```svelte
 <!-- Svelte: pass component reference + props -->
 <script lang="ts">
   import { TanStackDevtools } from '@tanstack/svelte-devtools'
-  import { SvelteQueryDevtoolsPanel } from '@tanstack/svelte-query-devtools'
+  import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query'
+  import QueryDevtoolsPanel from './QueryDevtoolsPanel.svelte'
+
+  const queryClient = new QueryClient()
 
   const plugins = [
     {
       name: 'Svelte Query',
-      component: SvelteQueryDevtoolsPanel,
-      props: { style: 'height: 100%' },
+      component: QueryDevtoolsPanel,
+      props: { client: queryClient },
     },
   ]
 </script>
 
+<QueryClientProvider client={queryClient}>
+  <!-- Your app content -->
+</QueryClientProvider>
 <TanStackDevtools {plugins} />
 ```
+
+`QueryDevtoolsPanel.svelte` is a local component that wraps the panel from `@tanstack/query-devtools`. See [Basic setup](./basic-setup) for its code.
 
 ## Exports
 
