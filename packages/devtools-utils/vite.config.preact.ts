@@ -19,6 +19,8 @@ export default mergeConfig(
   tanstackViteConfig({
     entry: ['./src/preact/index.ts'],
     srcDir: './src/preact',
+    // 'tsup.config.ts' creates the declarations.
+    exclude: ['./src/preact'],
     outDir: './dist/preact',
     cjs: false,
   }),
