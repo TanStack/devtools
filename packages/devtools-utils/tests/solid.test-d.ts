@@ -245,6 +245,21 @@ describe('createSolidPlugin', () => {
     NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
   })
 
+  it('should accept props of type any, unless a plugin prop is set to undefined', () => {
+    const [Plugin, NoOpPlugin] = createSolidPlugin({
+      name: 'Test',
+      Component: (_props: DevtoolsPanelProps) => null,
+    })
+    const anyProps: Record<string, any> = {}
+
+    Plugin(anyProps)
+    NoOpPlugin(anyProps)
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ ...anyProps, theme: undefined })
+  })
+
   it('should check an undefined plugin prop against each member of a union of props', () => {
     type UnionProps =
       | { kind: 'optional'; theme?: 'light' | 'dark' }

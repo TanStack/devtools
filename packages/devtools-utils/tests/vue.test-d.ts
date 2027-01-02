@@ -490,6 +490,19 @@ describe('createVuePlugin', () => {
     Plugin({ extra: 'value', theme: undefined })
   })
 
+  it('should accept props of type any, unless a plugin prop is set to undefined', () => {
+    const Component: FunctionalComponent<DevtoolsPanelProps> = () => null
+    const [Plugin, NoOpPlugin] = createVuePlugin('Test', Component)
+    const anyProps: Record<string, any> = {}
+
+    Plugin(anyProps)
+    NoOpPlugin(anyProps)
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ ...anyProps, theme: undefined })
+  })
+
   it('should check an undefined plugin prop against each member of a union of props', () => {
     const Component: FunctionalComponent<
       | { kind: 'optional'; theme?: 'light' | 'dark' }

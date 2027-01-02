@@ -323,6 +323,22 @@ describe('createSveltePlugin', () => {
     NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
   })
 
+  it('should accept props of type any, unless a plugin prop is set to undefined', () => {
+    const PropsPanel: Component<DevtoolsPanelProps> = () => ({})
+    const [Plugin, NoOpPlugin] = createSveltePlugin({
+      name: 'Test',
+      Component: PropsPanel,
+    })
+    const anyProps: Record<string, any> = {}
+
+    Plugin(anyProps)
+    NoOpPlugin(anyProps)
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ ...anyProps, theme: undefined })
+  })
+
   it('should check an undefined plugin prop against each member of a union of props', () => {
     const UnionPanel: Component<
       | { kind: 'optional'; theme?: 'light' | 'dark' }
