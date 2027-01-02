@@ -202,6 +202,12 @@
             { "label": "Panel", "to": "framework/angular/examples/panel" },
             { "label": "With Devtools", "to": "framework/angular/examples/with-devtools" }
           ]
+        },
+        {
+          "label": "svelte",
+          "children": [
+            { "label": "Basic", "to": "framework/svelte/examples/basic" }
+          ]
         }
       ]
     },
