@@ -194,6 +194,14 @@
           "children": [
             { "label": "Basic", "to": "framework/vue/examples/basic" }
           ]
+        },
+        {
+          "label": "angular",
+          "children": [
+            { "label": "Basic", "to": "framework/angular/examples/basic" },
+            { "label": "Panel", "to": "framework/angular/examples/panel" },
+            { "label": "With Devtools", "to": "framework/angular/examples/with-devtools" }
+          ]
         }
       ]
     },
@@ -219,7 +227,16 @@
           "children": [
             {
               "label": "A11y",
-              "to": "framework/solif/examples/a11y-devtools"
+              "to": "framework/solid/examples/a11y-devtools"
+            }
+          ]
+        },
+        {
+          "label": "angular",
+          "children": [
+            {
+              "label": "A11y",
+              "to": "framework/angular/examples/a11y-devtools"
             }
           ]
         }

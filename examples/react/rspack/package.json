@@ -1,5 +1,5 @@
 {
-  "name": "react-rspack-example",
+  "name": "@tanstack/devtools-example-react-rspack",
   "private": true,
   "scripts": {
     "dev": "rspack serve",
@@ -17,6 +17,6 @@
     "@rspack/dev-server": "^1.1.4",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "typescript": "^5.9.2"
+    "typescript": "~5.9.2"
   }
 }
