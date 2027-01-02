@@ -60,7 +60,7 @@ function createReactPlugin<
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => Exclude<ReactNode, Promise<unknown>>
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -76,6 +76,8 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({
   Component: ({ theme }) => <MyStorePanel theme={theme} />,
 })
 ```
+
+`Component` can return any value React can render, such as `null` or a string, except a promise, since React does not support async components on the client.
 
 The returned tuple contains two factory functions:
 
@@ -175,13 +177,18 @@ Identical API to `createReactPlugin`, using Preact's JSX types. Import from `@ta
 **Signature:**
 
 ```ts
+type RenderedNode =
+  | VNode<any>
+  | Exclude<ComponentChild, object>
+  | ReadonlyArray<RenderedNode>
+
 function createPreactPlugin<
   TComponentProps extends object | undefined = DevtoolsPanelProps,
 >(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => RenderedNode
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -196,6 +203,8 @@ const [MyPlugin, NoOpPlugin] = createPreactPlugin({
   Component: ({ theme }) => <MyStorePanel theme={theme} />,
 })
 ```
+
+`Component` can return any value Preact can render, such as `null` or a string. Other objects, such as a promise, are rejected, since Preact renders nothing for them.
 
 The return value and behavior are the same as `createReactPlugin` -- a `[Plugin, NoOpPlugin]` tuple where `Plugin` renders your component and `NoOpPlugin` renders nothing. Both take the [custom props](#createreactplugin) of the component.
 
@@ -301,11 +310,18 @@ The no-op class has the same methods, which do nothing.
 
 ### createVuePlugin
 
-The Vue factory has a different API from the JSX-based frameworks. It takes a `name` string and a Vue `DefineComponent` as separate arguments rather than an options object.
+The Vue factory takes the plugin metadata and a Vue component in an options object, like the other factories. It also accepts the `name` and the component as separate arguments.
 
 **Signature:**
 
 ```ts
+function createVuePlugin<TComponent extends Component>(options: {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  Component: TComponent
+}): readonly [Plugin, NoOpPlugin]
+
 function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
@@ -318,15 +334,26 @@ function createVuePlugin<TComponent extends Component>(
 import { createVuePlugin } from '@tanstack/devtools-utils/vue'
 import MyStorePanel from './MyStorePanel.vue'
 
-const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
+const [MyPlugin, NoOpPlugin] = createVuePlugin({
+  name: 'My Store',
+  id: 'my-store',
+  defaultOpen: true,
+  Component: MyStorePanel,
+})
 
 const plugins = [MyPlugin()]
 ```
 
+When the plugin only needs a name, you can pass the two arguments instead. Use the options object to set `id` or `defaultOpen`:
+
+```ts
+const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
+```
+
 The returned functions differ from the JSX-based variants:
 
-- **`Plugin(props)`** -- returns `{ name, component, props }` where `component` is your Vue component.
-- **`NoOpPlugin(props)`** -- returns `{ name, component, props }` where `component` renders nothing.
+- **`Plugin(props)`** -- returns the plugin metadata, `component`, and `props`, where `component` is your Vue component.
+- **`NoOpPlugin(props)`** -- returns the same metadata and `props`, but `component` renders nothing.
 
 Both have the same type and accept props that get forwarded to the component. The type of the props is inferred from the component:
 
@@ -335,7 +362,7 @@ Both have the same type and accept props that get forwarded to the component. Th
 - One of these props is required when its type does not accept every value the devtools pass, such as `theme: 'dark'`, so that it is always overridden.
 - A component with a `devtoolsProps` prop, such as one created with `createVuePanel`, takes the props it expects there, with the same rules.
 
-With an explicit type argument, as in `createVuePlugin<Props>(...)`, the same rules apply to `Props`, except that a `devtoolsProps` prop is kept as it is.
+Both ways to call the factory follow these rules. With an explicit type argument, as in `createVuePlugin<Props>(...)`, the same rules apply to `Props`, except that a `devtoolsProps` prop is kept as it is.
 
 ### createVuePanel
 
@@ -416,11 +443,14 @@ The Angular factory takes the plugin metadata and what to render in an options o
 **Signature:**
 
 ```ts
-function createAngularPlugin<T extends DevtoolsPluginProps>(options: {
+function createAngularPlugin<
+  T extends DevtoolsPluginProps,
+  TRender = unknown,
+>(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  render: NonNullable<TanStackDevtoolsAngularPluginRender<T>>
+  render: NonNullable<TanStackDevtoolsAngularPluginRender<T>> & TRender
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -456,7 +486,39 @@ The returned functions:
 - **`Plugin(inputs?)`** -- returns the plugin metadata, `render`, and `inputs`.
 - **`NoOpPlugin(inputs?)`** -- returns the same metadata with `render: null`, which renders nothing. It ignores `inputs`.
 
-Both have the same type and accept an `inputs` object, or a function that returns one and can read signals. The devtools pass the inputs of `Plugin` to what `render` provides. TypeScript cannot infer them from a component class, so declare them in the type argument. The inputs of a panel created with `createAngularPanel` are inferred:
+Both have the same type and accept an `inputs` object, or a function that returns one and can read signals. The devtools pass the inputs of `Plugin` to what `render` provides. TypeScript infers them from the signal inputs of the component (`input()`, `input.required()` and `model()`), also when a function returns or loads it, and from a panel created with `createAngularPanel`:
+
+```ts
+import { Component, input } from '@angular/core'
+import { createAngularPlugin } from '@tanstack/devtools-utils/angular'
+
+@Component({
+  selector: 'my-store-panel',
+  template: '{{ label() }}',
+})
+export class MyStorePanelComponent {
+  label = input('Store')
+}
+
+const [MyPlugin, NoOpPlugin] = createAngularPlugin({
+  name: 'My Store',
+  render: MyStorePanelComponent,
+})
+
+MyPlugin({ label: 'Cart' })
+MyPlugin({ label: 1 }) // Error: `label` takes a string
+MyPlugin({ title: 'Cart' }) // Error: the component has no `title`
+```
+
+The type of a component does not tell everything about its inputs:
+
+- All inferred inputs are optional, since `input.required()` has the same type as `input()` with an initial value.
+- An input with a `transform` takes the type of the value before the transform.
+- An input with an `alias` is only known by the name of its property.
+- An `@Input()` has the type of any other property, so it accepts any value. A component without a signal input accepts any inputs.
+- The names of `protected` and `private` properties are not known, although they can be inputs. A component that has one only gets the types of its known inputs checked, and accepts any other name.
+
+To require an input, or to type the ones that are not inferred, declare the inputs in the type argument. They then replace the inferred ones:
 
 ```ts
 import { createAngularPlugin } from '@tanstack/devtools-utils/angular'
@@ -478,7 +540,7 @@ const plugins = [MyPlugin({ label: 'Cart' })]
 - The required inputs you declare are required. If no input is required, the argument can be left out, as in `MyPlugin()`.
 - `theme`, `devtoolsOpen` and `visible` are optional, since `@tanstack/angular-devtools` already passes them. A value you pass overrides the one from the devtools, so `theme: 'dark'` keeps the panel dark when the devtools theme changes. For the same reason, `undefined` is only accepted when the declared type accepts it.
 - One of these props is required when its type does not accept every value the devtools pass, such as `theme: 'dark'`, so that it is always overridden.
-- Inputs that are not declared are accepted without a type check.
+- With a type argument, inputs that are not declared are accepted without a type check.
 
 ### createAngularPanel
 

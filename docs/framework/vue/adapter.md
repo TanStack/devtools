@@ -31,6 +31,7 @@ type TanStackDevtoolsVuePlugin = {
   component: Component
   name: string | Component
   props?: Record<string, any>
+  defaultOpen?: boolean
 }
 ```
 
@@ -40,6 +41,7 @@ type TanStackDevtoolsVuePlugin = {
 | `component` | `Component` | The Vue component to render as the plugin panel content. |
 | `name` | `string \| Component` | Display name for the tab title. Can be a plain string or a Vue component for custom rendering. |
 | `props` | `Record<string, any>` (optional) | Additional props passed to the plugin component via `v-bind`. |
+| `defaultOpen` | `boolean` (optional) | Whether this plugin tab should be open by default. |
 
 ## Key Difference from React
 

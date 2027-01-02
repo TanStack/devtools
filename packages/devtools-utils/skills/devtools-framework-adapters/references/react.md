@@ -31,18 +31,18 @@ declare function createReactPlugin<
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => Exclude<ReactNode, Promise<unknown>>
 }): readonly [Plugin, NoOpPlugin]
 ```
 
 ### Parameters
 
-| Parameter     | Type                                      | Required | Description                            |
-| ------------- | ----------------------------------------- | -------- | -------------------------------------- |
-| `name`        | `string`                                  | Yes      | Display name shown in the devtools tab |
-| `id`          | `string`                                  | No       | Unique identifier for the plugin       |
-| `defaultOpen` | `boolean`                                 | No       | Whether the plugin panel starts open   |
-| `Component`   | `(props: TComponentProps) => JSX.Element` | Yes      | React component to render in the panel |
+| Parameter     | Type                                                               | Required | Description                            |
+| ------------- | ------------------------------------------------------------------ | -------- | -------------------------------------- |
+| `name`        | `string`                                                           | Yes      | Display name shown in the devtools tab |
+| `id`          | `string`                                                           | No       | Unique identifier for the plugin       |
+| `defaultOpen` | `boolean`                                                          | No       | Whether the plugin panel starts open   |
+| `Component`   | `(props: TComponentProps) => Exclude<ReactNode, Promise<unknown>>` | Yes      | React component to render in the panel |
 
 ### Return Value
 
@@ -63,7 +63,7 @@ The type of `props` is inferred from `Component`:
 // packages/devtools-utils/src/react/plugin.tsx
 
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { JSX } from 'react'
+import type { ReactNode } from 'react'
 import type { DevtoolsPanelProps } from './panel'
 
 // `PluginArgs` infers the arguments from the component. Its definition is left out here.
@@ -76,7 +76,7 @@ export function createReactPlugin<
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => Exclude<ReactNode, Promise<unknown>>
 }) {
   function Plugin<TPassedProps>(
     ...args: PluginArgs<NonNullable<TComponentProps>, TPassedProps>

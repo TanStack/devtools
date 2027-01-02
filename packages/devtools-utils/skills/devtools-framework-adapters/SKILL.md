@@ -5,7 +5,7 @@ description: >
   createReactPlugin/createSolidPlugin/createVuePlugin/createPreactPlugin,
   createReactPanel/createSolidPanel/createVuePanel/createPreactPanel.
   [Plugin, NoOpPlugin] tuple for tree-shaking. DevtoolsPanelProps (theme).
-  Vue uses (name, component) not options object. Solid render must be function.
+  Vue plugins use component and props, not render. Solid render must be function.
 requires:
   - tanstack-devtools/plugin-panel
 sources:
@@ -29,7 +29,7 @@ Use `@tanstack/devtools-utils` factory functions to create per-framework devtool
 
 - `packages/devtools-utils/src/react/plugin.tsx` -- createReactPlugin
 - `packages/devtools-utils/src/react/panel.tsx` -- createReactPanel, DevtoolsPanelProps
-- `packages/devtools-utils/src/vue/plugin.ts` -- createVuePlugin (different API)
+- `packages/devtools-utils/src/vue/plugin.ts` -- createVuePlugin (options object or `(name, component)`)
 - `packages/devtools-utils/src/vue/panel.ts` -- createVuePanel, DevtoolsPanelProps (includes 'system' theme)
 - `packages/devtools-utils/src/solid/plugin.tsx` -- createSolidPlugin
 - `packages/devtools-utils/src/solid/panel.tsx` -- createSolidPanel
@@ -137,11 +137,11 @@ declare function createReactPlugin<
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => Exclude<ReactNode, Promise<unknown>>
 }): readonly [Plugin, NoOpPlugin]
 ```
 
-`createPreactPlugin` has the same signature.
+`createPreactPlugin` has the same signature with Preact's types. In both, `Component` can return any value the framework can render, such as `null` or a string, except a promise.
 
 - `Component` receives the plugin props (`theme`, `devtoolsOpen`, `visible`), merged with the custom props passed to `Plugin`.
 - `Plugin(props?)` returns `{ name, id?, defaultOpen?, render(el, pluginProps) }`. `NoOpPlugin` takes the same props and ignores them.
@@ -162,19 +162,26 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({
 MyPlugin({ storeName: 'cart' })
 ```
 
-### Vue -- Positional Arguments, NOT Options Object
+### Vue -- Options Object, Returns a Component Instead of `render`
 
 ```ts
+declare function createVuePlugin<TComponent extends Component>(options: {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  Component: TComponent
+}): readonly [Plugin, NoOpPlugin]
+
 declare function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
 ): readonly [Plugin, NoOpPlugin]
 ```
 
-- Takes `(name, component)` as separate arguments, NOT an options object.
-- `Plugin(props)` returns `{ name, component, props }`. `@tanstack/vue-devtools` renders `component` with the plugin props (`theme`, `devtoolsOpen`, `visible`), merged with `props`.
-- `NoOpPlugin(props)` returns the same shape with a `component` that renders nothing.
-- The type of `props` is inferred from `component`. Its custom props keep their types, and `Plugin()` without arguments is an error when one of them is required. The plugin props that the component declares are optional and override the values from the devtools, but one that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
+- Takes the same options as React. It also accepts `(name, component)` as separate arguments, which cannot set `id` or `defaultOpen`.
+- `Plugin(props)` returns `{ name, id?, defaultOpen?, component, props }`, not a `render` function. `@tanstack/vue-devtools` renders `component` with the plugin props (`theme`, `devtoolsOpen`, `visible`), merged with `props`.
+- `NoOpPlugin(props)` returns the same metadata and `props` with a `component` that renders nothing.
+- The type of `props` is inferred from the component. Its custom props keep their types, and `Plugin()` without arguments is an error when one of them is required. The plugin props that the component declares are optional and override the values from the devtools, but one that does not accept every value the devtools pass, such as `theme: 'dark'`, is required.
 - Vue's `DevtoolsPanelProps.theme` also accepts `'system'`.
 
 ### Solid -- Same API as React, Different Internals
@@ -199,18 +206,25 @@ declare function createSolidPlugin<
 
 ### CRITICAL: Using React JSX Pattern in Vue Adapter
 
-Vue uses positional `(name, component)` arguments, NOT an options object.
+Vue takes a component reference in `Component`, NOT a `render` function or JSX. The key is `Component`, as in the other factories, although the returned plugin has `component`.
 
 ```ts
-// WRONG -- will fail at compile time or produce garbage at runtime
+// WRONG -- there is no `render` option, so nothing is rendered
 const [MyPlugin, NoOpPlugin] = createVuePlugin({
   name: 'My Plugin',
-  Component: MyPanel,
+  render: () => h(MyPanel),
 })
 ```
 
 ```ts
 // CORRECT
+const [MyPlugin, NoOpPlugin] = createVuePlugin({
+  name: 'My Plugin',
+  id: 'my-plugin',
+  Component: MyPanel,
+})
+
+// ALSO CORRECT -- when only the name is needed
 const [MyPlugin, NoOpPlugin] = createVuePlugin('My Plugin', MyPanel)
 ```
 
@@ -293,10 +307,10 @@ const Component = ({ theme }: DevtoolsPanelProps) => (
 The core architecture is framework-agnostic, but each framework has different idioms:
 
 - React/Preact use an options object with `Component` as a JSX function component.
-- Vue uses positional arguments with a `DefineComponent` and passes props through.
+- Vue uses the same options with a Vue component, and returns `component` and `props` instead of a `render` function.
 - Solid uses the same options API as React but with Solid's JSX and reactivity model.
 
-Agents trained on React patterns will get Vue wrong. Always check the import path to determine which factory API to use.
+Agents trained on React patterns may pass JSX or a `render` function to Vue. Always check the import path to determine what `Component` must be.
 
 ## Cross-References
 
@@ -306,6 +320,6 @@ Agents trained on React patterns will get Vue wrong. Always check the import pat
 ## Reference Files
 
 - [React](references/react.md) -- Full React factory API and examples
-- [Vue](references/vue.md) -- Full Vue factory API and examples (different from React)
+- [Vue](references/vue.md) -- Full Vue factory API and examples
 - [Solid](references/solid.md) -- Full Solid factory API and examples
 - [Preact](references/preact.md) -- Full Preact factory API and examples

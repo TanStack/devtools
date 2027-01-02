@@ -20,32 +20,39 @@ interface DevtoolsPanelProps {
 
 Creates a `[Plugin, NoOpPlugin]` tuple from a Vue component.
 
-**CRITICAL: Vue uses positional arguments `(name, component)`, NOT an options object.**
+Pass an options object, like in the other frameworks. Vue also accepts the name and the component as two arguments, `createVuePlugin(name, component)`, which cannot set `id` or `defaultOpen`.
 
 ### Signature
 
 ```ts
+declare function createVuePlugin<TComponent extends Component>(options: {
+  name: string
+  id?: string
+  defaultOpen?: boolean
+  Component: TComponent
+}): readonly [Plugin, NoOpPlugin]
+
 declare function createVuePlugin<TComponent extends Component>(
   name: string,
   component: TComponent,
 ): readonly [Plugin, NoOpPlugin]
 ```
 
-### Parameters
+### Options
 
-| Parameter   | Type                           | Required | Description                            |
-| ----------- | ------------------------------ | -------- | -------------------------------------- |
-| `name`      | `string`                       | Yes      | Display name shown in the devtools tab |
-| `component` | `TComponent extends Component` | Yes      | Vue component to render in the panel   |
-
-Note: There is **no** `id` or `defaultOpen` parameter. Vue plugins are simpler.
+| Option        | Type                           | Required | Description                                                               |
+| ------------- | ------------------------------ | -------- | ------------------------------------------------------------------------- |
+| `name`        | `string`                       | Yes      | Display name shown in the devtools tab                                    |
+| `id`          | `string`                       | No       | Unique identifier. If omitted, made from `name` and the plugin's position |
+| `defaultOpen` | `boolean`                      | No       | Open the plugin when the devtools load with no plugin open                |
+| `Component`   | `TComponent extends Component` | Yes      | Vue component to render in the panel                                      |
 
 ### Return Value
 
 A `readonly [Plugin, NoOpPlugin]` tuple:
 
-- **`Plugin(props)`** -- returns `{ name, component, props }` where `component` is your Vue component. `@tanstack/vue-devtools` renders it with `{ ...pluginProps, ...props }`, and passes the same object as `devtoolsProps`.
-- **`NoOpPlugin(props)`** -- returns the same shape, but `component` renders nothing.
+- **`Plugin(props)`** -- returns `{ name, id?, defaultOpen?, component, props }` where `component` is your Vue component. `@tanstack/vue-devtools` renders it with `{ ...pluginProps, ...props }`, and passes the same object as `devtoolsProps`.
+- **`NoOpPlugin(props)`** -- returns the same metadata and `props`, but `component` renders nothing.
 
 The type of `props` is inferred from `component`:
 
@@ -67,23 +74,27 @@ function NoOp() {
 }
 
 // `VuePluginProps` infers the props from the component, and `PluginFactories` is the type of the
-// returned tuple. Their definitions and the overload for an explicit props type are left out here.
+// returned tuple. Their definitions and the overloads are left out here.
 export function createVuePlugin<TComponent extends Component>(
-  name: string,
-  component: TComponent,
-): PluginFactories<VuePluginProps<TComponent>> {
-  type Props = VuePluginProps<TComponent>
+  ...args:
+    | [options: PluginOptions<TComponent>]
+    | [name: string, component: TComponent]
+): PluginFactories<VuePluginProps<TComponent>, PluginConfig> {
+  type Props = CustomProps<VuePluginProps<TComponent>>
+
+  const { Component: component, ...config } =
+    args.length === 1 ? args[0] : { name: args[0], Component: args[1] }
 
   function Plugin(props = {} as Props) {
     return {
-      name,
+      ...config,
       component,
       props,
     }
   }
   function NoOpPlugin(props = {} as Props) {
     return {
-      name,
+      ...config,
       component: NoOp,
       props,
     }
@@ -115,7 +126,11 @@ const props = defineProps<DevtoolsPanelProps>()
 import { createVuePlugin } from '@tanstack/devtools-utils/vue'
 import MyStorePanel from './MyStorePanel.vue'
 
-const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
+const [MyPlugin, NoOpPlugin] = createVuePlugin({
+  name: 'My Store',
+  id: 'my-store',
+  Component: MyStorePanel,
+})
 ```
 
 #### Using the Plugin
@@ -123,7 +138,7 @@ const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
 ```ts
 // The devtools pass `theme`, so a component without required props needs no argument
 const plugin = MyPlugin()
-// Returns: { name: 'My Store', component: MyStorePanel, props: {} }
+// Returns: { name: 'My Store', id: 'my-store', component: MyStorePanel, props: {} }
 ```
 
 #### Custom Props
@@ -160,7 +175,10 @@ MyPlugin()
 ```ts
 /// <reference types="vite/client" />
 
-const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyStorePanel)
+const [MyPlugin, NoOpPlugin] = createVuePlugin({
+  name: 'My Store',
+  Component: MyStorePanel,
+})
 
 const ActivePlugin = import.meta.env.DEV ? MyPlugin : NoOpPlugin
 ```
@@ -281,7 +299,10 @@ class MyDevtoolsCore {
 const [MyPanel, NoOpPanel] = createVuePanel(MyDevtoolsCore)
 
 // Step 2: Create plugin from panel
-const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyPanel)
+const [MyPlugin, NoOpPlugin] = createVuePlugin({
+  name: 'My Store',
+  Component: MyPanel,
+})
 ```
 
 #### Using the Panel Directly in a Template
@@ -294,13 +315,13 @@ const [MyPlugin, NoOpPlugin] = createVuePlugin('My Store', MyPanel)
 
 ## Vue-Specific Gotchas
 
-1. **Positional arguments, not options object.** This is the most common mistake. `createVuePlugin('name', Component)`, not `createVuePlugin({ name, Component })`.
+1. **`Component` in the factory, `component` in the plugin.** `createVuePlugin({ name, Component })` takes `Component`, like the other factories. The plugin objects it returns, and the ones written by hand for `@tanstack/vue-devtools`, have `component`.
 
-2. **Plugin functions return the props.** `MyPlugin(props)` returns `{ name, component, props }`, while React/Solid/Preact return a `render` function that merges them. The argument is only needed when the component has a required prop.
+2. **Plugin functions return the props.** `MyPlugin(props)` returns `component` and `props` next to the metadata, while React/Solid/Preact return a `render` function that merges them. The argument is only needed when the component has a required prop.
 
 3. **Theme includes `'system'`.** Vue's `DevtoolsPanelProps` accepts `'dark' | 'light' | 'system'`, while all other frameworks only accept `'light' | 'dark'`.
 
-4. **No `id` or `defaultOpen`.** The Vue `createVuePlugin` API only takes `name` and `component`. There is no `id` or `defaultOpen` parameter.
+4. **`id` and `defaultOpen` need the options object.** `createVuePlugin(name, component)` has no parameter for them.
 
 5. **Panel constructor takes props.** `createVuePanel`'s `CoreClass` constructor receives props: `new CoreClass(devtoolsProps)`. React/Preact/Solid constructors take no arguments.
 

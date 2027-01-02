@@ -26,9 +26,11 @@ The main React component for rendering devtools. It accepts a single props objec
 Each plugin describes a tab in the devtools panel:
 
 ```ts
+type RenderedNode = Exclude<ReactNode, Promise<unknown>>
+
 type PluginRender =
-  | JSX.Element
-  | ((el: HTMLElement, props: TanStackDevtoolsPluginProps) => JSX.Element)
+  | RenderedNode
+  | ((el: HTMLElement, props: TanStackDevtoolsPluginProps) => RenderedNode)
 
 type TanStackDevtoolsReactPlugin = {
   id?: string
@@ -40,6 +42,7 @@ type TanStackDevtoolsReactPlugin = {
 
 - **`render`** can be a JSX element (simplest -- just pass `<YourPanel />`) or a function that receives the container element and current `{ theme, devtoolsOpen, visible }` props. The function form is useful when you need to access the raw DOM element or respond to plugin state changes.
 - **`name`** works the same way -- use a string for plain text, or JSX / a function for custom tab titles.
+- Both accept any value React can render, such as a string, an array or `null`, except a promise. React 18 and older throw on a promise, and React 19 suspends the app that renders the devtools. To render asynchronous content, pass a component with its own `<Suspense>` boundary.
 - **`id`** is an optional unique identifier. If omitted, it is generated from the name.
 - **`defaultOpen`** marks the plugin as initially active when no other plugins are open.
 
