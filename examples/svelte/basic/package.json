@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@tanstack/query-devtools": "^5.109.0",
-    "@tanstack/svelte-devtools": "^0.1.11",
+    "@tanstack/svelte-devtools": "^0.1.12",
     "@tanstack/svelte-query": "^6.4.15",
     "svelte": "^5.0.0"
   },

@@ -9,8 +9,8 @@
     "test:types": "vue-tsc"
   },
   "dependencies": {
-    "@tanstack/devtools-a11y": "^0.4.1",
-    "@tanstack/vue-devtools": "^0.2.31",
+    "@tanstack/devtools-a11y": "^0.5.0",
+    "@tanstack/vue-devtools": "^0.2.32",
     "vue": "^3.5.22"
   },
   "devDependencies": {

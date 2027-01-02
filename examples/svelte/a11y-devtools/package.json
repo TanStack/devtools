@@ -9,8 +9,8 @@
     "test:types": "svelte-check"
   },
   "dependencies": {
-    "@tanstack/devtools-a11y": "^0.4.1",
-    "@tanstack/svelte-devtools": "^0.1.11",
+    "@tanstack/devtools-a11y": "^0.5.0",
+    "@tanstack/svelte-devtools": "^0.1.12",
     "svelte": "^5.0.0"
   },
   "devDependencies": {
