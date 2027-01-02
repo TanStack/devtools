@@ -822,6 +822,129 @@ describe('workbench', { timeout: 30_000 }, () => {
     }
   })
 
+  describe('returning adopted stylesheets from PiP', () => {
+    // jsdom has no constructed stylesheets, so stand in for them. Like a browser, drop an empty
+    // declaration when parsing: a rebuilt sheet can serialize differently from its original.
+    class ConstructedStyleSheet {
+      cssRules: Array<{ cssText: string }> = []
+      media: { mediaText: string }
+      disabled: boolean
+      constructor({ media = '', disabled = false }: CSSStyleSheetInit = {}) {
+        this.media = { mediaText: String(media) }
+        this.disabled = disabled
+      }
+      replaceSync(cssText: string) {
+        this.cssRules = cssText
+          .split('\n')
+          .map((rule) => ({ cssText: rule.replace('padding-right: ; ', '') }))
+      }
+    }
+    class PopupStyleSheet extends ConstructedStyleSheet {}
+
+    const popupSheet = (cssText: string, options?: CSSStyleSheetInit) => {
+      const sheet = new PopupStyleSheet(options)
+      sheet.cssRules = [{ cssText }]
+      return sheet as unknown as CSSStyleSheet
+    }
+    const detach = () => {
+      click('Detach TanStack Devtools')
+      flush()
+    }
+    const closePopup = () => {
+      popup.dispatchEvent(new Event('pagehide'))
+      flush()
+    }
+    const addToPopup = (...sheets: Array<CSSStyleSheet>) => {
+      popup.document.adoptedStyleSheets = [
+        ...popup.document.adoptedStyleSheets,
+        ...sheets,
+      ]
+    }
+
+    beforeEach(() => {
+      vi.stubGlobal('CSSStyleSheet', ConstructedStyleSheet)
+      Object.assign(popup, { CSSStyleSheet: PopupStyleSheet })
+      const pageSheet = new ConstructedStyleSheet()
+      pageSheet.cssRules = [{ cssText: '.page { padding-right: ; top: 0; }' }]
+      Object.defineProperty(document, 'adoptedStyleSheets', {
+        configurable: true,
+        writable: true,
+        value: [pageSheet],
+      })
+    })
+
+    afterEach(() => {
+      delete (document as Partial<Document>).adoptedStyleSheets
+    })
+
+    it('rebuilds the sheets a plugin added when the user closes the window', () => {
+      const [pageSheet] = document.adoptedStyleSheets
+      mountWorkbench([plugin('one')])
+      detach()
+      addToPopup(
+        popupSheet('.a { color: red; }'),
+        popupSheet('.b { color: blue; }', { media: 'print', disabled: true }),
+      )
+      closePopup()
+
+      const [first, ...returned] = document.adoptedStyleSheets
+      expect(first).toBe(pageSheet)
+      expect(returned).toMatchObject([
+        {
+          cssRules: [{ cssText: '.a { color: red; }' }],
+          media: { mediaText: '' },
+          disabled: false,
+        },
+        {
+          cssRules: [{ cssText: '.b { color: blue; }' }],
+          media: { mediaText: 'print' },
+          disabled: true,
+        },
+      ])
+      // The page can't adopt a sheet that the popup constructed.
+      for (const sheet of returned) {
+        expect(sheet).not.toBeInstanceOf(PopupStyleSheet)
+      }
+    })
+
+    it('returns the sheets before it closes the window itself', () => {
+      mountWorkbench([plugin('one')])
+      // Dispatching 'beforeunload' would also reach the listeners that earlier tests left behind.
+      const addListener = vi.spyOn(window, 'addEventListener')
+      detach()
+      const onBeforeUnload = addListener.mock.calls.find(
+        ([type]) => type === 'beforeunload',
+      )![1] as EventListener
+      addToPopup(popupSheet('.a { color: red; }'))
+      const countOnClose: Array<number> = []
+      vi.mocked(popup.close).mockImplementation(() => {
+        countOnClose.push(document.adoptedStyleSheets.length)
+      })
+      onBeforeUnload(new Event('beforeunload'))
+
+      expect(countOnClose).toStrictEqual([2])
+    })
+
+    it('does not pile up sheets when detached and closed repeatedly', () => {
+      mountWorkbench([plugin('one')])
+      for (let cycle = 0; cycle < 3; cycle++) {
+        detach()
+        addToPopup(popupSheet('.a { padding-right: ; padding-left: 6px; }'))
+        closePopup()
+        expect(document.adoptedStyleSheets).toHaveLength(2)
+      }
+    })
+
+    it('does not bring back a sheet the page removed while detached', () => {
+      mountWorkbench([plugin('one')])
+      detach()
+      document.adoptedStyleSheets = []
+      closePopup()
+
+      expect(document.adoptedStyleSheets).toHaveLength(0)
+    })
+  })
+
   it('keeps the active theme when another Devtools instance unmounts', () => {
     document.documentElement.dataset.tanstackDevtoolsTheme = 'host'
     mountWorkbench([plugin('one')], { theme: 'light' })
