@@ -1,5 +1,18 @@
 # @tanstack/solid-devtools
 
+## 0.9.3
+
+### Patch Changes
+
+- [#687](https://github.com/TanStack/devtools/pull/687) [`786ae3e`](https://github.com/TanStack/devtools/commit/786ae3ea5494644a0685374b654c6aeda22fa56b) - `TanStackDevtools` now re-renders a plugin pane only when a render prop value changes. When the shell calls `render` again with a new props object that has the same values, for example after another plugin opens or closes, the pane and its state stay mounted.
+
+- [#689](https://github.com/TanStack/devtools/pull/689) [`51cbb3c`](https://github.com/TanStack/devtools/commit/51cbb3c3d93d0a6bae2c1cebe676dabcd93ddfb4) - `TanStackDevtools` now passes reactive `{ theme, devtoolsOpen }` props to plugin `render` and `name` functions. When the theme or open state changes, the props update in place and the plugin keeps its state, for example an a11y audit result. Before, the plugin was disposed and created again. A component that destructures its props keeps the first values, so read them as `props.theme` instead. A `render` function that reads a prop at its top level still runs again when that prop changes. If rendering the plugin throws, the next call creates it again. Each plugin renders inside its own error boundary, so an error in an effect of the plugin is logged and no longer stops the devtools from updating. After an update throws, the plugin shows its last content until the next call creates it again.
+
+- [#749](https://github.com/TanStack/devtools/pull/749) [`14d0b6f`](https://github.com/TanStack/devtools/commit/14d0b6f36e4082b09605fd60c4a89586dca7f11f) - Keep Solid 1 apps building with Rspack. The error boundary around each plugin read `Errored`, which only Solid 2 exports, in a way that Rspack reports as a missing export.
+
+- Updated dependencies [[`644a68b`](https://github.com/TanStack/devtools/commit/644a68bbeeb3ff9483f1b8de2d503e4e5b6b95ba), [`38df2b6`](https://github.com/TanStack/devtools/commit/38df2b6106663b5a41a32e408f56db183e402aab), [`8c25a2f`](https://github.com/TanStack/devtools/commit/8c25a2f2265f9afb06c5ef67254355d9237041a3), [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf), [`6ec2aca`](https://github.com/TanStack/devtools/commit/6ec2aca2522bdced6c75441f25a3c69b7a653546), [`48b56f7`](https://github.com/TanStack/devtools/commit/48b56f7e9d057b2f6a27ea74bcac12c8ffe49072), [`c1efac9`](https://github.com/TanStack/devtools/commit/c1efac993a837a963be0207a4c720019d0277b41), [`87ec128`](https://github.com/TanStack/devtools/commit/87ec128584d7115dbfd1b7e5c5de4b58de00a0cd), [`88d976c`](https://github.com/TanStack/devtools/commit/88d976cc2fa79c4978729b831ef156d3ac81df80), [`4f49a63`](https://github.com/TanStack/devtools/commit/4f49a63c6cfecf61079716027aa7880d479bbb04), [`decdbd5`](https://github.com/TanStack/devtools/commit/decdbd50e9b4fc2b614f6feae3e8286ac35a2876)]:
+  - @tanstack/devtools@0.18.0
+
 ## 0.9.2
 
 ### Patch Changes

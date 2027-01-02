@@ -1,5 +1,14 @@
 # @tanstack/devtools-example-angular-a11y-devtools
 
+## 0.0.16
+
+### Patch Changes
+
+- Updated dependencies [[`83c8ae8`](https://github.com/TanStack/devtools/commit/83c8ae8fc80090879cd8d4deeebf3cf97bc4cbdf), [`e33a5ef`](https://github.com/TanStack/devtools/commit/e33a5efc8672004b30a4ea4942698e7c27817dc8), [`bd4b19c`](https://github.com/TanStack/devtools/commit/bd4b19c74c17230c5ca4cd14188463fe90abd421), [`20f3961`](https://github.com/TanStack/devtools/commit/20f3961f5798303ca2bb07242e6d17b34cf65d59), [`104b44a`](https://github.com/TanStack/devtools/commit/104b44a8f25922336c0f6fa18e9979bcd4499b5d), [`c42474c`](https://github.com/TanStack/devtools/commit/c42474c5a2fc348ee4ee96c5fb41ab1a042da0bd), [`d5ebc04`](https://github.com/TanStack/devtools/commit/d5ebc04e9e7b394313dac3839eb2722700968427), [`579e531`](https://github.com/TanStack/devtools/commit/579e531bda30370ec3eb66693d894fc9c1e34ab6), [`1a9bed5`](https://github.com/TanStack/devtools/commit/1a9bed504c817bd76a014f642d2ea19efed181ed), [`7e8d581`](https://github.com/TanStack/devtools/commit/7e8d581f3b706c809a2facbccd4bceb6929e73d5), [`e4fcdea`](https://github.com/TanStack/devtools/commit/e4fcdea56b7e1d4f698da34dd8fabcbf41236a98), [`9623845`](https://github.com/TanStack/devtools/commit/9623845c725b54d1715f3762a40cbfee496ce3ad), [`e027bab`](https://github.com/TanStack/devtools/commit/e027babcab0bb4819103ee2aaaefdd6270a9692d), [`47e1494`](https://github.com/TanStack/devtools/commit/47e149480d192fa996f40bdbaad9fabaeda2e293), [`5bf226e`](https://github.com/TanStack/devtools/commit/5bf226e37cdffb3df45ed32c50709d77d904128d), [`d8f1cd1`](https://github.com/TanStack/devtools/commit/d8f1cd1ea84b82ab0d3038b9c9d32d2e64e31a06), [`bab59ec`](https://github.com/TanStack/devtools/commit/bab59ec4d11de2acc11baf1946215f0fcbc81bfd), [`2324924`](https://github.com/TanStack/devtools/commit/23249244a9001e64bde5b9c9f84eac812a1c8348), [`13e0526`](https://github.com/TanStack/devtools/commit/13e05262575c0d78d6824bbb6172ab1be504ce8d), [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de), [`8b15f69`](https://github.com/TanStack/devtools/commit/8b15f6921e5fe51208b6fafa1f368cb0bd60a4b5), [`32be7da`](https://github.com/TanStack/devtools/commit/32be7daa4917861ebad7af82bb70097c5296724c)]:
+  - @tanstack/devtools-a11y@0.5.0
+  - @tanstack/angular-devtools@0.0.17
+  - @tanstack/devtools-event-client@0.5.3
+
 ## 0.0.15
 
 ### Patch Changes

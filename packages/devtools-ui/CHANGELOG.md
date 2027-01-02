@@ -1,5 +1,11 @@
 # @tanstack/devtools-ui
 
+## 0.9.1
+
+### Patch Changes
+
+- [#716](https://github.com/TanStack/devtools/pull/716) [`644a68b`](https://github.com/TanStack/devtools/commit/644a68bbeeb3ff9483f1b8de2d503e4e5b6b95ba) - `HeaderLogo` calls the latest `onClick` instead of the one from its first render.
+
 ## 0.9.0
 
 ### Minor Changes

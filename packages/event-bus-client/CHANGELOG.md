@@ -1,5 +1,15 @@
 # @tanstack/devtools-event-client
 
+## 0.5.3
+
+### Patch Changes
+
+- [#682](https://github.com/TanStack/devtools/pull/682) [`13e0526`](https://github.com/TanStack/devtools/commit/13e05262575c0d78d6824bbb6172ab1be504ce8d) - Reuse a single fallback `EventTarget` per `EventClient` when neither `globalThis.__TANSTACK_EVENT_TARGET__` nor `window` is available, so listeners, emits and cleanups all hit the same target in non-browser runtimes.
+
+- [#734](https://github.com/TanStack/devtools/pull/734) [`e6f39c3`](https://github.com/TanStack/devtools/commit/e6f39c32e45f2cb468417feb0c8802b535fe15de) - Connect to an event bus that starts after the client gave up on connecting. Events emitted on the server used to be dropped until the dev server process was restarted, for example after fixing the event bus port in the Vite config.
+
+- [#678](https://github.com/TanStack/devtools/pull/678) [`8b15f69`](https://github.com/TanStack/devtools/commit/8b15f6921e5fe51208b6fafa1f368cb0bd60a4b5) - Remove internal `EventTarget` listener in the cleanup function returned by `EventClient.on(..., { withEventTarget: true })`
+
 ## 0.5.2
 
 ### Patch Changes

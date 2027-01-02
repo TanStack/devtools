@@ -1,5 +1,18 @@
 # @tanstack/vue-devtools
 
+## 0.2.32
+
+### Patch Changes
+
+- [#792](https://github.com/TanStack/devtools/pull/792) [`17f7ffa`](https://github.com/TanStack/devtools/commit/17f7ffa88fefd1f48a5625d136396290be001a8d) - Type `TanStackDevtools` in a way that works with every supported Vue version. With Vue 3.5.1 and older, its published type was a type error, and with `skipLibCheck` its props were not checked at all.
+
+- [#776](https://github.com/TanStack/devtools/pull/776) [`b684269`](https://github.com/TanStack/devtools/commit/b684269c2609c42a1bd08c6edea20338d398f8cf) - Support `defaultOpen` in the plugins of `TanStackDevtools`, like in the other adapters. It was missing from `TanStackDevtoolsVuePlugin` and was not passed to the core, so a plugin with `defaultOpen: true` stayed closed unless it was the only one.
+
+- [#790](https://github.com/TanStack/devtools/pull/790) [`436a74e`](https://github.com/TanStack/devtools/commit/436a74e8502ea92d6f92b6225bcc5bacaa16085a) - Declare `vue` as a peer dependency. The published code imports `vue` without declaring it, so the import failed in installs that do not hoist dependencies, and could load another version of Vue than the app in a monorepo with several versions.
+
+- Updated dependencies [[`644a68b`](https://github.com/TanStack/devtools/commit/644a68bbeeb3ff9483f1b8de2d503e4e5b6b95ba), [`38df2b6`](https://github.com/TanStack/devtools/commit/38df2b6106663b5a41a32e408f56db183e402aab), [`8c25a2f`](https://github.com/TanStack/devtools/commit/8c25a2f2265f9afb06c5ef67254355d9237041a3), [`72fa7ad`](https://github.com/TanStack/devtools/commit/72fa7ad655856da62bfafd6f1786152ea00e82cf), [`6ec2aca`](https://github.com/TanStack/devtools/commit/6ec2aca2522bdced6c75441f25a3c69b7a653546), [`48b56f7`](https://github.com/TanStack/devtools/commit/48b56f7e9d057b2f6a27ea74bcac12c8ffe49072), [`c1efac9`](https://github.com/TanStack/devtools/commit/c1efac993a837a963be0207a4c720019d0277b41), [`87ec128`](https://github.com/TanStack/devtools/commit/87ec128584d7115dbfd1b7e5c5de4b58de00a0cd), [`88d976c`](https://github.com/TanStack/devtools/commit/88d976cc2fa79c4978729b831ef156d3ac81df80), [`4f49a63`](https://github.com/TanStack/devtools/commit/4f49a63c6cfecf61079716027aa7880d479bbb04), [`decdbd5`](https://github.com/TanStack/devtools/commit/decdbd50e9b4fc2b614f6feae3e8286ac35a2876)]:
+  - @tanstack/devtools@0.18.0
+
 ## 0.2.31
 
 ### Patch Changes

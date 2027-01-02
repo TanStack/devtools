@@ -9,8 +9,8 @@
     "test:types": "svelte-check"
   },
   "dependencies": {
-    "@tanstack/devtools-event-client": "0.5.2",
-    "@tanstack/svelte-devtools": "^0.1.11",
+    "@tanstack/devtools-event-client": "0.5.3",
+    "@tanstack/svelte-devtools": "^0.1.12",
     "svelte": "^5.0.0"
   },
   "devDependencies": {

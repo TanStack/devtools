@@ -9,8 +9,8 @@
     "test:types": "vue-tsc"
   },
   "dependencies": {
-    "@tanstack/devtools-event-client": "0.5.2",
-    "@tanstack/vue-devtools": "^0.2.31",
+    "@tanstack/devtools-event-client": "0.5.3",
+    "@tanstack/vue-devtools": "^0.2.32",
     "vue": "^3.5.22"
   },
   "devDependencies": {
