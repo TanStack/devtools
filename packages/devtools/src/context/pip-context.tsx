@@ -30,25 +30,70 @@ const serializeRules = (sheet: CSSStyleSheet) =>
   [...sheet.cssRules].map((rule) => rule.cssText).join('\n')
 
 /**
- * Copies the page's adopted stylesheets into the popup. `document.styleSheets` does not list them,
- * and only the document that constructed a sheet can adopt it, so each one is rebuilt from its rules.
- * These sheets expose no source text, so a shorthand with `var()` that a longhand in the same rule
- * partly overrides is still lost.
+ * Rebuilds a constructed stylesheet for another window, since only the document that constructed a
+ * sheet can adopt it. These sheets expose no source text, so a shorthand with `var()` that a
+ * longhand in the same rule partly overrides is lost.
+ * @param sheet - The stylesheet to rebuild.
+ * @param target - The window to rebuild it for.
+ * @returns The new stylesheet, not yet adopted.
+ */
+const rebuildStyleSheet = (sheet: CSSStyleSheet, target: Window) => {
+  const { CSSStyleSheet: TargetStyleSheet } = target as Window &
+    typeof globalThis
+  const copy = new TargetStyleSheet({
+    media: sheet.media.mediaText,
+    disabled: sheet.disabled,
+  })
+  copy.replaceSync(serializeRules(sheet))
+  return copy
+}
+
+/** The sheets in a popup that came from the page, as opposed to those a plugin added there. */
+const copiedStyleSheets = new WeakSet<CSSStyleSheet>()
+
+/**
+ * Copies the page's adopted stylesheets into the popup. `document.styleSheets` does not list them.
  * @param pip - The popup to copy the stylesheets into.
  */
 const copyAdoptedStyleSheets = (pip: Window) => {
   // Not supported before Safari 16.4 and Firefox 101, nor in jsdom.
   if (!('adoptedStyleSheets' in document)) return
 
-  const { CSSStyleSheet: PipStyleSheet } = pip as Window & typeof globalThis
   pip.document.adoptedStyleSheets = document.adoptedStyleSheets.map((sheet) => {
-    const copy = new PipStyleSheet({
-      media: sheet.media.mediaText,
-      disabled: sheet.disabled,
-    })
-    copy.replaceSync(serializeRules(sheet))
+    const copy = rebuildStyleSheet(sheet, pip)
+    copiedStyleSheets.add(copy)
     return copy
   })
+}
+
+/**
+ * Brings the adopted stylesheets that plugins added in the popup back to the page. A plugin that
+ * first mounts in the popup adds its styles only there, but its panel moves to the page on close.
+ * @param pip - The popup that is about to close.
+ */
+const returnAdoptedStyleSheets = (pip: Window) => {
+  if (!('adoptedStyleSheets' in document)) return
+
+  const key = (sheet: CSSStyleSheet) =>
+    JSON.stringify([
+      sheet.media.mediaText,
+      sheet.disabled,
+      serializeRules(sheet),
+    ])
+  const present = new Set(document.adoptedStyleSheets.map(key))
+  const added: Array<CSSStyleSheet> = []
+  for (const sheet of pip.document.adoptedStyleSheets) {
+    if (copiedStyleSheets.has(sheet) || present.has(key(sheet))) continue
+    // A plugin that mounts again in a later popup adds its sheet again. The page then holds the
+    // rebuilt one, whose rules can differ from the original's, so compare that version as well.
+    const rebuilt = rebuildStyleSheet(sheet, window)
+    if (present.has(key(rebuilt))) continue
+    present.add(key(rebuilt))
+    added.push(rebuilt)
+  }
+  if (added.length > 0) {
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, ...added]
+  }
 }
 
 /**
@@ -65,6 +110,7 @@ export const PiPProvider = (props: PiPProviderProps) => {
   const closePipWindow = () => {
     const w = pipWindow()
     if (w != null) {
+      returnAdoptedStyleSheets(w)
       w.close()
       setPipWindow(null)
     }
