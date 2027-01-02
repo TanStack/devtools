@@ -54,8 +54,8 @@
     "@tanstack/devtools": "workspace:*"
   },
   "devDependencies": {
-    "@preact/preset-vite": "^2.10.3",
-    "preact": "^11.0.1"
+    "@preact/preset-vite": "^2.10.6",
+    "preact": "^11.3.0"
   },
   "peerDependencies": {
     "preact": ">=10.0.0"
