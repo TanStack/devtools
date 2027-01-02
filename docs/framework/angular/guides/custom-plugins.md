@@ -113,7 +113,7 @@ Now we need to create our devtools panel. For Angular, create a standalone compo
 
 DevtoolPanel.ts
 ```typescript
-import { Component, OnDestroy, OnInit, signal } from '@angular/core'
+import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core'
 import { DevtoolsEventClient } from './eventClient'
 
 @Component({
@@ -128,11 +128,8 @@ import { DevtoolsEventClient } from './eventClient'
 })
 export class DevtoolPanel implements OnInit, OnDestroy {
   state = signal<{ count: number; history: number[] } | undefined>(undefined)
+  stateHistory = computed(() => JSON.stringify(this.state()?.history))
   private cleanup?: () => void
-
-  get stateHistory() {
-    return JSON.stringify(this.state()?.history)
-  }
 
   ngOnInit() {
     this.cleanup = DevtoolsEventClient.on('counter-state', (e) => {
