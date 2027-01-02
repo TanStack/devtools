@@ -25,24 +25,29 @@ Creates a `[Plugin, NoOpPlugin]` tuple from a Preact component and plugin metada
 ### Signature
 
 ```ts
+type RenderedNode =
+  | VNode<any>
+  | Exclude<ComponentChild, object>
+  | ReadonlyArray<RenderedNode>
+
 declare function createPreactPlugin<
   TComponentProps extends object | undefined = DevtoolsPanelProps,
 >(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => RenderedNode
 }): readonly [Plugin, NoOpPlugin]
 ```
 
 ### Parameters
 
-| Parameter     | Type                                      | Required | Description                             |
-| ------------- | ----------------------------------------- | -------- | --------------------------------------- |
-| `name`        | `string`                                  | Yes      | Display name shown in the devtools tab  |
-| `id`          | `string`                                  | No       | Unique identifier for the plugin        |
-| `defaultOpen` | `boolean`                                 | No       | Whether the plugin panel starts open    |
-| `Component`   | `(props: TComponentProps) => JSX.Element` | Yes      | Preact component to render in the panel |
+| Parameter     | Type                                       | Required | Description                             |
+| ------------- | ------------------------------------------ | -------- | --------------------------------------- |
+| `name`        | `string`                                   | Yes      | Display name shown in the devtools tab  |
+| `id`          | `string`                                   | No       | Unique identifier for the plugin        |
+| `defaultOpen` | `boolean`                                  | No       | Whether the plugin panel starts open    |
+| `Component`   | `(props: TComponentProps) => RenderedNode` | Yes      | Preact component to render in the panel |
 
 ### Return Value
 
@@ -64,7 +69,7 @@ The type of `props` is inferred from `Component`:
 /** @jsxImportSource preact */
 
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { JSX } from 'preact'
+import type { ComponentChild, VNode } from 'preact'
 import type { DevtoolsPanelProps } from './panel'
 
 // `PluginArgs` infers the arguments from the component. Its definition is left out here.
@@ -77,7 +82,7 @@ export function createPreactPlugin<
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => RenderedNode
 }) {
   function Plugin<TPassedProps>(
     ...args: PluginArgs<NonNullable<TComponentProps>, TPassedProps>

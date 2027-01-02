@@ -87,6 +87,21 @@ describe('createReactPlugin', () => {
     }
   })
 
+  it.each([
+    { type: 'null', value: null, html: '' },
+    { type: 'undefined', value: undefined, html: '' },
+    { type: 'false', value: false, html: '' },
+    { type: 'a string', value: 'text', html: 'text' },
+    { type: 'a number', value: 1, html: '1' },
+    { type: 'an array', value: ['a', null, <i key="i" />], html: 'a<i></i>' },
+    { type: 'a fragment', value: <>fragment</>, html: 'fragment' },
+  ])('should render a component that returns $type', ({ value, html }) => {
+    const [Plugin] = createReactPlugin({ name: 'Test', Component: () => value })
+    const { host } = mount(Plugin())
+
+    expect(host.innerHTML).toBe(html)
+  })
+
   it('should render nothing from the no-op plugin', () => {
     const [, NoOpPlugin] = createReactPlugin({ name: 'Test', Component: Panel })
     const { host } = mount(NoOpPlugin({ label: 'custom' }))

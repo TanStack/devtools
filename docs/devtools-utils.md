@@ -60,7 +60,7 @@ function createReactPlugin<
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => Exclude<ReactNode, Promise<unknown>>
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -76,6 +76,8 @@ const [MyPlugin, NoOpPlugin] = createReactPlugin({
   Component: ({ theme }) => <MyStorePanel theme={theme} />,
 })
 ```
+
+`Component` can return any value React can render, such as `null` or a string, except a promise, since React does not support async components on the client.
 
 The returned tuple contains two factory functions:
 
@@ -175,13 +177,18 @@ Identical API to `createReactPlugin`, using Preact's JSX types. Import from `@ta
 **Signature:**
 
 ```ts
+type RenderedNode =
+  | VNode<any>
+  | Exclude<ComponentChild, object>
+  | ReadonlyArray<RenderedNode>
+
 function createPreactPlugin<
   TComponentProps extends object | undefined = DevtoolsPanelProps,
 >(options: {
   name: string
   id?: string
   defaultOpen?: boolean
-  Component: (props: TComponentProps) => JSX.Element
+  Component: (props: TComponentProps) => RenderedNode
 }): readonly [Plugin, NoOpPlugin]
 ```
 
@@ -196,6 +203,8 @@ const [MyPlugin, NoOpPlugin] = createPreactPlugin({
   Component: ({ theme }) => <MyStorePanel theme={theme} />,
 })
 ```
+
+`Component` can return any value Preact can render, such as `null` or a string. Other objects, such as a promise, are rejected, since Preact renders nothing for them.
 
 The return value and behavior are the same as `createReactPlugin` -- a `[Plugin, NoOpPlugin]` tuple where `Plugin` renders your component and `NoOpPlugin` renders nothing. Both take the [custom props](#createreactplugin) of the component.
 
