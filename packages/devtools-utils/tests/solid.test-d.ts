@@ -245,6 +245,21 @@ describe('createSolidPlugin', () => {
     NoOpPlugin({ extra: 'value', devtoolsOpen: undefined })
   })
 
+  it('should accept props of type any, unless a plugin prop is set to undefined', () => {
+    const [Plugin, NoOpPlugin] = createSolidPlugin({
+      name: 'Test',
+      Component: (_props: DevtoolsPanelProps) => null,
+    })
+    const anyProps: Record<string, any> = {}
+
+    Plugin(anyProps)
+    NoOpPlugin(anyProps)
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ theme: undefined })
+    // @ts-expect-error - 'theme' must not be undefined
+    Plugin({ ...anyProps, theme: undefined })
+  })
+
   it('should check an undefined plugin prop against each member of a union of props', () => {
     type UnionProps =
       | { kind: 'optional'; theme?: 'light' | 'dark' }
@@ -335,6 +350,43 @@ describe('createSolidPlugin', () => {
 
     Plugin()
     Plugin({ other: 1 })
+  })
+
+  it('should check each plugin prop against the values of an index signature', () => {
+    const [StringPlugin] = createSolidPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, string>) => null,
+    })
+    const [MixedPlugin] = createSolidPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, string | boolean>) => null,
+    })
+    const [AnyPlugin] = createSolidPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, any>) => null,
+    })
+
+    MixedPlugin({ other: 'value', visible: true })
+    AnyPlugin()
+    AnyPlugin({ other: 1 })
+    // @ts-expect-error - 'devtoolsOpen' and 'visible' are not strings
+    StringPlugin()
+    // @ts-expect-error - the devtools can pass 'undefined' for 'visible'
+    MixedPlugin({ other: 'value' })
+  })
+
+  it('should allow a call without props when the component takes none', () => {
+    const [Plugin, NoOpPlugin] = createSolidPlugin({
+      name: 'Test',
+      Component: (_props: Record<string, never>) => null,
+    })
+
+    Plugin()
+    NoOpPlugin()
+    // @ts-expect-error - the component takes no props
+    Plugin({ theme: 'dark' })
+    // @ts-expect-error - the component takes no props
+    NoOpPlugin({ other: 1 })
   })
 
   it('should keep each member of a union of props', () => {
