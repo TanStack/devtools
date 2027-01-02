@@ -2,6 +2,10 @@
 
 import { useEffect, useRef } from 'preact/hooks'
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
+// The return types are written out with `JSX`. The bundled declarations would otherwise name them
+// `preact.JSX.Element`, which TypeScript copies into the declarations of other packages as the global
+// `preact`, without an import.
+import type { JSX } from 'preact'
 import type { CorePanel } from '../core-panel'
 
 /**
@@ -42,7 +46,7 @@ export function createPreactPanel<
    * @param props - The plugin props to hand to the core.
    * @returns The `<div>` the core is mounted into.
    */
-  function Panel(props: TComponentProps) {
+  function Panel(props: TComponentProps): JSX.Element {
     const devToolRef = useRef<HTMLDivElement>(null)
     const devtools = useRef<TCoreDevtoolsClass | null>(null)
     // The host often re-renders the panel with a new props object holding the
@@ -111,7 +115,7 @@ export function createPreactPanel<
    * @param _props - Unused.
    * @returns An empty fragment.
    */
-  function NoOpPanel(_props: TComponentProps) {
+  function NoOpPanel(_props: TComponentProps): JSX.Element {
     return <></>
   }
   return [Panel, NoOpPanel] as const

@@ -1,7 +1,10 @@
 /** @jsxImportSource preact */
 
 import type { TanStackDevtoolsPluginProps } from '@tanstack/devtools'
-import type { ComponentChild, VNode } from 'preact'
+// The return types are written out with `JSX`. The bundled declarations would otherwise name them
+// `preact.JSX.Element`, which TypeScript copies into the declarations of other packages as the global
+// `preact`, without an import.
+import type { ComponentChild, JSX, VNode } from 'preact'
 import type { PluginArgs } from '../plugin-props'
 import type { DevtoolsPanelProps } from './panel'
 
@@ -78,7 +81,10 @@ export function createPreactPlugin<
     const [customProps] = args
     return {
       ...config,
-      render: (_el: HTMLElement, props: TanStackDevtoolsPluginProps) => {
+      render: (
+        _el: HTMLElement,
+        props: TanStackDevtoolsPluginProps,
+      ): JSX.Element => {
         const componentProps = { ...props, ...customProps } as TComponentProps &
           object
         return <Component {...componentProps} />
@@ -95,7 +101,10 @@ export function createPreactPlugin<
   ) {
     return {
       ...config,
-      render: (_el: HTMLElement, _props: TanStackDevtoolsPluginProps) => <></>,
+      render: (
+        _el: HTMLElement,
+        _props: TanStackDevtoolsPluginProps,
+      ): JSX.Element => <></>,
     }
   }
   return [Plugin, NoOpPlugin] as const
