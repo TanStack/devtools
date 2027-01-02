@@ -186,7 +186,8 @@
         {
           "label": "solid",
           "children": [
-            { "label": "Basic", "to": "framework/solid/examples/basic" }
+            { "label": "Basic", "to": "framework/solid/examples/basic" },
+            { "label": "Custom Devtools", "to": "framework/solid/examples/custom-devtools" }
           ]
         },
         {
