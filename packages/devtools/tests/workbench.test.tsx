@@ -740,6 +740,13 @@ describe('workbench', { timeout: 30_000 }, () => {
       )
     }
 
+    const detachedCopy = (css: string) => {
+      detachedStyles()
+      return [...popup.document.querySelectorAll('style')].find((style) =>
+        style.textContent.includes(css),
+      )!
+    }
+
     it('keeps a shorthand with var() that a longhand partly overrides', () => {
       const css = '.plugin-a { padding: var(--size); padding-left: 6px; }'
       source.textContent = css
@@ -766,6 +773,48 @@ describe('workbench', { timeout: 30_000 }, () => {
       const css = detachedStyles().join('\n')
       expect(css).not.toContain('.plugin-a {')
       expect(css).toContain('.plugin-b {')
+    })
+
+    it('keeps the media and disabled state', () => {
+      source.textContent = '.plugin-a { color: red; }'
+      // jsdom does not pass the element's attribute on to the sheet.
+      source.sheet!.media.mediaText = 'print'
+      source.sheet!.disabled = true
+
+      const copy = detachedCopy('.plugin-a {')
+      expect(copy.media).toBe('print')
+      expect(copy.sheet!.disabled).toBe(true)
+    })
+
+    it('keeps the disabled state of a sheet with rules added with insertRule()', () => {
+      source.textContent = '.plugin-a { color: red; }'
+      source.sheet!.insertRule('.plugin-b { color: blue; }', 1)
+      source.sheet!.disabled = true
+
+      const copy = detachedCopy('.plugin-a {')
+      expect(copy.textContent).toContain('.plugin-b {')
+      expect(copy.sheet!.disabled).toBe(true)
+    })
+
+    it('keeps the media and disabled state of a sheet it can only link to', () => {
+      const sheet = {
+        href: 'https://example.com/plugin.css',
+        type: 'text/css',
+        media: { mediaText: 'print', toString: () => 'print' },
+        disabled: true,
+        get cssRules() {
+          throw new DOMException('', 'SecurityError')
+        },
+      }
+      vi.spyOn(document, 'styleSheets', 'get').mockReturnValue([
+        sheet,
+      ] as unknown as StyleSheetList)
+      detachedStyles()
+
+      const link = popup.document.querySelector('link')!
+      expect(link.href).toBe('https://example.com/plugin.css')
+      expect(link.media).toBe('print')
+      expect(link.disabled).toBe(true)
     })
   })
 
