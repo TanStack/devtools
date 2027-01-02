@@ -85,6 +85,9 @@
   "engines": {
     "node": ">=18"
   },
+  "dependencies": {
+    "@tanstack/devtools": "workspace:^"
+  },
   "devDependencies": {
     "@angular/compiler": "^21.2.0",
     "@angular/core": "^21.2.0",
@@ -94,7 +97,6 @@
     "@solidjs/vite-plugin": "^3.0.0",
     "@solidjs/web": "^2.0.0",
     "@sveltejs/vite-plugin-svelte": "^6.0.0",
-    "@tanstack/devtools": "workspace:^",
     "@types/react-dom": "^19.2.0",
     "preact": "^11.0.1",
     "react-dom": "^19.2.0",

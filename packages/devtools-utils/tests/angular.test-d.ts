@@ -216,6 +216,23 @@ describe('createAngularPlugin', () => {
     Plugin({})
   })
 
+  it('should require a plugin prop that the index signature does not accept', () => {
+    const [Plugin, NoOpPlugin] = createAngularPlugin<{
+      theme: 'light' | 'dark'
+      devtoolsOpen: boolean
+      [key: string]: string | boolean
+    }>({ name: 'Test', render: TestComponent })
+
+    Plugin({ visible: true })
+    Plugin(() => ({ other: 'value', visible: true }))
+    // @ts-expect-error - the devtools can pass 'undefined' for 'visible'
+    Plugin()
+    // @ts-expect-error - the devtools can pass 'undefined' for 'visible'
+    Plugin({ other: 'value' })
+    // @ts-expect-error - the devtools can pass 'undefined' for 'visible'
+    NoOpPlugin(() => ({ other: 'value' }))
+  })
+
   it('should keep each member of a union of inputs', () => {
     const [Plugin] = createAngularPlugin<
       DevtoolsPluginProps &

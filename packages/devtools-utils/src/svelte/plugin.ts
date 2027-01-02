@@ -17,20 +17,23 @@ type AcceptedPluginProp<
   : never
 
 /**
- * The plugin props in `TComponentProps` that do not accept the value the devtools pass. They are
- * collected as keys first, since `-?` on the props would also remove `undefined` from their values.
+ * The plugin props that `TComponentProps` does not accept as the devtools pass them. They are looked
+ * up from the plugin props, so that the ones only covered by an index signature are checked too. A
+ * prop of type `never` is left out, since no value can override it: a component without props can
+ * have the type `Record<string, never>`.
  */
-type RejectedPluginProp<TComponentProps> = Extract<
-  keyof {
-    [
-      TKey in keyof TComponentProps as Exclude<
-        Extract<TKey, keyof TanStackDevtoolsPluginProps>,
-        AcceptedPluginProp<TComponentProps, TKey>
-      >
-    ]: TKey
-  },
+type RejectedPluginProp<TComponentProps> = {
+  [
+    TKey in keyof TanStackDevtoolsPluginProps
+  ]-?: TKey extends keyof TComponentProps
+    ? [TComponentProps[TKey]] extends [never]
+      ? never
+      : TanStackDevtoolsPluginProps[TKey] extends TComponentProps[TKey]
+        ? never
+        : TKey
+    : never
+}[keyof TanStackDevtoolsPluginProps] &
   keyof TComponentProps
->
 
 /**
  * The props passed to a plugin: the ones of the component, with the plugin props optional since the
@@ -78,22 +81,25 @@ type DefinedPluginProp<TComponentProps> = {
  * The plugin props that `TPassedProps` can set to `undefined` although `TComponentProps` does not
  * accept it. Only the members of `TPassedProps` that are meant for `TComponentProps` are checked. A
  * prop that is optional and never has a value is ignored, since TypeScript adds such props when it
- * unites object literals, as in `condition ? { theme: 'dark' } : {}`.
+ * unites object literals, as in `condition ? { theme: 'dark' } : {}`. So is a prop of type `any`,
+ * such as the ones of a `Record<string, any>`.
  */
 type UndefinedPluginProp<TComponentProps, TPassedProps> =
   TPassedProps extends CustomProps<TComponentProps>
     ? {
         [
           TKey in keyof TPassedProps & DefinedPluginProp<TComponentProps>
-        ]-?: undefined extends TPassedProps[TKey]
-          ? Pick<TPassedProps, TKey> extends {
-              [TPassedKey in TKey]?: undefined
-            }
-            ? {} extends Pick<TPassedProps, TKey>
-              ? never
+        ]-?: unknown extends TPassedProps[TKey]
+          ? never
+          : undefined extends TPassedProps[TKey]
+            ? Pick<TPassedProps, TKey> extends {
+                [TPassedKey in TKey]?: undefined
+              }
+              ? {} extends Pick<TPassedProps, TKey>
+                ? never
+                : TKey
               : TKey
-            : TKey
-          : never
+            : never
       }[keyof TPassedProps & DefinedPluginProp<TComponentProps>]
     : never
 
