@@ -257,16 +257,16 @@ Install the devtools:
 npm install -D @tanstack/angular-devtools
 ```
 
-Add the `TanStackDevtoolsComponent` to the root of your application:
+Add the `TanStackDevtools` component to the root of your application:
 
 ```typescript
 import { Component } from '@angular/core'
-import { TanStackDevtoolsComponent } from '@tanstack/angular-devtools'
+import { TanStackDevtools } from '@tanstack/angular-devtools'
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [TanStackDevtoolsComponent],
+  imports: [TanStackDevtools],
   template: `
     <app-content />
     <tanstack-devtools />
@@ -275,18 +275,18 @@ import { TanStackDevtoolsComponent } from '@tanstack/angular-devtools'
 export class AppComponent {}
 ```
 
-To add plugins, define them as an array and pass them via the `[plugins]` input. Angular uses `component` instead of `render` in plugin definitions:
+To add plugins, define them as an array and pass them via the `[plugins]` input. In Angular, `render` takes a component class, or an arrow function that returns or loads one:
 
 ```typescript
 import { Component } from '@angular/core'
-import { TanStackDevtoolsComponent } from '@tanstack/angular-devtools'
+import { TanStackDevtools } from '@tanstack/angular-devtools'
 import type { TanStackDevtoolsAngularPlugin } from '@tanstack/angular-devtools'
 import { AngularQueryDevtoolsPanel } from '@tanstack/angular-query-devtools'
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [TanStackDevtoolsComponent],
+  imports: [TanStackDevtools],
   template: `
     <app-content />
     <tanstack-devtools [plugins]="plugins" />
@@ -294,7 +294,7 @@ import { AngularQueryDevtoolsPanel } from '@tanstack/angular-query-devtools'
 })
 export class AppComponent {
   plugins: Array<TanStackDevtoolsAngularPlugin> = [
-    { name: 'Angular Query', component: AngularQueryDevtoolsPanel },
+    { name: 'Angular Query', render: AngularQueryDevtoolsPanel },
   ]
 }
 ```

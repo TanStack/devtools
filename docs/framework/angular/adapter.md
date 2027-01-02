@@ -30,7 +30,7 @@ type TanStackDevtoolsAngularPlugin = {
   id?: string
   render: TanStackDevtoolsAngularPluginRender
   name: string | Type<any>
-  inputs?: Record<string, any>
+  inputs?: Record<string, any> | (() => Record<string, any>)
   defaultOpen?: boolean
 }
 ```
@@ -40,12 +40,12 @@ type TanStackDevtoolsAngularPlugin = {
 | `id`          | `string` (optional) | Unique identifier for the plugin. |
 | `render`      | `Type<any>` | The Angular component class to render as the plugin panel content. |
 | `name`        | `string \| Type<any>` | Display name for the tab title. Can be a plain string or an Angular component class for custom rendering. |
-| `inputs`      | `Record<string, any>` (optional) | Additional inputs passed to the plugin component via `setInput()`. |
+| `inputs`      | `Record<string, any> \| (() => Record<string, any>)` (optional) | Additional inputs passed to the plugin component via `setInput()`. Can be an object, or a function that returns one and can read signals. The inputs are updated when those signals change. |
 | `defaultOpen` | `boolean` (optional) | Whether this plugin tab should be open by default. |
 
 ## Key Differences from Other Frameworks
 
-The Angular adapter uses `component` (an Angular component class reference) instead of `render` (a JSX element) in plugin definitions. Inputs are provided through the `inputs` field and bound to the component with `setInput()`, rather than being embedded directly in a JSX expression or passed via `v-bind`.
+In the Angular adapter, the `render` field of a plugin takes an Angular component class, or an arrow function that returns or loads one, instead of a JSX element. Inputs are provided through the `inputs` field and bound to the component with `setInput()`, rather than being embedded directly in a JSX expression or passed via `v-bind`.
 
 ```typescript
 import { Component } from '@angular/core'
@@ -77,6 +77,6 @@ The `@tanstack/angular-devtools` package exports:
 
 - **`TanStackDevtools`** -- The main Angular standalone component that renders the devtools panel.
 - **`TanStackDevtoolsAngularPlugin`** (type) -- The type for plugin definitions.
-- **`TanStackDevtoolsAngularInit`** (type) -- The inputs interface for the `TanStackDevtoolsComponent`.
+- **`TanStackDevtoolsAngularInit`** (type) -- The inputs interface for the `TanStackDevtools` component.
 
 The package depends on `@tanstack/devtools` (the core package), which provides `TanStackDevtoolsCore`, `TanStackDevtoolsConfig`, `ClientEventBusConfig`, and other core utilities.

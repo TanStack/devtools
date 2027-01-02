@@ -1,10 +1,19 @@
+import solid from '@solidjs/vite-plugin'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { tanstackViteConfig } from '@tanstack/vite-config'
 import { defineConfig, mergeConfig } from 'vitest/config'
 import packageJson from './package.json'
 
 const config = defineConfig({
-  plugins: process.env.VITEST === 'true' ? [svelte()] : [],
+  plugins:
+    process.env.VITEST === 'true'
+      ? [
+          svelte(),
+          solid({
+            include: /\/devtools-utils\/(?:src|tests)\/solid\/.*\.tsx$/,
+          }) as any,
+        ]
+      : [],
   resolve:
     process.env.VITEST === 'true' ? { conditions: ['browser'] } : undefined,
   test: {

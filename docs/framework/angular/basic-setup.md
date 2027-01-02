@@ -13,11 +13,11 @@ Install the [TanStack Devtools](https://www.npmjs.com/package/@tanstack/angular-
 npm i -D @tanstack/angular-devtools
 ```
 
-Next, in the root of your application, import the `TanStackDevtoolsComponent` from `@tanstack/angular-devtools` and add it to your template.
+Next, in the root of your application, import the `TanStackDevtools` component from `@tanstack/angular-devtools` and add it to your template.
 
 ```typescript
 import { Component } from '@angular/core'
-import { TanStackDevtoolsComponent } from '@tanstack/angular-devtools'
+import { TanStackDevtools } from '@tanstack/angular-devtools'
 
 @Component({
   selector: 'app-root',
